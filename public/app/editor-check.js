@@ -107,8 +107,9 @@
     function run() {
       blocks = blocksOf(ed);
       issues = G.JAIDocCheck ? G.JAIDocCheck.run(blocks.map(function (b) { return b.text; })) : [];
-      var n = $('.ed-chkn', v); if (n) n.textContent = s('btn') + (issues.length ? ' (' + issues.length + ')' : '');
       if (!side.hidden) draw();
+      // F1b: the dock shows the count on its "Tekshiruv" tab and marks every place (editor.js)
+      if (o.onRun) o.onRun();
     }
     function draw() {
       var snap = blocks.map(function (b) { return b.text; });
@@ -117,7 +118,7 @@
       if (!issues.length) html += '<p class="muted ed-ai-p">' + esc(s('clean')) + '</p>';
       if (!o.canWrite && issues.length) html += '<p class="muted ed-ai-p">' + esc(s('readonly')) + '</p>';
       html += '<div class="ed-chk-g"></div>';
-      if (o.canWrite) html += '<div class="ed-ai-h">' + esc(s('ai')) + '</div><div class="ed-chk-ai"></div>';
+      if (o.canWrite) html += '<div class="ed-ai-h ed-chk-aih">' + esc(s('ai')) + '</div><div class="ed-chk-ai"></div>';
       side.innerHTML = html;
       $('[data-a=close]', side).onclick = function () { side.hidden = true; };
       var host = $('.ed-chk-g', side);
@@ -232,6 +233,15 @@
       el: side,
       open: function () { side.hidden = false; run(); },
       hide: function () { side.hidden = true; },
+      /** F1b / F1c: how many issues the free check has now, and where each stands in the text */
+      count: function () { return issues.length; },
+      marks: function () {
+        return issues.slice(0, 200).map(function (x) {
+          var b = blocks[x.block]; if (!b) return null;
+          var from = posOf(b, x.from), to = posOf(b, Math.max(x.to, x.from + 1));
+          return to > from ? { from: from, to: to } : null;
+        }).filter(Boolean);
+      },
     };
   };
 })(window);

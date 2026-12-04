@@ -101,6 +101,7 @@
     ed.on('update', function () { if (!bar.hidden && q.value) { var keep = cur; list = findAll(ed, q.value); cur = Math.min(Math.max(keep, 0), list.length - 1); paint(false); } });
 
     function open(withReplace) {
+      if (bar.hidden && o && o.onOpen) o.onOpen();
       bar.hidden = false;
       var sel = ed.state.selection;
       // the selected words (one line) become the query, as in Word
@@ -109,7 +110,8 @@
       q.focus(); q.select();
       search(true);
     }
-    function close() { bar.hidden = true; list = []; cur = -1; ed.commands.setFindRanges([], -1); ed.commands.focus(); }
+    // F1c: the findings' marks ride on the same list - the page puts them back when the bar closes (onClose)
+    function close() { bar.hidden = true; list = []; cur = -1; ed.commands.setFindRanges([], -1); ed.commands.focus(); if (o && o.onClose) o.onClose(); }
     return { open: open, close: close, el: bar };
   };
 })(window);

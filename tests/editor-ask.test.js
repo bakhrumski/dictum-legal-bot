@@ -59,9 +59,10 @@ test('kept: in Suhbatlar with the document\'s topic; the same chat goes on; the 
   assert.ok(/function shownOf\(m\)/.test(ask));
 });
 
-test('wiring: the top button, one side panel at a time, an AI card opens it on its place; script order', () => {
-  assert.ok(ed.includes('<button class="pill sm ghost" type="button" data-a="ask">'));
-  assert.ok(ed.includes('panels = [AI || null, CHK, KB, ASK].filter(Boolean)'));
+test('wiring: a tab of the one right panel (F1b), an AI card opens it on its place; script order', () => {
+  assert.ok(!ed.includes('data-a="ask"'), 'no top-bar button of its own any more');
+  assert.ok(ed.includes("{ k: 'ask', label: J.editorAskLabel ? J.editorAskLabel() : '', els: [ASK && ASK.el].filter(Boolean)"));
+  assert.ok(ed.includes("J.editorAskAt = ASK ? function (quote) { showTab('ask'); ASK.open({ quote: String(quote || '').slice(0, 1500) }); } : null;"));
   assert.ok(read('public', 'app', 'editor-ai.js').includes('if (J.editorAskAt) J.editorAskAt(r.excerpt);'));
   assert.ok(/<script src="\/app\/editor-ask\.js\?v=\d+"><\/script>[\s\S]*<script src="\/app\/editor\.js/.test(read('public', 'app', 'index.html')));
   assert.ok(read('public', 'app', 'app.css').includes('.ea-ctx{background:var(--accent-soft)'), 'the place on light blue');

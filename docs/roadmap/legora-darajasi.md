@@ -163,10 +163,11 @@ Sotuv ikki mahsulotga qaratiladi: hujjat muharriri va AI chat. Dizayn:
 - [x] B1. Botda kunlik bepul savol: kanal obunachisiga kuniga 1 ta,
   foydalanuvchiga oyiga $1 gacha, hammaga birga $200 gacha
   (`meta.pool = 'daily_free'`, `src/rag/free-daily.js`). #599 merge.
-- [~] F1a. Bosh sahifa ikki eshik (Savol, Hujjat), menyu: Savol, Hujjatlar,
-  Asboblar - bajarildi (maketlar egasi tomonidan 2026-12-04 da tasdiqlangan).
-  F1b. Muharrirda bitta o'ng panel (Tekshiruv, Tarjima, So'rash,
-  Izohlar). F1c. Barcha topilmalar birdan och ko'k bilan belgilanadi.
+- [x] F1a. Bosh sahifa ikki eshik (Savol, Hujjat), menyu: Savol, Hujjatlar,
+  Asboblar (maketlar egasi tomonidan 2026-12-04 da tasdiqlangan). #600 merge.
+  F1b. Muharrirda bitta o'ng panel: Tekshiruv, So'rash, Izohlar (firma
+  bandlari - belgi tugma; Tarjima tabi F3 bilan keladi). F1c. Barcha
+  topilmalar birdan och ko'k bilan belgilanadi; ball ko'rsatilmaydi.
 - [ ] F2-0. O'lchov: dayjest yo'li va bo'limma-bo'lim o'qish (egasining
   ruxsati, <= $2). F2a. Har izohga lex.uz normasi va holati. F2b. Ballsiz,
   12 tagacha topilma, gap identifikatori, "Noto'g'ri" belgisi. F2c. Rekvizit
@@ -558,3 +559,14 @@ nima o'lchandi.
   "Hujjat" eshiklari (fayl muharrirda ochiladi; skan savol maydoniga o'tadi),
   Ishlar va Advokatlar Asboblar'da karta. Lokal serverda brauzerda 1280 va
   390 px da tekshirildi; haqiqiy iPhone'da emas.
+- 2026-12-04: #600 merge (F1a). F1b / F1c: muharrirda beshta tugma va beshta
+  alohida panel o'rniga bitta o'ng panel (Tekshiruv / So'rash / Izohlar,
+  telefonda pastdan chiqadi); "Tekshiruv"da texnik tekshiruv, huquqiy
+  tekshiruv (narxi tugmadan oldin ko'rinadi) va imlo bir ustunda; topilmalar
+  matnda birdan och ko'k bilan belgilanadi, ball va "kuchli tomonlar" yo'q.
+  Lokal serverda brauzerda 1280 va 390 px da egasi, faqat o'quvchi va
+  izohlovchi rollarida, ikki kishi bir vaqtda tahrirlaganda tekshirildi
+  (seed qilingan tahlil natijasi bilan); jonli AI bilan huquqiy tekshiruv
+  va haqiqiy iPhone tekshirilmadi. Maketdan farqi: norma satri, holati,
+  "Noto'g'ri" va bepul qayta tekshiruv F2 da; natijadan keyin texnik
+  topilmalar ixcham satr emas, karta bo'lib qoladi.

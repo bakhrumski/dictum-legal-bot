@@ -78,7 +78,8 @@ Tomonlar yengib bo'lmaydigan kuch holatlarida javobgar bo'lmaydi.`;
     const core = read('core.js');
     assert.ok(/lawyer: \{ slug: 'yurist', nav: \[[^\]]*'#\/firma'/.test(core) && /firm: \{ slug: 'firma', nav: \[[^\]]*'#\/firma'/.test(core));
     assert.ok(/data-kb=/.test(read('library.js')) && /J\.kbAdd\(\{ kind: 'library'/.test(read('library.js')));
-    assert.ok(/J\.editorKb\(v, ed,/.test(read('editor.js')) && /panels = \[AI \|\| null, CHK, KB(, ASK)?\]/.test(read('editor.js')));
+    // F1b: the firm clauses panel is one tab of the editor's single right panel (an icon button on its strip)
+    assert.ok(/J\.editorKb\(v, ed,/.test(read('editor.js')) && /\{ k: 'kb', label: J\.editorKbLabel \? J\.editorKbLabel\(\) : '', icon: 'layers', els: \[KB && KB\.el\]/.test(read('editor.js')));
     assert.ok(/\.kb-hit\{background:var\(--accent-soft\)/.test(read('app.css')), 'hits on light blue');
   });
 

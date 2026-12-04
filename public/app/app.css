@@ -831,6 +831,47 @@ textarea.inp{height:auto;min-height:96px;padding:10px 13px;resize:vertical;line-
 }
 @media print{ body.ed-on .ed-side{display:none!important} body.ed-on .ed-doc .ed-cm{background:none!important;border:0!important} }
 
+/* F1b (docs/design/fokus-2-mahsulot.md): muharrirda bitta o'ng panel - tablar ostida eski yon panellar.
+   "Tekshiruv" tabida bepul texnik tekshiruv va huquqiy tekshiruv bitta ro'yxat: avval texnik, keyin huquqiy
+   tekshiruv, oxirida AI imlo; huquqiy tekshiruv natijasi bo'lsa, u birinchi turadi. Telefonda panel pastdan chiqadi. */
+.ed-dock{width:372px;flex:none;display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line-2);background:var(--surface)}
+.ed-grab{display:none}
+.ed-dtabs{display:flex;align-items:center;gap:4px;padding:10px 10px 6px 14px}
+.ed-dseg{flex:1;display:flex;min-width:0}
+.ed-dseg button{flex:1;padding:0 8px;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+.ed-dseg button i{font-style:normal;font-size:11px;min-width:17px;height:17px;padding:0 4px;border-radius:99px;display:inline-grid;place-items:center;background:var(--panel);color:var(--fg)}
+.ed-dseg button.on i{background:var(--bg)}
+.ed-dseg button i:empty{display:none}
+.ed-dmore{flex:none;width:30px;height:30px}
+.ed-dmore.on{background:var(--panel);color:var(--fg)}
+.ed-dbody{flex:1;min-height:0;overflow:auto;padding:2px 14px 20px;display:flex;flex-direction:column}
+.ed-dock .ed-side{position:static;width:auto;flex:none;border-left:0;background:none;overflow:visible;padding:0;box-shadow:none;z-index:auto}
+.ed-dock .ed-side > .ed-sh{display:none}
+.ed-dock .ed-ask:not([hidden]){flex:1;min-height:0}
+.ed-dock .ed-chk:not([hidden]),.ed-dock .ed-ai:not([hidden]){display:contents}
+.ed-dock .ed-chk > *{order:10}
+.ed-dock .ed-ai > *{order:20}
+.ed-dock .ed-ai.has-data > *{order:5}
+.ed-dock .ed-chk > .ed-chk-aih,.ed-dock .ed-chk > .ed-chk-ai{order:30}
+.ed-dock .ed-ai-h:first-child{margin-top:8px}
+.ed-lbox{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--surface);font-size:13.5px;margin-bottom:6px}
+.ed-lbox > p{margin:0 0 10px;line-height:1.5}
+.ed-lbox .ed-ai-q{margin:0}
+.ed-price{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:0 0 10px;font-size:13px}
+.ed-price b{font-weight:600;font-size:14px}
+.ed-wide{width:100%}
+.ed-ai-when .link{background:none;border:0;padding:0;font:inherit;color:var(--cta);cursor:pointer}
+.ed-ca .ed-sp{flex:1}
+.ed-ai-ch.ed-ai-mh{flex-wrap:nowrap;align-items:flex-start}
+.ed-plus{flex:none;width:18px;height:18px;border-radius:99px;border:1px solid var(--line);display:inline-grid;place-items:center;font-size:13px;line-height:1;color:var(--muted);margin-top:1px}
+@media (max-width:1099px){
+  .ed-dock{position:fixed;left:0;right:0;bottom:0;width:100%;height:52vh;z-index:60;border-left:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -14px 40px rgba(17,18,20,.14)}
+  .ed-grab{display:block;width:38px;height:4px;border-radius:99px;background:var(--line);margin:8px auto 0;flex:none}
+  .ed-dtabs{padding-top:6px}
+  .ed-main.dock-open .ed-scroll{padding-bottom:54vh}
+}
+@media print{ body.ed-on .ed-dock{display:none!important} }
+
 /* ---------- Muharrir D3: ishtirokchilar, ulashish ---------- */
 .ed-ppl{display:inline-flex;gap:4px;align-items:center}
 .ed-ppl.off{opacity:.45}

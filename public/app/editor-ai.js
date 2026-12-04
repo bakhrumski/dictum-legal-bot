@@ -8,24 +8,30 @@
   'use strict';
   var J = G.JAI, $ = J.$, $$ = J.$$, esc = J.esc;
   var S = {
-    uz: { btn: 'AI tahlil', title: 'AI tahlil', intro: 'Hujjat xavflar, yetishmayotgan bandlar va qonunga mosligi bo‘yicha tahlil qilinadi. Har bir xavf hujjatdagi joyiga bog‘lanadi, tuzatish taklifini bir bosishda kiritasiz — hech narsa o‘zingiz qabul qilmaguncha o‘zgarmaydi.',
-      price: 'Narxini ko‘rish', cost: 'Tahlil: {u} birlik. Qoladi: {r}.', costUnl: 'Tahlil: {u} birlik.', run: 'Tahlil qilish', running: 'Hujjat tahlil qilinmoqda… (1–2 daqiqa)', again: 'Qayta tahlil',
+    uz: { btn: 'AI tahlil', title: 'AI tahlil',
+      running: 'Hujjat tekshirilmoqda… (1–2 daqiqa)', again: 'Qayta tekshirish',
       tooBig: 'Hujjat bitta tahlil uchun katta ({p} sahifa, eng ko‘pi {m}). Qisqartirilmaydi.', cannot: 'Tahlilni hujjat egasi, tahrirlovchi yoki izohlovchi ishga tushiradi.',
-      score: 'Baho', risks: 'Xavflar', missing: 'Yetishmayotgan bandlar', compliance: 'Qonunga moslik', strengths: 'Kuchli tomonlar',
+      compliance: 'Qonunga moslik',
       lv: { high: 'Yuqori', medium: 'O‘rta', low: 'Past' }, show: 'Joyini ko‘rsatish', notFound: 'Joyi hujjatda topilmadi', propose: 'Taklifni ko‘rish',
-      insert: 'Kursor joyiga qo‘shish', accept: 'Qabul qilish', reject: 'Rad etish', was: 'Hozir', becomes: 'Taklif', applied: 'Kiritildi', dismissed: 'Rad etildi',
+      insert: 'Kursor joyiga qo‘shish', accept: 'Qabul qilish', reject: 'Rad etish', was: 'Hozir', becomes: 'Taklif', applied: 'Kiritildi',
       moved: 'Bu so‘zlar hujjatda endi topilmadi — matn o‘zgargan.', verLabel: 'AI taklifidan oldin', noText: 'Taklif matni yo‘q — tavsiyani o‘zingiz qo‘llang.',
-      by: '{w} · {d} · {u} birlik', you: 'Siz', disclaimer: 'AI tahlili — yordamchi. Muhim qarordan oldin manbani va matnni tekshiring.', none: 'Yo‘q',
-      readonly: 'Takliflarni hujjatga faqat tahrirlovchi kirita oladi.', stale: 'Tahlildan keyin hujjat o‘zgargan: joylar yangi matndan qidiriladi.' },
-    ru: { btn: 'ИИ-анализ', title: 'ИИ-анализ', intro: 'Документ проверяется на риски, недостающие пункты и соответствие закону. Каждый риск привязан к месту в тексте, исправление вставляется в один клик — ничего не меняется без вашего согласия.',
-      price: 'Узнать стоимость', cost: 'Анализ: {u} ед. Останется: {r}.', costUnl: 'Анализ: {u} ед.', run: 'Проанализировать', running: 'Документ анализируется… (1–2 минуты)', again: 'Повторить анализ',
+      by: '{w} · {d} · {u} birlik', you: 'Siz', disclaimer: 'AI tahlili — yordamchi. Muhim qarordan oldin manbani va matnni tekshiring.',
+      readonly: 'Takliflarni hujjatga faqat tahrirlovchi kirita oladi.', stale: 'Tahlildan keyin hujjat o‘zgargan: joylar yangi matndan qidiriladi.',
+      legal: 'Huquqiy tekshiruv', legalIntro: 'Xavfli bandlar va yetishmayotgan shartlar. Har bir topilma hujjatdagi joyiga bog‘lanadi; taklifni o‘zingiz qabul qilasiz.',
+      priceW: 'Narxi', units: '{u} birlik', after: 'keyin {r} ta qoladi', resHead: 'Huquqiy · {r} ta xavf, {m} ta yetishmaydi', missOne: 'Yetishmaydi',
+      changedPrice: 'Hujjat hajmi o‘zgardi — narx yangilandi. Tasdiqlash uchun yana bosing.', clean: 'Xavfli band topilmadi.', empty: 'Hujjat bo‘sh — tekshiriladigan matn yo‘q.' },
+    ru: { btn: 'ИИ-анализ', title: 'ИИ-анализ',
+      running: 'Документ проверяется… (1–2 минуты)', again: 'Проверить ещё раз',
       tooBig: 'Документ слишком большой для одного анализа ({p} стр., максимум {m}). Он не обрезается.', cannot: 'Анализ запускает владелец, редактор или комментатор.',
-      score: 'Оценка', risks: 'Риски', missing: 'Недостающие пункты', compliance: 'Соответствие закону', strengths: 'Сильные стороны',
+      compliance: 'Соответствие закону',
       lv: { high: 'Высокий', medium: 'Средний', low: 'Низкий' }, show: 'Показать место', notFound: 'Место в документе не найдено', propose: 'Посмотреть предложение',
-      insert: 'Вставить у курсора', accept: 'Принять', reject: 'Отклонить', was: 'Сейчас', becomes: 'Предложение', applied: 'Вставлено', dismissed: 'Отклонено',
+      insert: 'Вставить у курсора', accept: 'Принять', reject: 'Отклонить', was: 'Сейчас', becomes: 'Предложение', applied: 'Вставлено',
       moved: 'Этих слов в документе больше нет — текст изменился.', verLabel: 'До предложения ИИ', noText: 'Текста предложения нет — примените рекомендацию сами.',
-      by: '{w} · {d} · {u} ед.', you: 'Вы', disclaimer: 'ИИ-анализ — помощник. Перед важным решением проверьте источник и текст.', none: 'Нет',
-      readonly: 'Вносить предложения в документ может только редактор.', stale: 'После анализа документ менялся: места ищутся в новом тексте.' },
+      by: '{w} · {d} · {u} ед.', you: 'Вы', disclaimer: 'ИИ-анализ — помощник. Перед важным решением проверьте источник и текст.',
+      readonly: 'Вносить предложения в документ может только редактор.', stale: 'После анализа документ менялся: места ищутся в новом тексте.',
+      legal: 'Правовая проверка', legalIntro: 'Рискованные и недостающие пункты. Каждая находка привязана к месту в документе; предложение принимаете вы.',
+      priceW: 'Цена', units: '{u} ед.', after: 'после останется {r}', resHead: 'Правовая · рисков: {r}, не хватает: {m}', missOne: 'Не хватает',
+      changedPrice: 'Объём документа изменился — цена обновлена. Нажмите ещё раз, чтобы подтвердить.', clean: 'Рискованных пунктов не найдено.', empty: 'Документ пуст — проверять нечего.' },
   };
   function s(k, v) { var d = S[J.lang] || S.uz, x = d[k] !== undefined ? d[k] : S.uz[k]; if (typeof x === 'string' && v) Object.keys(v).forEach(function (n) { x = x.split('{' + n + '}').join(v[n]); }); return x; }
 
@@ -66,55 +72,87 @@
   J.editorFindQuote = function (ed, words) { return locate(ed, words); };
 
   /**
-   * The panel. o: { id, canWrite, canRun, flush(), changed(), revision() }.
-   * Returns { open, hide, el }.
+   * The panel. o: { id, canWrite, canRun, flush(), changed(), revision(), onChange() }.
+   * Returns { open, hide, el, count(), marks() }.
+   *
+   * F1b (docs/design/fokus-2-mahsulot.md): it is the legal half of the dock's "Tekshiruv" tab (editor.js), under
+   * the free technical check: before a run a box with what it does, its price (read with no AI, shown before the
+   * button - the price shown is the price charged) and the button; after it the findings by severity. No score
+   * and no "strengths" are shown: neither has a basis the person could check. A located finding's words are
+   * marked in the text (F1c), so its card does not repeat them.
    */
   J.editorAi = function (v, ed, o) {
     var side = J.h('<aside class="ed-side ed-ai" hidden></aside>');
     $('.ed-main', v).appendChild(side);
     var base = '/api/editor/docs/' + encodeURIComponent(o.id) + '/analysis';
-    var data = null, quote = null, busy = false, versioned = false, open = {};
+    var data = null, quote = null, quoteErr = null, busy = false, versioned = false, loaded = false, emptyTimer = null;
     var key = function () { return 'jai-ed-ai-' + (data && data.id); };
     // where the person's cursor last stood in the text (a click on the panel takes the focus away)
     var lastPos = null;
     ed.on('selectionUpdate', function () { if (ed.isFocused) lastPos = ed.state.selection.to; });
     function marks() { try { return JSON.parse(localStorage.getItem(key()) || '{}'); } catch (e) { return {}; } }
     function mark(itemId, what) { try { var m = marks(); m[itemId] = what; localStorage.setItem(key(), JSON.stringify(m)); } catch (e) { /* this browser only */ } }
+    function changed() { side.classList.toggle('has-data', !!data); if (o.onChange) o.onChange(); }
 
     function head() { return '<div class="ed-sh"><b>' + esc(s('title')) + '</b><button type="button" class="ed-x" data-a="close" aria-label="×">×</button></div>'; }
     function bindClose() { $('[data-a=close]', side).onclick = function () { side.hidden = true; }; }
+    function legalHead() { return '<div class="ed-ai-h">' + esc(s('legal')) + '</div>'; }
 
-    function intro(extra) {
-      side.innerHTML = head() + '<p class="ed-ai-p">' + esc(s('intro')) + '</p>' + (extra || '') +
-        (o.canRun ? '<div class="ed-ai-q"><button class="pill sm" type="button" data-a="q">' + esc(s('price')) + '</button></div>' : '<p class="muted ed-ai-p">' + esc(s('cannot')) + '</p>');
+    function intro() {
+      side.innerHTML = head() + legalHead() + '<div class="ed-lbox"><p>' + esc(s('legalIntro')) + '</p><div class="ed-ai-q"></div></div>';
       bindClose();
-      var qb = $('[data-a=q]', side); if (qb) qb.onclick = getQuote;
+      if (!o.canRun) { $('.ed-ai-q', side).innerHTML = '<p class="muted">' + esc(s('cannot')) + '</p>'; changed(); return; }
+      drawQuote();
+      // the price is asked for only while the panel is in sight (a phone opens the editor with the dock closed)
+      if (!quote && !quoteErr && !side.hidden) getQuote();
+      changed();
     }
-    async function getQuote() {
-      var box = $('.ed-ai-q', side); box.innerHTML = '<span class="spin"></span>';
-      await o.flush(); // the server analyses the text it keeps
+    /** The price and the button; `note` says why the price changed. Nothing is charged here. */
+    function drawQuote(note) {
+      var q = $('.ed-ai-q', side); if (!q) return;
+      if (quoteErr) { q.innerHTML = '<p class="' + (quoteErr.empty ? 'muted' : 'err') + '"></p>'; $('p', q).textContent = quoteErr.empty ? s('empty') : quoteErr.message; return; }
+      if (!quote) { q.innerHTML = '<span class="spin"></span>'; return; }
+      if (quote.fits === false) { q.innerHTML = '<div class="note warn"></div>'; $('.note', q).textContent = s('tooBig', { p: quote.size && quote.size.pages, m: quote.maxPages }); return; }
+      q.innerHTML = '<div class="ed-price"><span class="muted">' + esc(s('priceW')) + '</span><b>' + esc(s('units', { u: quote.units || 1 })) + '</b>' +
+        (quote.unlimited || quote.remainingAfter == null ? '' : '<span class="muted">· ' + esc(s('after', { r: quote.remainingAfter })) + '</span>') + '</div>' +
+        (note ? '<p class="muted ed-ai-by"></p>' : '') + '<button class="pill sm ed-wide" type="button" data-a="run">' + esc(s('legal')) + '</button>';
+      if (note) $('.ed-ai-by', q).textContent = note;
+      $('[data-a=run]', q).onclick = confirmRun;
+    }
+    async function fetchQuote() {
+      await o.flush(); // the server sizes and analyses the text it keeps
       var r = await J.api(base + '/quote', { method: 'POST', body: {} });
-      if (!r.ok) { box.innerHTML = '<p class="err"></p>'; $('p', box).textContent = J.errMsg(r.data); return; }
-      quote = r.data;
-      if (quote.fits === false) { box.innerHTML = '<div class="note warn"></div>'; $('.note', box).textContent = s('tooBig', { p: quote.size && quote.size.pages, m: quote.maxPages }); return; }
-      var msg = quote.unlimited ? s('costUnl', { u: quote.units || 1 }) : s('cost', { u: quote.units, r: quote.remainingAfter });
-      box.innerHTML = '<div class="card ed-ai-cost"><p></p><button class="pill sm" type="button" data-a="run">' + esc(s('run')) + ' →</button></div>';
-      $('p', box).textContent = msg;
-      $('[data-a=run]', box).onclick = run;
+      if (r.ok) { quote = r.data; quoteErr = null; }
+      else { quote = null; quoteErr = { empty: !!(r.data && r.data.error === 'EMPTY_DOCUMENT'), message: J.errMsg(r.data) }; }
+      return r.ok;
+    }
+    async function getQuote() { quote = null; quoteErr = null; drawQuote(); await fetchQuote(); drawQuote(); }
+    /** The button: the document is sized again first - if it grew past the price shown, the new price is shown and asked again. */
+    async function confirmRun() {
+      if (busy) return;
+      var shown = quote && quote.units, btn = $('[data-a=run]', side); if (btn) btn.disabled = true;
+      var ok = await fetchQuote();
+      if (!ok || quote.fits === false || quote.units !== shown) { drawQuote(ok && quote.fits !== false ? s('changedPrice') : ''); return; }
+      run();
     }
     async function run() {
       if (busy) return; busy = true;
-      side.innerHTML = head() + '<div class="card ed-ai-run"><span class="spin"></span><span>' + esc(s('running')) + '</span></div>'; bindClose();
+      side.innerHTML = head() + legalHead() + '<div class="card ed-ai-run"><span class="spin"></span><span>' + esc(s('running')) + '</span></div>'; bindClose();
       await o.flush();
       var r = await J.api(base, { method: 'POST', body: { confirmed: true, langHint: J.lang } });
-      busy = false;
+      busy = false; quote = null;
       J.refreshTariff && J.refreshTariff();
-      if (!r.ok) { if (!(J.handleLimit && J.handleLimit(r.data))) J.toast(J.errMsg(r.data), 6000); intro(); return; }
+      if (!r.ok) { if (!(J.handleLimit && J.handleLimit(r.data))) J.toast(J.errMsg(r.data), 6000); if (data) draw(); else intro(); return; }
       data = r.data; draw();
     }
+    // an empty document that gets its first words: the price appears without reopening the panel
+    ed.on('update', function () {
+      if (data || busy || !quoteErr || !quoteErr.empty || side.hidden) return;
+      clearTimeout(emptyTimer); emptyTimer = setTimeout(function () { if (!data && !busy && document.body.contains(side) && !side.hidden) getQuote(); }, 1500);
+    });
 
     function lvTag(l) { var c = l === 'high' ? 'bad' : l === 'medium' ? 'warn' : 'ok'; return '<span class="tag"><span class="dot ' + c + '"></span>' + esc(s('lv')[l] || l) + '</span>'; }
-    // U5a: the place in light blue (editor.js J.editorSpot); the panel steps aside on a phone
+    // U5a: the place in light blue (editor.js J.editorSpot); in the dock a phone's panel stays as a bottom sheet
     function show(at) { J.editorSpot(ed, at, side); }
     async function keepVersion() {
       if (versioned) return; versioned = true;
@@ -125,42 +163,49 @@
       return String(text).split(/\n+/).map(function (l) { return l.trim(); }).filter(Boolean)
         .map(function (l) { return { type: 'paragraph', content: [{ type: 'text', text: l }] }; });
     }
+    /** Is this risk settled (accepted, rejected, or its proposal's words already stand in the text)? */
+    function riskDone(r, m) {
+      if (m[r.id]) return m[r.id];
+      return !locate(ed, r.excerpt) && r.replacement && locate(ed, r.replacement) ? 'applied' : null;
+    }
+    function missDone(x, m) {
+      if (m[x.id]) return m[x.id];
+      return x.text && locate(ed, String(x.text).split(/\n+/)[0]) ? 'applied' : null;
+    }
+    var askBtn = function () { return J.editorAskAt && J.editorAskLabel ? '<button type="button" class="link" data-a="askat">' + esc(J.editorAskLabel()) + '</button>' : ''; };
 
     function draw() {
-      var a = data || {}, m = marks();
+      var a = data || {}, m = marks(), risks = a.risks || [], missing = a.missing || [];
       var who = a.byMe ? s('you') : (a.by || '—');
       var html = head() +
-        '<div class="ed-ai-sum">' + (a.score != null ? '<div class="ed-ai-score"><b>' + esc(String(a.score)) + '</b><small>/100 · ' + esc(s('score')) + '</small></div>' : '') +
-        (a.docType ? '<div class="kicker">' + esc(a.docType) + '</div>' : '') + '<p class="ed-ai-p ed-ai-s"></p>' +
-        '<p class="muted ed-ai-by">' + esc(s('by', { w: who, d: J.fmtDate(a.createdAt), u: a.units == null ? '—' : a.units })) + '</p>' +
-        (o.revision && a.revision != null && o.revision() > a.revision ? '<p class="muted ed-ai-by">' + esc(s('stale')) + '</p>' : '') + '</div>' +
-        '<div class="ed-ai-h">' + esc(s('risks')) + ' (' + (a.risks || []).length + ')</div><div class="ed-ai-list" data-l="r"></div>' +
-        '<div class="ed-ai-h">' + esc(s('missing')) + ' (' + (a.missing || []).length + ')</div><div class="ed-ai-list" data-l="m"></div>' +
+        '<div class="ed-ai-h">' + esc(s('resHead', { r: risks.length, m: missing.length })) + '</div>' +
+        '<p class="muted ed-ai-by ed-ai-when">' + esc(s('by', { w: who, d: J.fmtDate(a.createdAt), u: a.units == null ? '—' : a.units })) +
+        (o.canRun ? ' · <button type="button" class="link" data-a="q">' + esc(s('again')) + '</button>' : '') + '</p>' +
+        (o.revision && a.revision != null && o.revision() > a.revision ? '<p class="muted ed-ai-by">' + esc(s('stale')) + '</p>' : '') +
+        '<div class="ed-lbox ed-again" hidden><div class="ed-ai-q"></div></div>' +
+        '<div class="ed-ai-list" data-l="r"></div><div class="ed-ai-list" data-l="m"></div>' +
         ((a.compliance || []).length ? '<div class="ed-ai-h">' + esc(s('compliance')) + '</div><div class="ed-ai-list" data-l="c"></div>' : '') +
-        ((a.strengths || []).length ? '<div class="ed-ai-h">' + esc(s('strengths')) + '</div><ul class="ed-ai-str"></ul>' : '') +
         (o.canWrite ? '' : '<p class="muted ed-ai-p">' + esc(s('readonly')) + '</p>') +
-        '<p class="muted ed-ai-disc">' + esc(s('disclaimer')) + '</p>' +
-        (o.canRun ? '<div class="ed-ai-q"><button class="pill sm ghost" type="button" data-a="q">' + esc(s('again')) + '</button></div>' : '');
+        '<p class="muted ed-ai-disc">' + esc(s('disclaimer')) + '</p>';
       side.innerHTML = html; bindClose();
-      $('.ed-ai-s', side).textContent = a.summary || '';
-      var qb = $('[data-a=q]', side); if (qb) qb.onclick = getQuote;
+      var qb = $('[data-a=q]', side); if (qb) qb.onclick = function () { $('.ed-again', side).hidden = false; getQuote(); };
       var rl = $('[data-l=r]', side);
-      (a.risks || []).forEach(function (r) {
-        var at = locate(ed, r.excerpt), done = m[r.id];
-      // accepted in another browser or by a co-editor: the proposal's own words stand in the text now
-      if (!done && !at && r.replacement && locate(ed, r.replacement)) done = 'applied';
+      risks.forEach(function (r) {
+        var at = locate(ed, r.excerpt), done = riskDone(r, m), canProp = at && r.replacement && o.canWrite && !done;
         var card = J.h('<div class="ed-card ed-ai-c' + (done ? ' ed-ai-done' : '') + (at ? ' ed-go' : '') + '"' + (at ? ' tabindex="0" title="' + esc(s('show')) + '"' : '') + '>' +
           '<div class="ed-ai-ch">' + lvTag(r.level) + '<b class="ed-ai-cl"></b>' + (done ? '<span class="ed-ai-st">' + esc(s(done)) + '</span>' : '') + '</div>' +
-          (r.excerpt ? '<p class="ed-q"></p>' : '') + (r.excerpt && !at ? '<p class="ed-gone">' + esc(s('notFound')) + '</p>' : '') +
-          '<p class="ed-ai-i"></p>' + (r.suggestion ? '<p class="ed-ai-sg"></p>' : '') +
+          '<p class="ed-ai-i"></p>' +
+          // the words are marked in the text; the card repeats them only when they are no longer there
+          (r.excerpt && !at ? '<p class="ed-q"></p><p class="ed-gone">' + esc(s('notFound')) + '</p>' : '') +
+          (r.suggestion && !canProp ? '<p class="ed-ai-sg"></p>' : '') +
           '<div class="ed-ai-prop" hidden></div>' +
-          '<div class="ed-ca">' + (at && r.replacement && o.canWrite && !done ? '<button type="button" class="link" data-a="prop">' + esc(s('propose')) + '</button>' : '') +
+          '<div class="ed-ca">' + (canProp ? '<button type="button" class="link" data-a="prop">' + esc(s('propose')) + '</button>' : '') + '<span class="ed-sp"></span>' +
           // U5b: ask about this place in the side chat (editor-ask.js)
-          (J.editorAskAt && r.excerpt ? '<button type="button" class="link" data-a="askat">' + esc(J.editorAskText('ask')) + '</button>' : '') + '</div></div>');
+          (r.excerpt ? askBtn() : '') + '</div></div>');
         $('.ed-ai-cl', card).textContent = r.clause || '';
-        if (r.excerpt) $('.ed-q', card).textContent = '«' + r.excerpt + '»';
+        var qe = $('.ed-q', card); if (qe) qe.textContent = '«' + r.excerpt + '»';
         $('.ed-ai-i', card).textContent = r.issue || '';
-        if (r.suggestion) $('.ed-ai-sg', card).textContent = r.suggestion;
+        var sg = $('.ed-ai-sg', card); if (sg) sg.textContent = r.suggestion;
         // U5a: a click on the card (not on its buttons) marks the place - no separate "show" button
         if (at) {
           var go = function () { var x = locate(ed, r.excerpt); if (x) show(x); else J.toast(s('moved')); };
@@ -171,7 +216,7 @@
         var pb = $('[data-a=prop]', card);
         if (pb) pb.onclick = function () {
           var x = locate(ed, r.excerpt); if (!x) { J.toast(s('moved')); return; }
-          show(x);
+          show(x); card.classList.add('on');
           proposal(card, r.excerpt, r.replacement, async function () {
             var y = locate(ed, r.excerpt); if (!y) { J.toast(s('moved')); return false; }
             await keepVersion();
@@ -181,20 +226,20 @@
         };
         rl.appendChild(card);
       });
-      if (!(a.risks || []).length) rl.innerHTML = '<p class="muted ed-empty">' + esc(s('none')) + '</p>';
+      if (!risks.length) rl.innerHTML = '<p class="muted ed-empty">' + esc(s('clean')) + '</p>';
       var ml = $('[data-l=m]', side);
-      (a.missing || []).forEach(function (x) {
-        var done = m[x.id];
-        if (!done && x.text && locate(ed, String(x.text).split(/\n+/)[0])) done = 'applied';
-        var card = J.h('<div class="ed-card ed-ai-c' + (done ? ' ed-ai-done' : '') + '"><div class="ed-ai-ch">' + lvTag(x.importance === 'high' ? 'high' : 'medium') + '<b class="ed-ai-cl"></b>' + (done ? '<span class="ed-ai-st">' + esc(s(done)) + '</span>' : '') + '</div>' +
+      missing.forEach(function (x) {
+        var done = missDone(x, m);
+        var card = J.h('<div class="ed-card ed-ai-c' + (done ? ' ed-ai-done' : '') + '"><div class="ed-ai-ch ed-ai-mh"><span class="ed-plus" aria-hidden="true">+</span><b class="ed-ai-cl"></b>' + (done ? '<span class="ed-ai-st">' + esc(s(done)) + '</span>' : '') + '</div>' +
           '<p class="ed-ai-i"></p>' + (x.text ? '' : '<p class="muted ed-ai-sg">' + esc(s('noText')) + '</p>') + '<div class="ed-ai-prop" hidden></div>' +
           '<div class="ed-ca">' + (x.text && o.canWrite && !done ? '<button type="button" class="link" data-a="ins">' + esc(s('insert')) + '</button>' : '') + '</div></div>');
-        $('.ed-ai-cl', card).textContent = x.clause || '';
+        $('.ed-ai-cl', card).textContent = s('missOne') + ': ' + (x.clause || '');
         $('.ed-ai-i', card).textContent = x.description || '';
         var ib = $('[data-a=ins]', card);
         if (ib) ib.onclick = function () {
           // where the cursor is now (the end of the document when it is nowhere)
           var pos = lastPos != null ? lastPos : ed.state.doc.content.size;
+          card.classList.add('on');
           proposal(card, '', x.text, async function () {
             await keepVersion();
             var $pos = ed.state.doc.resolve(Math.min(pos, ed.state.doc.content.size));
@@ -205,14 +250,13 @@
         };
         ml.appendChild(card);
       });
-      if (!(a.missing || []).length) ml.innerHTML = '<p class="muted ed-empty">' + esc(s('none')) + '</p>';
       var cl = $('[data-l=c]', side);
       if (cl) (a.compliance || []).forEach(function (c) {
         var card = J.h('<div class="ed-card ed-ai-c"><div class="ed-ai-ch"><b class="ed-ai-cl"></b></div><p class="ed-ai-i"></p><p class="ed-ai-sg"></p></div>');
         $('.ed-ai-cl', card).textContent = c.article || ''; $('.ed-ai-i', card).textContent = c.issue || ''; $('.ed-ai-sg', card).textContent = c.suggestion || '';
         cl.appendChild(card);
       });
-      var su = $('.ed-ai-str', side); if (su) (a.strengths || []).forEach(function (t) { var li = document.createElement('li'); li.textContent = t; su.appendChild(li); });
+      changed();
     }
 
     /** Old and new side by side; nothing changes until "Qabul qilish". */
@@ -223,20 +267,35 @@
         '<div class="ed-ca"><button type="button" class="pill sm" data-a="acc">' + esc(s('accept')) + '</button><button type="button" class="pill sm ghost" data-a="rej">' + esc(s('reject')) + '</button></div>';
       if (was) $('.ed-ai-was', box).textContent = was;
       $('.ed-ai-new', box).textContent = becomes;
+      var pb = $('[data-a=prop], [data-a=ins]', card); if (pb) pb.hidden = true;
       $('[data-a=acc]', box).onclick = async function () { this.disabled = true; var ok = await onAccept(); if (ok) { J.toast(s('applied')); draw(); } else this.disabled = false; };
       $('[data-a=rej]', box).onclick = function () { onReject(); draw(); };
     }
 
     async function loadLast() {
+      loaded = true;
       var r = await J.api(base);
-      if (!r.ok) { intro(); return; }
-      if (r.data.none) { intro(); return; }
+      if (!r.ok || r.data.none) { intro(); return; }
       data = r.data; draw();
     }
+    // the last result is read at once, shown or not: the dock's count and the top bar's button include its findings
+    loadLast();
     return {
       el: side,
-      open: function () { side.hidden = false; if (!data && !busy) loadLast(); },
+      open: function () { side.hidden = false; if (data || busy) return; if (!loaded) loadLast(); else if (!quote) { quoteErr = null; getQuote(); } },
       hide: function () { side.hidden = true; },
+      /** F1b: findings still open (not accepted, rejected or already in the text) */
+      count: function () {
+        if (!data) return 0;
+        var m = marks();
+        return (data.risks || []).filter(function (r) { return !riskDone(r, m); }).length + (data.missing || []).filter(function (x) { return !missDone(x, m); }).length;
+      },
+      /** F1c: where each open risk's words stand in the text now (a risk whose words are gone has no mark) */
+      marks: function () {
+        if (!data) return [];
+        var m = marks();
+        return (data.risks || []).filter(function (r) { return !m[r.id]; }).map(function (r) { return locate(ed, r.excerpt); }).filter(Boolean);
+      },
     };
   };
 })(window);
