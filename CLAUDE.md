@@ -636,6 +636,32 @@ Known state of the suites (Sept 2026):
   Decided for F2b: way C, the editor's check does not call the digest; more than 12 findings are not hidden; the
   F2d cache key is the section (heading to heading), not a packed part. Not measured: legal correctness of any
   finding, real contracts, the GPT-6 fallback. `tests/editor-analysis-eval.test.js`.
+- F2b of the focus design (2026-12-04; the owner: "F2b ni uchinchi yo'l bilan boshla"): the editor's legal check
+  reads through `src/editor/legal-check.js` (`check(text, { callAI })`; no digest, corpus or lex.uz): the text in
+  parts cut at headings (<= 8 000 chars, 4 at a time), every line under an id of ours bound to the document
+  (`[S12·a3f9]`; a line over 600 chars is cut at its sentence ends, each piece its own id); the model returns
+  the id, and the server copies the document's own line into `excerpt` with `occ` (how many times the same words
+  stand before it) - an id the run did not issue or of another part is refused and counted, a finding is placed by
+  its id or not shown. The prompts are the ones measured in F2-0 (the measurement script imports them: its way C
+  now runs this reader): at most 6 risks a part, no score, no praise, nothing "missing" from a part; missing
+  clauses from ONE call that sees the outline (every heading, clause openings shortened to fit 9 000 chars), at
+  most 5. An unreadable answer gets the one key repair, then the part is asked once more; a part still unread is
+  named in `coverage.unread` (part, its heading, why). Result `version: 2, mode: 'lines'`: risks sorted by
+  severity then document order (<= 40 kept, `more` counted), `cites` when a finding names an article number
+  (the model's own - the card says "tekshirilmagan" until F2a verifies norms), `score: null`, no compliance
+  list. Route (`src/editor/analysis.js`): the document's language from its letters (`docLang`, never the
+  interface language); no part read -> 502; some unread -> 200 `partial: true`, stored with 0 units and
+  `refundUsage('editor_partial_read')`; `POST .../analysis/:aid/flag { item }` ("Noto'g'ri": the finding read
+  from the stored result by its id, `answer_feedback` source `editor`, the daily limit of answer ratings).
+  `analyzeDocumentText(forEditor)` and `shape` stay for the contract review agent and results stored before
+  (the page shows both). Page (`editor-ai.js`): the first 12 cards, the rest behind "Yana N ta" (marks in the
+  text follow the cards in sight), the unread part named with "Birlik qaytarildi", "Noto'g'ri" on every card
+  (one tap, remembered per browser), missing clauses labelled as the AI's view, placing by occurrence
+  (`locate(ed, excerpt, occ)`). Live (DeepSeek, synthetic contracts): the reader placed 117 of 117 findings with
+  35 of 35 planted clauses on five contracts ($0.058), and one check through the local server took 12-16 s,
+  4 ledger rows, $0.011 for 11 pages. Not checked: legal correctness of any finding, the GPT-6 fallback, a
+  mid-line id on a real long paragraph with live AI, the route's partial path with live AI (a stub model).
+  `tests/editor-legal-check.test.js`, `tests/editor-legal-check.db.test.js`.
 - "Hujjatlarim" (2026-10-29, owner: every uploaded document stays for later
   actions until the person deletes it; migration 029): `document_scans` is the
   person's library - a text Word/PDF read by `/api/analyze/extract` (it now
@@ -1529,7 +1555,8 @@ Known state of the suites (Sept 2026):
   mark, `findQuote`). The forced plan picker is not shown on editor pages.
   `EDITOR_LIVE=off`. `tests/editor-live.db.test.js`.
   D4 (2026-11-03, migration 039, `src/editor/analysis.js`, page
-  `public/app/editor-ai.js`): the "AI tahlil" side panel - the website's
+  `public/app/editor-ai.js`; since F2b, 2026-12-04, the reading is
+  `src/editor/legal-check.js` - see "F2b of the focus design"): the "AI tahlil" side panel - the website's
   own analysis (`analyzeDocumentText` with `forEditor`: each risk also gets
   the `replacement` of its excerpt, each missing clause its `text`;
   `/api/analyze` keeps its prompt) on the text the server keeps (the page

@@ -172,8 +172,11 @@ Sotuv ikki mahsulotga qaratiladi: hujjat muharriri va AI chat. Dizayn:
   ruxsati, <= $2) - o'tkazildi, $0,49; natija
   `docs/quality/editor-analysis-eval.md`: F2b satr identifikatori bilan,
   dayjestsiz quriladi.
-- [ ] F2a. Har izohga lex.uz normasi va holati. F2b. Ballsiz,
-  12 tagacha topilma, gap identifikatori, "Noto'g'ri" belgisi. F2c. Rekvizit
+- [~] F2b (PR ochiq). Muharrir tekshiruvi hujjatni qismma-qism, satr
+  belgisi bilan o'qiydi (`src/editor/legal-check.js`), dayjestsiz; 12 ta +
+  "Yana N ta", o'qilmagan qism nomi bilan va birlik qaytariladi,
+  "Noto'g'ri" belgisi, modda raqami "tekshirilmagan" deb belgilanadi.
+- [ ] F2a. Har izohga lex.uz normasi va holati. F2c. Rekvizit
   yuborilmaydi, tomonlar yashiriladi, "Maxfiy hujjat". F2d. 7 kun bepul
   qayta tekshiruv, faqat o'zgargan bo'limlar.
 - [ ] T0. Tarjima modeli sinovi (egasi baholaydi, <= $1). F3a. Tarjima
@@ -581,3 +584,12 @@ nima o'lchandi.
   39 s -> 24 s. Topilmalarning huquqiy to'g'riligi tekshirilmagan (yurist
   o'qimagan); hujjatlar sintetik. Skript faqat o'lchov uchun
   (`scripts/editor-analysis-eval.js`), server uni yuklamaydi.
+- 2026-12-04: #602 merge (F2-0). F2b: muharrir tekshiruvi endi hujjatning
+  o'zini qismma-qism, satr belgisi bilan o'qiydi; model belgi qaytaradi,
+  iqtibosni server hujjatdan oladi. Jonli (DeepSeek, sintetik): modul 5
+  shartnomada 117 / 117 topilmani joyiga qo'ydi, 35 / 35 qo'yilgan band
+  ($0,058); lokal serverda brauzerdan bitta tekshiruv 12-16 soniya, 11
+  sahifaga $0,011. Brauzerda 1280 va 390 px da tekshirildi (yangi natija,
+  qisman o'qilgan natija, eski natijalar, o'quvchi rollari, ikki kishi).
+  Tekshirilmadi: topilmalarning huquqiy to'g'riligi, GPT-6 zaxirasi, haqiqiy
+  iPhone. F2-0 budjetidan jami sarf: $0,57 / $2.

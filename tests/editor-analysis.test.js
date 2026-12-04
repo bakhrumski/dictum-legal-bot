@@ -54,7 +54,7 @@ const DOC = 'IJARA SHARTNOMASI\n1. Ijara haqi oyiga 5 000 000 so‘m.\n2. Ijarac
     assert.deepStrictEqual(r.counts, { risks: 3, found: 2, proposals: 2 });
     assert.deepStrictEqual(r.strengths, ['Narx aniq']);
   });
-  await test('the editor prompt asks for the wording; /api/analyze keeps its own', () => {
+  await test('the older editor prompt (still the contract review\'s) asks for the wording; /api/analyze keeps its own', () => {
     const src = fs.readFileSync(path.join(__dirname, '../src/ocr/routes.js'), 'utf8');
     assert.ok(/forEditor \? SYSTEM_PROMPT \+ EDITOR_ADDENDUM : SYSTEM_PROMPT/.test(src));
     assert.ok(/"replacement": the full corrected wording that would REPLACE its "excerpt"/.test(src));
@@ -69,7 +69,10 @@ const DOC = 'IJARA SHARTNOMASI\n1. Ijara haqi oyiga 5 000 000 so‘m.\n2. Ijarac
     assert.ok(/privacy\.seal\(JSON\.stringify\(result\), aad\(id\.id\)\)/.test(src), 'the result is sealed');
     const server = fs.readFileSync(path.join(__dirname, '../src/api/server.js'), 'utf8');
     assert.ok(server.includes("require('../editor/analysis').mountEditorAnalysis(app"));
-    assert.ok(/forEditor: true, endpoint: '\/api\/editor\/analysis'/.test(server));
+    // F2b: the editor's own check reads through src/editor/legal-check.js (tests/editor-legal-check.test.js);
+    // the excerpt-copying prompt stays only where analyzeDocumentText is still called
+    assert.ok(server.includes("require('../editor/legal-check').check(text, { callAI, adminId, langHint, endpoint: '/api/editor/analysis' })"));
+    assert.ok(/forEditor: true, endpoint: '\/api\/agent\/contract-review'/.test(server));
     const page = fs.readFileSync(path.join(__dirname, '../public/app/editor-ai.js'), 'utf8');
     assert.ok(page.includes("body: { confirmed: true, langHint: J.lang }"), 'runs only after the price card');
     assert.ok(page.includes('await keepVersion();'), 'a version is kept before the first accepted proposal');
