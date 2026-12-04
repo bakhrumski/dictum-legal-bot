@@ -160,8 +160,9 @@ Sotuv ikki mahsulotga qaratiladi: hujjat muharriri va AI chat. Dizayn:
 `docs/design/fokus-2-mahsulot.md` (qabul qilingan, egasining javoblari
 10-bo'limda). Tartib: B1 -> F1 -> F2 -> F3 -> F4 -> F5; to'lov (P) parallel.
 
-- [ ] B1. Botda kunlik bepul savol: kanal obunachisiga kuniga 1 ta,
-  foydalanuvchiga oyiga $1 gacha (`meta.pool = 'daily_free'`).
+- [~] B1. Botda kunlik bepul savol: kanal obunachisiga kuniga 1 ta,
+  foydalanuvchiga oyiga $1 gacha, hammaga birga $200 gacha
+  (`meta.pool = 'daily_free'`, `src/rag/free-daily.js`). PR #599.
 - [ ] F1a. Bosh sahifa ikki eshik (Savol, Hujjat), menyu: Savol, Hujjatlar,
   Asboblar. F1b. Muharrirda bitta o'ng panel (Tekshiruv, Tarjima, So'rash,
   Izohlar). F1c. Barcha topilmalar birdan och ko'k bilan belgilanadi.
@@ -545,3 +546,8 @@ nima o'lchandi.
   qabul qildi: sotuv muharrir va chatga qaratiladi; "Shaxsga doir ma'lumotlar
   to'g'risida"gi Qonunning 27¹-moddasi lex.uz'da o'qildi (O'RQ-1125
   tahriri, 26.03.2026). Kod yo'q.
+- 2026-12-04: #598 merge (fokus dizayni). B1 PR #599: botda kunlik bepul
+  savol - Sinovdan oldin ishlatiladi, yetkazilmagan javob kunni sarflamaydi,
+  chegaralar daftardagi AI xarajatidan o'qiladi (narxi noma'lum chaqiruv
+  $0.001 deb olinadi - taxmin). Lokal PostgreSQL 16 da 11 ta test; jonli
+  Telegram suhbatida va haqiqiy tannarxda tekshirilmagan.
