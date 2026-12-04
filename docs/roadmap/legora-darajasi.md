@@ -160,11 +160,12 @@ Sotuv ikki mahsulotga qaratiladi: hujjat muharriri va AI chat. Dizayn:
 `docs/design/fokus-2-mahsulot.md` (qabul qilingan, egasining javoblari
 10-bo'limda). Tartib: B1 -> F1 -> F2 -> F3 -> F4 -> F5; to'lov (P) parallel.
 
-- [~] B1. Botda kunlik bepul savol: kanal obunachisiga kuniga 1 ta,
+- [x] B1. Botda kunlik bepul savol: kanal obunachisiga kuniga 1 ta,
   foydalanuvchiga oyiga $1 gacha, hammaga birga $200 gacha
-  (`meta.pool = 'daily_free'`, `src/rag/free-daily.js`). PR #599.
-- [ ] F1a. Bosh sahifa ikki eshik (Savol, Hujjat), menyu: Savol, Hujjatlar,
-  Asboblar. F1b. Muharrirda bitta o'ng panel (Tekshiruv, Tarjima, So'rash,
+  (`meta.pool = 'daily_free'`, `src/rag/free-daily.js`). #599 merge.
+- [~] F1a. Bosh sahifa ikki eshik (Savol, Hujjat), menyu: Savol, Hujjatlar,
+  Asboblar - bajarildi (maketlar egasi tomonidan 2026-12-04 da tasdiqlangan).
+  F1b. Muharrirda bitta o'ng panel (Tekshiruv, Tarjima, So'rash,
   Izohlar). F1c. Barcha topilmalar birdan och ko'k bilan belgilanadi.
 - [ ] F2-0. O'lchov: dayjest yo'li va bo'limma-bo'lim o'qish (egasining
   ruxsati, <= $2). F2a. Har izohga lex.uz normasi va holati. F2b. Ballsiz,
@@ -551,3 +552,9 @@ nima o'lchandi.
   chegaralar daftardagi AI xarajatidan o'qiladi (narxi noma'lum chaqiruv
   $0.001 deb olinadi - taxmin). Lokal PostgreSQL 16 da 11 ta test; jonli
   Telegram suhbatida va haqiqiy tannarxda tekshirilmagan.
+- 2026-12-04: #599 merge (B1). F1 maketlari (6 ta rasm, haqiqiy ilova ustiga
+  chizilgan) egasi tomonidan tasdiqlandi: menyuda 3 band, vazifa kartalari
+  Asboblar'ga, telefonda panel pastdan. F1a: bosh sahifada "Savol" va
+  "Hujjat" eshiklari (fayl muharrirda ochiladi; skan savol maydoniga o'tadi),
+  Ishlar va Advokatlar Asboblar'da karta. Lokal serverda brauzerda 1280 va
+  390 px da tekshirildi; haqiqiy iPhone'da emas.

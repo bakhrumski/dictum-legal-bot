@@ -11,10 +11,12 @@
   J.setTitle = function (s) { $('#title').textContent = s || ''; document.title = (s ? s + ' — ' : '') + 'JuristAI'; };
 
   /* ---------- chap panel ---------- */
-  /* U4 (docs/design/ux-audit-2026-11.md): five items for everyone - the rest are cards on "Asboblar" (tools.js),
-     ordered by the role view there; old links (#/tahlil, #/jadval, #/playbook ...) still open their pages */
+  /* U4, then F1 (docs/design/fokus-2-mahsulot.md, the owner 2026-12-04: two products - the question and the
+     document): three items for everyone - Savol, Hujjatlar, Asboblar. Everything else, Ishlar and Advokatlar
+     included, is a card on "Asboblar" (tools.js), ordered by the role view there; old links (#/ishlar,
+     #/advokatlar, #/tahlil, #/jadval ...) still open their pages and mark "Asboblar" */
   var NAV = [
-    ['#/', 'chat', 'nav.ask'], ['#/hujjatlarim', 'doc', 'nav.docs'], ['#/ishlar', 'folder', 'nav.matters'], ['#/asboblar', 'layers', 'nav.tools'], ['#/advokatlar', 'scale', 'nav.lawyers']
+    ['#/', 'chat', 'nav.ask'], ['#/hujjatlarim', 'doc', 'nav.docs'], ['#/asboblar', 'layers', 'nav.tools']
   ];
   function drawNav() {
     // Boshqaruv faqat bazada master bo'lgan hisobga (admin.js; server har so'rovni o'zi tekshiradi)
@@ -36,8 +38,9 @@
     var tool = (J.TOOL_ROUTES || []).some(function (r) { return h.indexOf(r) === 0; });
     $$('#nav a').forEach(function (a) {
       var r = a.dataset.r;
-      // "Savol" is the home page and every chat; "Asboblar" is any tool's page
-      a.classList.toggle('on', r === '#/' ? (h === '#/' || h === '' || h === '#') : r === '#/asboblar' ? (tool || h.indexOf(r) === 0) : h.indexOf(r) === 0);
+      // "Savol" is the home page and every chat; "Hujjatlar" also the editor; "Asboblar" is any tool's page
+      a.classList.toggle('on', r === '#/' ? (h === '#/' || h === '' || h === '#') : r === '#/asboblar' ? (tool || h.indexOf(r) === 0)
+        : r === '#/hujjatlarim' ? (h.indexOf(r) === 0 || h.indexOf('#/muharrir') === 0) : h.indexOf(r) === 0);
     });
     if (J.markBottomNav) J.markBottomNav();
     $$('#hist a').forEach(function (a) { a.classList.toggle('on', h === '#/c/' + a.dataset.id); });

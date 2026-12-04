@@ -1,12 +1,13 @@
 'use strict';
 
 /**
- * U4 (docs/design/ux-audit-2026-11.md): the menu is five items for everyone
- * (Savol, Hujjatlar, Ishlar, Asboblar, Advokatlar; staff add Navbat and
- * Boshqaruv); every other section is a card on "Asboblar" - what it does, an
+ * U4 (docs/design/ux-audit-2026-11.md), then F1 (docs/design/fokus-2-mahsulot.md,
+ * the owner 2026-12-04): the menu is three items for everyone (Savol,
+ * Hujjatlar, Asboblar; staff add Navbat and Boshqaruv); every other section,
+ * Ishlar and Advokatlar included, is a card on "Asboblar" - what it does, an
  * example and the price, the role view's sections first; old links still
- * open their pages. Phone: a bottom bar (Savol, Hujjatlar, Ishlar, Ko'proq).
- * Plain names and a plain usage box. Frontend only.
+ * open their pages. Phone: a bottom bar (Savol, Hujjatlar, Asboblar,
+ * Ko'proq). Plain names and a plain usage box. Frontend only.
  *
  *   node tests/menu-tools.test.js
  */
@@ -25,8 +26,10 @@ function test(name, fn) {
 console.log('menu and tools (U4)');
 const app = read('app.js'), tools = read('tools.js'), i18n = read('i18n.js');
 
-test('five items for everyone; staff add the queue and the admin page; no role filtering of the menu', () => {
-  assert.ok(app.includes("['#/', 'chat', 'nav.ask'], ['#/hujjatlarim', 'doc', 'nav.docs'], ['#/ishlar', 'folder', 'nav.matters'], ['#/asboblar', 'layers', 'nav.tools'], ['#/advokatlar', 'scale', 'nav.lawyers']"));
+test('three items for everyone (F1); staff add the queue and the admin page; no role filtering of the menu', () => {
+  assert.ok(app.includes("['#/', 'chat', 'nav.ask'], ['#/hujjatlarim', 'doc', 'nav.docs'], ['#/asboblar', 'layers', 'nav.tools']\n  ];"));
+  assert.ok(!/NAV = \[[^;]*#\/ishlar/.test(app) && !/NAV = \[[^;]*#\/advokatlar/.test(app), 'Ishlar and Advokatlar left the menu');
+  assert.ok(app.includes("r === '#/hujjatlarim' ? (h.indexOf(r) === 0 || h.indexOf('#/muharrir') === 0)"), '"Hujjatlar" is marked in the editor');
   assert.ok(app.includes("if (J.isStaff()) items.splice(1, 0, ['#/navbat', 'chat', 'nav.queue']);"));
   assert.ok(!/ROLE_VIEWS\[rv\]\.nav/.test(app), 'the menu itself does not change by role');
   assert.ok(app.includes("r === '#/asboblar' ? (tool || h.indexOf(r) === 0)"), '"Asboblar" is marked on any tool page');
@@ -35,6 +38,10 @@ test('five items for everyone; staff add the queue and the admin page; no role f
 test('"Asboblar": every section as a card with an example and a price; the role view orders them; old routes kept', () => {
   for (const k of ["['tahlil', '#/tahlil'", "['tayyorlash', '#/tayyorlash'", "['dava', '#/agent/dava'", "['jadval', '#/jadval'", "['playbook', '#/playbook'",
     "['firma', '#/firma'", "['konikmalar', '#/konikmalar'", "['yozuvlar', '#/yozuvlar'", "['jamoa', '#/jamoa'", "['moslashish', '#/moslashish'"]) assert.ok(tools.includes(k), k);
+  // F1: Ishlar and Advokatlar are cards too - first in the full view - and their pages mark "Asboblar"
+  assert.ok(tools.includes("['ishlar', '#/ishlar', 'folder'], ['advokatlar', '#/advokatlar', 'scale'],"));
+  for (const k of ["ishlar: ['Ishlar',", "advokatlar: ['Advokatlar',", "ishlar: ['Дела',", "advokatlar: ['Attorneys',"]) assert.ok(tools.includes(k), k);
+  assert.ok(tools.includes("J.TOOL_ROUTES = TOOLS.map(function (x) { return x[1]; }).concat(['#/agent']);"));
   assert.ok(tools.includes("J.route(/^\\/asboblar$/, function () { J.viewTools(); });"));
   assert.ok(/var rank = function \(x\) \{ var i = first\.indexOf\(x\[1\]\);/.test(tools));
   assert.ok(tools.includes("unit: '1 birlik = 10 sahifagacha'"));
@@ -43,7 +50,8 @@ test('"Asboblar": every section as a card with an example and a price; the role 
 });
 
 test('phone: the bottom bar with four buttons; "Ko\'proq" opens the side menu; hidden in the editor', () => {
-  assert.ok(tools.includes("var BOTTOM = [['#/', 'chat', 'nav.ask'], ['#/hujjatlarim', 'doc', 'nav.docs'], ['#/ishlar', 'folder', 'nav.matters']];"));
+  assert.ok(tools.includes("var BOTTOM = [['#/', 'chat', 'nav.ask'], ['#/hujjatlarim', 'doc', 'nav.docs'], ['#/asboblar', 'layers', 'nav.tools']];"));
+  assert.ok(tools.includes("r === '#/asboblar' ? (tool || h.indexOf(r) === 0)"), 'the bar marks "Asboblar" on any tool page');
   assert.ok(tools.includes("document.body.classList.toggle('nav-open');"));
   const css = read('app.css');
   assert.ok(css.includes('body.ed-on .bnav,body.booting .bnav{display:none}'));

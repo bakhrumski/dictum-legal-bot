@@ -4,7 +4,6 @@
   var J = G.JAI, t = J.t, esc = J.esc, $ = J.$, $$ = J.$$;
   function L(o) { return o && typeof o === 'object' ? (o[J.lang] || o.uz || o.ru || '') : (o || ''); }
   var ROLES = ['citizen', 'biz', 'lawyer', 'acct', 'hr', 'firm'];
-  var TASK_IC = { chat: 'chat', explain: 'doc', claim: 'flag', lawyer: 'scale', risk: 'scan', draft: 'pen', opinion: 'book', deadline: 'cal', team: 'team', skills: 'spark' };
 
   /** Tarifda yo'q imkoniyat */
   J.lockBox = function (planName, text) {
@@ -13,14 +12,59 @@
   function bindLock(v) { var b = $('[data-a=plans]', v); if (b) b.onclick = function () { J.openPlans({}); }; }
 
   /* ================= BOSH SAHIFA ================= */
+  /* F1 (docs/design/fokus-2-mahsulot.md, egasi 2026-12-04): ikki eshik - "Savol" (savol maydoni) va "Hujjat" (fayl
+     tashlash, Fayl yuklash, Yangi hujjat: muharrirda ochiladi). Vazifa kartalari bosh sahifada emas: har bir
+     imkoniyat "Asboblar" sahifasida (tools.js). Yangi kelgan odam ham shu sahifani ko'radi - misol savol bilan. */
+  var HD = {
+    uz: { ask: 'Savol', doc: 'Hujjat', t: 'Hujjatni shu yerga tashlang', sub: 'Word yoki PDF. Muharrirda ochiladi: tekshiruv va tuzatish takliflari.',
+      up: 'Fayl yuklash', blank: 'Yangi hujjat', note: 'Muharrir bepul. AI tekshiruv tarifingizdan hisoblanadi.', busy: 'Ochilmoqda…',
+      scan: 'Bu fayl skan yoki rasm — avval o‘qish kerak. U savol maydoniga qo‘shildi: narxi o‘sha yerda ko‘rsatiladi.',
+      many: 'Bir nechta fayl savol maydoniga qo‘shildi. Muharrirda ochish uchun bitta fayl tashlang.' },
+    ru: { ask: 'Вопрос', doc: 'Документ', t: 'Перетащите документ сюда', sub: 'Word или PDF. Откроется в редакторе: проверка и предложения правок.',
+      up: 'Загрузить файл', blank: 'Новый документ', note: 'Редактор бесплатный. AI-проверка считается по вашему тарифу.', busy: 'Открываем…',
+      scan: 'Это скан или изображение — его сначала нужно прочитать. Файл добавлен в поле вопроса: цена показана там.',
+      many: 'Несколько файлов добавлены в поле вопроса. Чтобы открыть в редакторе, перетащите один файл.' },
+    en: { ask: 'Question', doc: 'Document', t: 'Drop a document here', sub: 'Word or PDF. It opens in the editor: a check and proposed fixes.',
+      up: 'Upload a file', blank: 'New document', note: 'The editor is free. The AI check is counted from your plan.', busy: 'Opening…',
+      scan: 'This file is a scan or a picture — it has to be read first. It was added to the question box: the price is shown there.',
+      many: 'Several files were added to the question box. Drop one file to open it in the editor.' }
+  };
+  function hd(k) { var d = HD[J.lang] || HD.uz; return d[k] !== undefined ? d[k] : HD.uz[k]; }
+  function doorHtml() {
+    return '<div class="kicker hk hk2">' + esc(hd('doc')) + '</div>' +
+      '<div class="door"><span class="door-ic">' + J.icon('doc') + '</span><span class="door-t"><b>' + esc(hd('t')) + '</b><small>' + esc(hd('sub')) + '</small></span>' +
+      '<span class="door-a"><button type="button" class="pill sm dark" data-a="door-up">' + esc(hd('up')) + '</button><button type="button" class="pill sm ghost" data-a="door-new">' + esc(hd('blank')) + '</button></span>' +
+      '<input type="file" data-f="door-file" accept=".docx,.pdf,.txt" hidden></div><p class="hint door-note">' + esc(hd('note')) + '</p>';
+  }
+  /** The "Hujjat" door: one file opens in the editor (editor.js J.editorImportFile); a scan or a picture has no
+      text layer and several files cannot share one editor - those go to the question box as before (docact.js). */
+  function wireDoor(root, composer) {
+    var door = $('.door', root), up = $('[data-a=door-up]', root), file = $('[data-f=door-file]', root), blank = $('[data-a=door-new]', root), busy = false;
+    async function openFiles(files) {
+      files = (files || []).filter(Boolean);
+      if (!files.length || busy) return;
+      if (files.length > 1 || !J.editorImportFile) { composer.addFiles(files); if (files.length > 1) J.toast(hd('many'), 6000); return; }
+      busy = true; door.classList.add('busy'); up.disabled = true; var old = up.textContent; up.textContent = hd('busy');
+      var r = await J.editorImportFile(files[0]);
+      busy = false; door.classList.remove('busy'); up.disabled = false; up.textContent = old;
+      if (r.ok) return;
+      if (r.error === 'scanned' || (r.error === 'type' && /^image\//.test(files[0].type || ''))) { composer.addFiles(files); J.toast(hd('scan'), 7000); return; }
+      J.toast(r.message, 7000);
+    }
+    up.onclick = function () { file.click(); };
+    file.onchange = function () { var f = file.files && file.files[0]; file.value = ''; if (f) openFiles([f]); };
+    blank.onclick = function () { if (J.openInEditor) J.openInEditor('', ''); };
+    return openFiles;
+  }
+
   J.viewHome = function () {
     J.setTitle(t('nav.home'));
     var hr = new Date().getHours(), greet = hr < 11 ? t('hello.m') : hr < 18 ? t('hello.d') : t('hello.e');
     var name = ((J.S.user && J.S.user.fullName) || '').split(' ')[0];
     var rv = J.roleView ? J.roleView() : null;
-    var persona = rv || J.S.persona || 'citizen';
     document.body.classList.toggle('role-view', !!rv);
-    // a role view: the role's own page - no field chips, no sub-line, no Telegram banner, three recent chats
+    var ask = '<div class="kicker hk">' + esc(hd('ask')) + '</div><div class="cmp-host"></div><p class="hint">' + esc(t('cmp.hint')) + '</p>';
+    // a role view: the role's own page - the field bar, the role's placeholder, three recent items
     if (rv) {
       // a preview (#/rol/<rol>, this tab) or the client's own view (their field; core.js J.roleAuto)
       var preview = !!J.rolePreview();
@@ -28,30 +72,13 @@
         (preview ? '' : ROLES.map(function (r) { return '<button type="button" class="chip' + (r === rv ? ' on' : '') + '" data-r="' + r + '">' + esc(t('role.' + r)) + '</button>'; }).join('')) + '</div>';
       var bar = preview
         ? '<div class="rv-bar"><span class="rv-tag">' + esc(t('rv.badge')) + ' <b>' + esc(t('role.' + rv)) + '</b></span><a href="#/rol">' + esc(t('rv.other')) + '</a><a href="#/rol/chiqish">' + esc(t('rv.exit')) + '</a></div>'
-        : (J.roleChosen() ? '<div class="rv-bar"><span class="rv-tag">' + esc(t('roles.label')) + ': <b>' + esc(t('role.' + rv)) + '</b></span><button type="button" class="link rv-change">' + esc(t('rv.change')) + '</button><a href="#/rol/hammasi">' + esc(t('rv.all')) + '</a></div>' : '') + chips;
-      var lean = J.mount('<div class="home rh">' + bar +
-        '<h1 class="hello"></h1><div class="cmp-host"></div><p class="hint">' + esc(t('cmp.hint')) + '</p>' +
-        '<div class="st-host" hidden></div><div class="tasks"></div><div class="recent"><h3>' + esc(t('recent')) + '</h3><div class="rows"></div></div></div>');
+        : (J.roleChosen() ? '<div class="rv-bar"><span class="rv-tag">' + esc(t('roles.label')) + ': <b>' + esc(t('role.' + rv)) + '</b></span><button type="button" class="link rv-change">' + esc(t('rv.change')) + '</button></div>' : '') + chips;
+      var lean = J.mount('<div class="home rh">' + bar + '<h1 class="hello"></h1>' + ask + doorHtml() +
+        '<div class="recent"><h3>' + esc(t('recent')) + '</h3><div class="rows"></div></div></div>');
       $('.hello', lean).textContent = greet + (name ? ', ' + name : '') + '.';
       var lc = J.composer($('.cmp-host', lean), { menuDown: true, placeholder: t('rv.ph.' + rv), onSend: function (p) { J.startChat(p); } });
-      homeDrop(lean, lc);
+      homeDrop(lean, lc, wireDoor(lean, lc));
       J.homeComposer = lc;
-      var list = t('tasks.' + rv).slice(0, 4);
-      $('.tasks', lean).innerHTML = list.map(function (x, i) {
-        return '<button class="task" data-i="' + i + '"><span class="ti">' + J.icon(TASK_IC[x[0]] || 'spark') + '</span><span><b>' + esc(x[1]) + '</b><small>' + esc(x[2]) + '</small></span></button>';
-      }).join('');
-      $$('.task', lean).forEach(function (b) {
-        b.onclick = function () {
-          var x = list[+b.dataset.i], k = x[0];
-          if (k === 'chat') { lc.setText(x[3] || ''); return; }
-          if (k === 'lawyer') return J.go('#/advokatlar');
-          if (k === 'draft') return J.go('#/tayyorlash');
-          if (k === 'claim') return J.go('#/tayyorlash?type=claim');
-          if (k === 'team') return J.go('#/jamoa');
-          if (k === 'skills') return J.go('#/konikmalar');
-          lc.setSkill(k);
-        };
-      });
       var drawLeanRecent = function () {
         var rows = (J.S.sessions || []).slice(0, 3);
         $('.rows', lean).innerHTML = rows.length ? rows.map(function (s) { return '<div class="row" data-id="' + esc(s.id) + '">' + J.icon('chat') + '<span>' + esc(s.title || s.first_message || '—') + '</span><small>' + esc(J.fmtDate(s.updated_at || s.created_at)) + '</small></div>'; }).join('')
@@ -59,7 +86,7 @@
         $$('.row', lean).forEach(function (r) { r.onclick = function () { J.go('#/c/' + r.dataset.id); }; });
       };
       // U1: "Davom ettirish" - the last items of every kind (find.js); the recent chats when it cannot load
-      // U2: nothing yet -> "Nimadan boshlaysiz?" instead of the field chips, tasks and the empty list (start.js)
+      // U2 / F1: nothing yet -> no field chips and no empty list, an example question in the box
       var leanFresh = freshHome(lean, lc, !preview);
       if (J.recentBlock) J.recentBlock($('.recent', lean), { max: 5, onItems: leanFresh, fallback: function () { $('.recent h3', lean).textContent = t('recent'); drawLeanRecent(); } });
       else { drawLeanRecent(); J.on('sessions', function () { if (document.body.contains(lean)) drawLeanRecent(); }); }
@@ -72,48 +99,22 @@
       return;
     }
     var v = J.mount('<div class="home">' +
-      '<h1 class="hello"></h1><p class="hello-sub">' + esc(t('hello.sub')) + '</p>' +
-      '<div class="cmp-host"></div><p class="hint">' + esc(t('cmp.hint')) + '</p>' +
-      '<div class="roles"><span class="kicker">' + esc(t('roles.label')) + '</span>' + ROLES.map(function (r) { return '<button class="chip' + (r === persona ? ' on' : '') + '" data-r="' + r + '">' + esc(t('role.' + r)) + '</button>'; }).join('') +
-        // a client who opened every section can go back to their field's simpler view
-        (J.S.user && J.S.user.role === 'user' && J.roleFull() ? '<a class="rv-back" href="#/rol/sodda">' + esc(t('rv.lean')) + '</a>' : '') + '</div>' +
-      '<div class="st-host" hidden></div><div class="tasks"></div><div class="tg-host"></div>' +
+      '<h1 class="hello"></h1><p class="hello-sub">' + esc(t('hello.sub')) + '</p>' + ask +
+      // a client who opened the full view can go back to their field's simpler one
+      (J.S.user && J.S.user.role === 'user' && J.roleFull() ? '<div class="roles"><a class="rv-back" href="#/rol/sodda">' + esc(t('rv.lean')) + '</a></div>' : '') +
+      doorHtml() + '<div class="tg-host"></div>' +
       '<div class="recent"><h3>' + esc(t('recent')) + '</h3><div class="rows"></div></div></div>');
     $('.hello', v).textContent = greet + (name ? ', ' + name : '') + '.';
     var cmp = J.composer($('.cmp-host', v), { menuDown: true, onSend: function (p) { J.startChat(p); } });
-    homeDrop(v, cmp);
+    homeDrop(v, cmp, wireDoor(v, cmp));
     J.homeComposer = cmp;
     if (!J.isStaff()) J.tg.banner($('.tg-host', v));
-    function drawTasks() {
-      var list = t('tasks.' + (J.S.persona || 'citizen'));
-      $('.tasks', v).innerHTML = list.map(function (x, i) {
-        var locked = (x[0] === 'draft' || x[0] === 'claim') && !J.hasService('draft') && !J.needsPlan();
-        return '<button class="task" data-i="' + i + '"><span class="ti">' + J.icon(TASK_IC[x[0]] || 'spark') + '</span><span><b>' + esc(x[1]) + '</b><small>' + esc(x[2]) + '</small></span>' + (locked ? '<span class="lk">' + J.icon('lock') + '</span>' : '') + '</button>';
-      }).join('');
-      $$('.task', v).forEach(function (b) {
-        b.onclick = function () {
-          var x = list[+b.dataset.i], k = x[0];
-          if (k === 'chat') { cmp.setText(x[3] || ''); return; }
-          if (k === 'lawyer') return J.go('#/advokatlar');
-          if (k === 'draft') return J.go('#/tayyorlash');
-          if (k === 'claim') return J.go('#/tayyorlash?type=claim');
-          if (k === 'team') return J.go('#/jamoa');
-          if (k === 'skills') return J.go('#/konikmalar');
-          if (k === 'risk' || k === 'opinion' || k === 'explain') { cmp.setSkill(k); return; }
-          if (k === 'deadline') { cmp.setSkill('deadline'); return; }
-        };
-      });
-    }
-    $$('[data-r]', v).forEach(function (b) {
-      b.onclick = function () { J.setPersona(b.dataset.r, true); $$('[data-r]', v).forEach(function (x) { x.classList.toggle('on', x === b); }); drawTasks(); };
-    });
     function drawRecent() {
       var rows = (J.S.sessions || []).slice(0, 5);
       $('.rows', v).innerHTML = rows.length ? rows.map(function (s) { return '<div class="row" data-id="' + esc(s.id) + '">' + J.icon('chat') + '<span>' + esc(s.title || s.first_message || '—') + '</span><small>' + esc(J.fmtDate(s.updated_at || s.created_at)) + '</small></div>'; }).join('')
         : '<div class="empty-state" style="padding:18px 4px;text-align:left">' + esc(t('hist.empty')) + '</div>';
       $$('.row', v).forEach(function (r) { r.onclick = function () { J.go('#/c/' + r.dataset.id); }; });
     }
-    drawTasks();
     // U1: "Davom ettirish" - the last 8 items of every kind (find.js); the recent chats when it cannot load
     var fullFresh = freshHome(v, cmp, true);
     if (J.recentBlock) J.recentBlock($('.recent', v), { max: 8, onItems: fullFresh, fallback: function () { $('.recent h3', v).textContent = t('recent'); drawRecent(); } });
@@ -121,35 +122,35 @@
     cmp.focus();
   };
 
-  /** U3: a file dropped anywhere on the home page lands in its composer, where "Nima qilaylik?" opens (docact.js). */
-  function homeDrop(root, composer) {
+  /** F1: a file dropped anywhere on the home page opens in the editor (the "Hujjat" door); a file dropped on the
+      question box itself is attached to the question, where "Nima qilaylik?" opens (U3, docact.js). */
+  function homeDrop(root, composer, openFiles) {
     var has = function (e) { var ty = e.dataTransfer && e.dataTransfer.types; return !!ty && Array.prototype.indexOf.call(ty, 'Files') > -1; };
     root.addEventListener('dragover', function (e) { if (has(e)) { e.preventDefault(); root.classList.add('da-over'); } });
     root.addEventListener('dragleave', function (e) { if (!root.contains(e.relatedTarget)) root.classList.remove('da-over'); });
     root.addEventListener('drop', function (e) {
       root.classList.remove('da-over');
       if (!has(e) || composer.el.contains(e.target)) return; // the composer takes its own drop
-      e.preventDefault(); composer.addFiles(Array.prototype.slice.call(e.dataTransfer.files || []));
+      e.preventDefault(); openFiles(Array.prototype.slice.call(e.dataTransfer.files || []));
     });
   }
 
   /**
-   * U2: a person with nothing yet (no chat, document, matter or result - GET /api/recent) sees one question,
-   * "Nimadan boshlaysiz?", instead of the field chips, the task cards and an empty list; the field is asked
-   * after the first work. Until the list is known those parts wait hidden (no flash). Staff and a role
-   * preview never see it. Returns the callback for recentBlock's items (null = the list could not load).
+   * U2 / F1: a person with nothing yet (no chat, document, matter or result - GET /api/recent) sees the same two
+   * doors with an example question in the box, and neither the field chips, the Telegram banner nor an empty
+   * list; the field is asked after the first work. Until the list is known those parts wait hidden (no flash).
+   * Staff and a role preview never see it. Returns the callback for recentBlock's items (null = could not load).
    */
   function freshHome(root, composer, allowed) {
-    var parts = $$('.tasks, .rv-pick, .roles, .tg-host, .recent', root);
-    var can = allowed && !J.isStaff() && J.startBlock;
+    var parts = $$('.rv-pick, .roles, .tg-host, .recent', root);
+    var can = allowed && !J.isStaff() && J.startText;
     if (!can) return null;
     root.classList.add('home-wait');
     return function (items) {
       root.classList.remove('home-wait');
       var fresh = Array.isArray(items) && items.length === 0;
       if (!fresh) { if (Array.isArray(items) && items.length && J.markWorked) J.markWorked(); return; }
-      var host = $('.st-host', root);
-      J.startBlock(host, composer); host.hidden = false;
+      var ta = $('textarea', composer.el || root); if (ta) ta.placeholder = J.startText('askPh');
       parts.forEach(function (el) { el.classList.add('st-off'); });
     };
   }

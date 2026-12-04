@@ -53,10 +53,15 @@ test('the existing pages open with the document - no second upload', () => {
   assert.ok(chat.includes("else if (C.preFiles) { var pf = C.preFiles; C.preFiles = null; pf.forEach(function (f) { cmp.addReady(f); }); }"));
 });
 
-test('drop anywhere: the home page into its composer, Hujjatlar reads and opens the card; a list row has the card too', () => {
+test('drop anywhere: the home page into the editor (F1), its question box keeps its own drop; Hujjatlar reads and opens the card; a list row has the card too', () => {
   const views = read('public', 'app', 'views.js');
-  assert.strictEqual((views.match(/homeDrop\((?:lean, lc|v, cmp)\);/g) || []).length, 2);
+  // F1: a file dropped on the home page opens in the editor (the "Hujjat" door); several files, a scan or a picture go to the question box
+  assert.strictEqual((views.match(/homeDrop\((?:lean, lc, wireDoor\(lean, lc\)|v, cmp, wireDoor\(v, cmp\))\);/g) || []).length, 2);
   assert.ok(views.includes('if (!has(e) || composer.el.contains(e.target)) return;'), 'the composer keeps its own drop');
+  assert.ok(views.includes('e.preventDefault(); openFiles(Array.prototype.slice.call(e.dataTransfer.files || []));'));
+  assert.ok(views.includes("if (files.length > 1 || !J.editorImportFile) { composer.addFiles(files);"), 'several files cannot share one editor');
+  assert.ok(views.includes("if (r.error === 'scanned' || (r.error === 'type' && /^image\\//.test(files[0].type || ''))) { composer.addFiles(files);"), 'a scan is read through the question box, where its price is shown');
+  assert.ok(read('public', 'app', 'editor.js').includes("J.editorImportFile = async function (file) {"));
   const lib = read('public', 'app', 'library.js');
   assert.ok(lib.includes('if (J.bindDocDrop) J.bindDocDrop(v,'));
   assert.ok(lib.includes('J.docActionsModal(asFile(d))'));

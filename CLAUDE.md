@@ -584,6 +584,21 @@ Known state of the suites (Sept 2026):
   oy: N savol qoldi · M ta hujjat tahlili", "1 tahlil = 10 sahifagacha", the
   end date, no "minutes not counted" line. "Shaxsiy / Jamoa" got tooltips.
   `tests/menu-tools.test.js`.
+- F1a of the focus design (2026-12-04, frontend only; the owner approved the mockups: three menu items, the task
+  cards off the home page, the phone panel from below): the menu is Savol, Hujjatlar, Asboblar for everyone
+  (`NAV` in `public/app/app.js`; staff still add Navbat, an agent Mijozlarim, a portal client Yuristdagi ishlarim,
+  a master Boshqaruv); Ishlar and Advokatlar are cards on Asboblar (`TOOLS` in `tools.js`, first in the full view;
+  `#/ishlar` and `#/advokatlar` open as before and mark Asboblar; "Hujjatlar" is also marked in the editor); the
+  phone bar is Savol / Hujjatlar / Asboblar / Ko'proq. The home page (`views.js`) is two doors in both variants:
+  "Savol" (the composer) and "Hujjat" (`doorHtml` / `wireDoor`: a dashed block, "Fayl yuklash", "Yangi hujjat") -
+  the task cards, the full view's field chips and the lean bar's "Barcha bo'limlar" link are gone. One file
+  dropped anywhere on the page (outside the composer) or picked opens in the editor (`J.editorImportFile` in
+  `editor.js`, `POST /api/editor/import`); several files, a scan (`scanned`) or a picture go to the composer as
+  before, where "Nima qilaylik?" and the OCR price are (U3); a file dropped on the composer itself is still a
+  question attachment. U2's "Nimadan boshlaysiz?" block is removed (`J.startBlock`): a person with nothing yet
+  sees the same doors with an example question in the box and no field chips, Telegram banner or empty list
+  (`freshHome`). The door does not name translation until F3 exists. `tests/menu-tools.test.js`,
+  `tests/first-visit.test.js`, `tests/doc-actions.test.js`.
 - "Hujjatlarim" (2026-10-29, owner: every uploaded document stays for later
   actions until the person deletes it; migration 029): `document_scans` is the
   person's library - a text Word/PDF read by `/api/analyze/extract` (it now

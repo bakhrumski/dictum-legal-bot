@@ -42,16 +42,21 @@ test('the usage box says what the person gets, not "no plan chosen"', () => {
   assert.ok(read('public', 'app', 'start.js').includes("trialN: '{n} ta bepul savol · karta kerak emas'"));
 });
 
-test('home: "Nimadan boshlaysiz?" while /api/recent is empty, in both home variants; staff and previews never', () => {
+test('home while /api/recent is empty (F1): the same two doors with an example question, no field chips or empty list; staff and previews never', () => {
   const views = read('public', 'app', 'views.js');
-  assert.strictEqual((views.match(/<div class="st-host" hidden><\/div><div class="tasks"><\/div>/g) || []).length, 2);
+  // since F1 the home page is two doors for everyone - the three-button block is gone, the doors do its work
+  assert.ok(!views.includes('st-host') && !views.includes('class="tasks"') && !views.includes('J.startBlock'));
+  assert.strictEqual((views.match(/doorHtml\(\) \+/g) || []).length, 2, 'both home variants have the document door');
   assert.ok(views.includes('onItems: leanFresh') && views.includes('onItems: fullFresh'));
   assert.ok(views.includes('var leanFresh = freshHome(lean, lc, !preview);'));
-  assert.ok(/var can = allowed && !J\.isStaff\(\) && J\.startBlock;/.test(views));
-  assert.ok(/var fresh = Array\.isArray\(items\) && items\.length === 0;/.test(views), 'an unreadable list keeps the old page');
+  assert.ok(/var can = allowed && !J\.isStaff\(\) && J\.startText;/.test(views));
+  assert.ok(/var fresh = Array\.isArray\(items\) && items\.length === 0;/.test(views), 'an unreadable list keeps the page as it is');
+  assert.ok(views.includes("if (ta) ta.placeholder = J.startText('askPh');"), 'a new person gets an example question');
+  assert.ok(views.includes("var parts = $$('.rv-pick, .roles, .tg-host, .recent', root);"));
   assert.ok(read('public', 'app', 'find.js').includes('if (opts.onItems) opts.onItems(list);'));
   const start = read('public', 'app', 'start.js');
-  for (const k of ["ask: 'Savol berish'", "check: 'Hujjatni tekshirish'", "write: 'Hujjat yozish'", "if (k === 'check') return J.go('#/tahlil');", "if (k === 'write') return J.go('#/tayyorlash');"]) assert.ok(start.includes(k), k);
+  assert.ok(start.includes("askPh: 'Masalan: ish beruvchi oxirgi oylikni bermayapti, nima qilay?'"));
+  assert.ok(!start.includes('J.startBlock') && !start.includes('Nimadan boshlaysiz?\','), 'the old block and its strings are removed');
 });
 
 test('the alphabet bar: after the first work, a row under the top bar in the app; the landing unchanged', () => {
