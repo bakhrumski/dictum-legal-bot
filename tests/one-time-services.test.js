@@ -202,8 +202,10 @@ const commission = require('../src/services/lawyer-commission');
     assert.match(bot, /oneTimeSales\.button\('chat5'/u);
     assert.doesNotMatch(bot, /callback_data: 'buy_ai_answers'/u, 'the 1-Star button is no longer offered');
     assert.match(bot, /readAnswerOffer\(query\.invoice_payload/u, 'old invoices are still honoured');
-    assert.match(bot, /agentResult\.action === 'quota_exceeded' \? await quotaKeyboard\(chatId\)/u);
-    assert.match(bot, /if \(agentResult\.meta\.trialSpent\) rows\.push/u);
+    // since B1 the limit keyboard also gets the answer's meta (the channel button for a non-member),
+    // and the pack is offered under a free daily answer too when nothing else is left for today
+    assert.match(bot, /agentResult\.action === 'quota_exceeded' \? await quotaKeyboard\(chatId, agentResult\.meta\)/u);
+    assert.match(bot, /if \(agentResult\.meta\.trialSpent \|\| agentResult\.meta\.packOffer\) rows\.push/u);
     assert.match(bot, /oneTimeSales\.setResume\(chatId, 'draft'/u);
     assert.match(bot, /if \(await oneTimeSales\.onPayment\(msg\)\) return;/u);
     assert.match(bot, /callback_data: 'tgdraft_review'/u);

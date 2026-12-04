@@ -64,6 +64,17 @@ ko'paytuvchi bilan chiqariladi va test bilan tekshiriladi.
 Cancel orqali bepul model chaqiruvlarini olish mumkin emas: javob boshlangan
 bo'lsa ish hisoblanadi.
 
+### Botda kunlik bepul savol (2026-12-04, B1)
+
+Tarif emas, alohida jamg'arma (`src/rag/free-daily.js`, dizayn
+`docs/design/fokus-2-mahsulot.md` B1). Pullik tarifi yo'q va kanalga a'zo
+Telegram foydalanuvchisi Toshkent kuni bo'yicha 1 ta yetkazilgan huquqiy javob
+oladi: avval shu, keyin Sinov, keyin bir martalik xaridlar. Daftarda davrsiz
+`tariff_usage` qatori (`meta.pool = 'daily_free'`). AI xarajati chegaralari
+taqvim oyi bo'yicha: bir kishiga $1, hammaga birga $200. Faqat savol-javob;
+hujjat xizmatlari va ovozli javob kirmaydi. Pullik tarifi borlar uchun hech
+narsa o'zgarmaydi. `FREE_DAILY=off` o'chiradi.
+
 ## 3. Hujjat birligi
 
 Bitta tahlil yoki xulosa birligi — ko'pi bilan 10 sahifa va 40 000 belgi:

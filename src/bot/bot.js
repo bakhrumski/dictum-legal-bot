@@ -623,8 +623,12 @@ function paidAnswerKeyboard() {
 }
 
 /** Limit spent: the question pack, the document the last answer pointed to (if any), the plans. */
-async function quotaKeyboard(chatId) {
+async function quotaKeyboard(chatId, meta = {}) {
   const kb = paidAnswerKeyboard();
+  // not a member of the channel yet: joining gives the free daily question (the next message is checked again)
+  if (meta && meta.freeDaily && meta.freeDaily.reason === 'not_member' && /^https?:\/\//u.test(channelLink())) {
+    kb.inline_keyboard.unshift([{ text: '📢 Kanalga obuna bo\'lish — kuniga 1 ta bepul savol', url: channelLink() }]);
+  }
   try {
     const current = await require('../agents/telegram-agent').loadConversation(chatId);
     const doc = ((current.context && current.context.nextActions) || []).find(a => a && a.kind === 'document');
@@ -685,7 +689,7 @@ function agentActionKeyboard(agentResult) {
       callback_data: `nxt_${String(action.id || 'action').slice(0, 48)}`,
     }]));
     // the last Sinov question was just answered: the question pack too
-    if (agentResult.meta.trialSpent) rows.push(paidAnswerKeyboard().inline_keyboard[0]);
+    if (agentResult.meta.trialSpent || agentResult.meta.packOffer) rows.push(paidAnswerKeyboard().inline_keyboard[0]);
     return { inline_keyboard: rows };
   }
   if (agentResult.action === 'quota_exceeded') return paidAnswerKeyboard();
@@ -790,6 +794,10 @@ async function checkChannelMembership(userId) {
     return { member: null, status: 'error', error: message };
   }
 }
+
+// the free daily question (B1, src/rag/free-daily.js) is for the channel's members: it reads membership here,
+// whether or not the gate itself (TELEGRAM_CHANNEL_GATE_ENABLED) stops non-members from asking
+require('../rag/free-daily').setMembershipCheck(checkChannelMembership, { channel: REQUIRED_CHANNEL });
 
 // true when the user may pass: a member, or the check failed and the gate is open on errors
 async function isChannelMember(userId) {
@@ -2020,7 +2028,7 @@ bot.onText(/\/balance/, async (msg) => {
       chatId: msg.chat.id, chatType: msg.chat.type, fromUserId: msg.from && msg.from.id,
     });
     await bot.sendMessage(msg.chat.id, tariffTexts.balanceText({
-      balance, paidCredits: status.paidCredits || 0, pending: status.pending,
+      balance, paidCredits: status.paidCredits || 0, pending: status.pending, freeDaily: status.freeDaily,
       testAccountText: testAccount ? `${testAccounts.balanceText(testAccount)}\n\nTest rejimi davomida quyidagi limit ishlatilmaydi.` : '',
     }));
   } catch (error) {
@@ -2592,7 +2600,7 @@ async function handleTelegramMessage(msg) {
 
         if (agentResult && agentResult.handled && agentResult.reply) {
           const replyParts = splitForTelegram(agentResult.reply);
-          const actionKeyboard = agentResult.action === 'quota_exceeded' ? await quotaKeyboard(chatId) : agentActionKeyboard(agentResult);
+          const actionKeyboard = agentResult.action === 'quota_exceeded' ? await quotaKeyboard(chatId, agentResult.meta) : agentActionKeyboard(agentResult);
           let allReplyPartsDelivered = true;
           for (let partIndex = 0; partIndex < replyParts.length; partIndex++) {
             const part = replyParts[partIndex];
@@ -2638,7 +2646,7 @@ async function handleTelegramMessage(msg) {
           if (agentReplyDelivered && agentResult.action === 'paid_service') {
             offerAiDraft(chatId, agentResult.meta || {}, msg.from).catch(() => {});
           }
-          if (agentReplyDelivered && requestData.voiceTranscribed) {
+          if (agentReplyDelivered && requestData.voiceTranscribed && !(agentResult.meta && agentResult.meta.dailyFree)) {
             sendVoiceReply(chatId, agentResult.reply).catch((e) =>
               console.warn('[BOT] voice reply failed (text answer already sent):', e.message));
           }

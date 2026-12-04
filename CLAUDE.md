@@ -1079,6 +1079,35 @@ Known state of the suites (Sept 2026):
   Not a hard dollar guarantee: it holds only as far as the price table is
   right. Every `usageLedger.track()` call must pass `bound`. Rollback uses
   `MAINTENANCE_MODE=on` (503 on the API, bot notice) before the SQL.
+- The bot's free daily question (2026-12-04, B1 of the focus design; the
+  owner: 1 a day a person, at most $1 of AI a person a month, $200 a month
+  for everyone): `src/rag/free-daily.js`, migration 051 (an index only). A
+  Telegram user with no paid or test plan who is a member of
+  `REQUIRED_CHANNEL` gets one delivered legal answer a Tashkent day - tried
+  FIRST in `claimTelegramAnswer`, before the Sinov and bought questions (they
+  stay for a second question of the day); a paid plan is untouched. The
+  answer is a `tariff_usage` row with no period and `meta.pool =
+  'daily_free'` (`PLAN_CATALOG`'s sibling `FREE_DAILY` holds the figures), so
+  commit / release by job key and the one-answer-at-a-time rule are the
+  ledger's own: a released answer does not use the day up. Caps per Tashkent
+  calendar month are AI spend read from `llm_spend_log` by the request ids of
+  the pool's rows (released ones too): known cost + calls of unknown cost at
+  `FREE_DAILY_UNKNOWN_CALL_USD` (0.001, an assumption) + a row with no ledger
+  request at the planning price of an answer; a cap means "no room for one
+  more planned answer"; unreadable spend gives nothing. Membership is read
+  through the bot (`setMembershipCheck(checkChannelMembership)` in bot.js; no
+  check registered = nothing free, so every other process and test is
+  unchanged; "could not check" follows `TELEGRAM_CHANNEL_GATE_ON_ERROR`),
+  whether or not the gate itself is on - the legal bot must be an
+  administrator of the channel. A free answer is text only (no TTS); the
+  line under it says what a second question today draws on; the refusal
+  when nothing is left opens with why there is no free question (used today
+  / not a member, with the channel button / a monthly cap) and /balance,
+  /start and the plan list name it (`tariff-texts.js` `freeDailyOffer`,
+  `freeDailyLine`). Master: `GET /api/admin/free-daily` and the block on
+  Boshqaruv -> "Bir martalik xaridlar" (counts and dollars, never a
+  question). `FREE_DAILY=off`, `FREE_DAILY_USER_USD`, `FREE_DAILY_TOTAL_USD`
+  (`off` = no total cap). `tests/free-daily.db.test.js`.
 - `src/agents/harness.js` (2026-10-21) — the agentic harness: a workflow is a
   fixed list of steps (tools); the harness enforces `maxSteps` / `maxMs`,
   keeps a trace (label, status, ms, short note - never prompts or raw model

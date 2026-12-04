@@ -892,15 +892,19 @@ Agar texnik uzilish yuz bersa, limitingiz avtomatik tiklanadi.`,
     const silver = require('../rag/tariff-ledger').PLAN_CATALOG.silver;
     const pack = `💬 ${otp.PRODUCTS.chat5.title} — ${otp.formatUzs(otp.PRODUCTS.chat5.priceUzs)} (hozircha Telegram Stars orqali: ${otp.starsFor('chat5')} ⭐), bir martalik, muddati tugamaydi.`;
     const plan = `⭐ Silver — ${otp.formatUzs(silver.priceUzs)} / 30 kun: ${silver.quotas.chat} savol, ${silver.quotas.analysis} tahlil, ${silver.quotas.opinion} xulosa, ${silver.quotas.draft} hujjat. Tariflar: ${TARIFF_URL}`;
+    // the free daily question (B1): why there is none now - used today, not a channel member yet, a monthly cap
+    const fd = status.freeDaily ? { on: status.freeDaily.reason !== 'off', ...status.freeDaily, available: false } : null;
+    const freeLine = require('../bot/tariff-texts').freeDailyLine(fd);
     const reply = trial
-      ? `Sinov tarifidagi bepul huquqiy savollaringiz tugadi (Sinov bir martalik, yangilanmaydi).\n\nDavom etish uchun:\n${pack}\n${plan}\n\nOxirgi savolingiz bo'yicha hujjat kerak bo'lsa — pastdagi tugma. Avtomatik to'lov olinmaydi; to'lovni Telegram oynasida o'zingiz tasdiqlaysiz. Salomlashuv, menyu, /balance va yordam buyruqlari limit sarflamaydi.`
+      ? `${freeLine ? `${freeLine}\n\n` : ''}Sinov tarifidagi bepul huquqiy savollaringiz tugadi (Sinov bir martalik, yangilanmaydi).\n\nDavom etish uchun:\n${pack}\n${plan}\n\nOxirgi savolingiz bo'yicha hujjat kerak bo'lsa — pastdagi tugma. Avtomatik to'lov olinmaydi; to'lovni Telegram oynasida o'zingiz tasdiqlaysiz. Salomlashuv, menyu, /balance va yordam buyruqlari limit sarflamaydi.`
       : `Tarifingizdagi huquqiy chat limiti tugadi${status.limit ? ` (${status.used || status.limit}/${status.limit})` : ''}.\n\n${status.endsAt ? `Joriy davr ${tashkentDay(status.endsAt)} da tugaydi; yangi davr to'lov bilan boshlanadi — avtomatik to'lov olinmaydi. ` : ''}Davr tugaguncha: ${pack}\nYuqori tarifga o'tish: ${TARIFF_URL}`;
     return {
       handled: true,
       reply,
       action: 'quota_exceeded',
       escalate: false,
-      meta: { intent: 'huquqiy_savol', plan: status.plan || null, limit: status.limit || 0, paidCredits: status.paidCredits || 0 },
+      meta: { intent: 'huquqiy_savol', plan: status.plan || null, limit: status.limit || 0, paidCredits: status.paidCredits || 0,
+        freeDaily: fd ? { reason: fd.reason || null } : null },
     };
   };
 
@@ -1617,7 +1621,21 @@ Agar texnik uzilish yuz bersa, limitingiz avtomatik tiklanadi.`,
   const guardWhy = guardMeta && guardMeta.status === 'unverified' && guardMeta.reason
     ? `\n🔬 Tekshiruvchi ishlamadi, sababi: ${String(guardMeta.reason).replace(/[*_`\[\]]/gu, '').slice(0, 160)}`
     : '';
-  const allowance = quota.source === 'test'
+  // today's free question (B1): what a second question today would draw on; a spoken question is answered in text
+  const freeNote = () => {
+    const n = quota.limit || 1;
+    const more = quota.more || {};
+    const next = more.trial > 0
+      ? (ru ? ` Ещё вопрос сегодня — из ${more.trial} вопросов тарифа Sinov.` : ` Bugun yana so'rasangiz, Sinovdagi ${more.trial} ta savoldan ishlatiladi.`)
+      : more.oneTime > 0
+        ? (ru ? ` Ещё вопрос сегодня — из купленного пакета (${more.oneTime}).` : ` Bugun yana so'rasangiz, sotib olingan paketdan (${more.oneTime} ta) ishlatiladi.`)
+        : (ru ? ` Ещё сегодня: пакет из 5 вопросов (кнопка ниже) или тариф: ${TARIFF_URL}` : ` Bugun yana kerak bo'lsa: 5 ta savol paketi (pastdagi tugma) yoki tarif: ${TARIFF_URL}`);
+    const spoken = voice ? (ru ? ' Ответ на бесплатный вопрос приходит текстом.' : ' Bepul savolga javob matn ko\'rinishida keladi.') : '';
+    return (ru ? `\n\n🎁 Бесплатный вопрос на сегодня использован (${n} в день). Завтра будет снова.` : `\n\n🎁 Bugungi bepul savolingiz ishlatildi (kuniga ${n} ta). Ertaga yana beriladi.`) + next + spoken;
+  };
+  const allowance = quota.dailyFree
+    ? freeNote()
+    : quota.source === 'test'
     ? `\n\n${testModeNote(testAccount, currentRequestSpend())}${guardWhy}`
     : quota.source === 'paid'
     ? (ru ? `\n\n🎟 Использован ранее купленный кредит. Осталось кредитов: ${quota.paidCredits || 0}.` : `\n\n🎟 Oldin sotib olingan javob krediti ishlatildi. Qolgan kreditlar: ${quota.paidCredits || 0}.`)
@@ -1665,6 +1683,9 @@ Agar texnik uzilish yuz bersa, limitingiz avtomatik tiklanadi.`,
       freeLimit: quota.limit,
       entitlementSource: quota.source,
       reservationId: quota.reservationId,
+      // today's free question: answered in text only, and the question pack is offered when nothing else is left for today
+      dailyFree: !!quota.dailyFree,
+      packOffer: !!quota.dailyFree && !((quota.more || {}).trial > 0) && !((quota.more || {}).oneTime > 0),
       paidCredits: quota.paidCredits || 0,
       ...(testAccount ? { testMode: { until: testAccount.until, budgetUsd: testAccount.budgetUsd, spentBeforeUsd: testAccount.spend.committedUsd } } : {}),
       nextActions,

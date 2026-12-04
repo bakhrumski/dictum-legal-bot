@@ -1299,6 +1299,17 @@ app.get('/api/admin/one-time-purchases', requireMasterAdmin, async (req, res) =>
   }
 });
 
+// the bot's free daily question (B1, src/rag/free-daily.js): this month's answers, people and AI spend against the caps - counts and dollars only
+app.get('/api/admin/free-daily', requireMasterAdmin, async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    res.json(await require('../rag/free-daily').report({ db: pool, days: req.query.days }));
+  } catch (e) {
+    console.error('[FREE-DAILY] report failed:', e.message);
+    res.status(500).json({ error: "Bepul savollar hisobotini olib bo'lmadi" });
+  }
+});
+
 app.get('/api/admin/account-deletions', requireMasterAdmin, async (req, res) => {
   try {
     const status = ['pending', 'done', 'cancelled'].includes(req.query.status) ? req.query.status : 'pending';

@@ -836,6 +836,61 @@ function stubMemory(clarifyCount = 0) {
     assert.strictEqual(d.calls.korpus, 0, 'quota must block paid/verified answer work');
   });
 
+  // B1 (src/rag/free-daily.js): the free daily question, before the Sinov
+  const FREE = (over = {}) => ({ allowed: true, reservationId: '00000000-0000-4000-8000-0000000000f1', source: 'tariff', kind: 'free_daily', dailyFree: true,
+    plan: null, used: 1, limit: 1, remaining: 0, paidCredits: 0, oneTime: false, more: { trial: 3, oneTime: 0 }, ...over });
+
+  await test('today\'s free question: the answer says it was the free one and what a second question today draws on', async () => {
+    const d = deps({ quota: FREE() });
+    agent.initTelegramAgent(d);
+    const r = await agent.handleUserMessage({ chatId: 1, text: 'Ish beruvchi meni ishdan bo\'shatdi, buyruq bermadi. Nima qilishim kerak?' });
+    assert.strictEqual(r.action, 'answered');
+    assert.match(r.reply, /🎁 Bugungi bepul savolingiz ishlatildi \(kuniga 1 ta\)\. Ertaga yana beriladi\. Bugun yana so'rasangiz, Sinovdagi 3 ta savoldan ishlatiladi\./u);
+    assert.ok(!/Sinov: yana|matn ko'rinishida/u.test(r.reply), 'not the Sinov line, and no voice note for a typed question');
+    assert.deepStrictEqual([r.meta.dailyFree, r.meta.packOffer, r.meta.trialSpent, r.meta.entitlementSource], [true, false, false, 'tariff']);
+    assert.strictEqual(r.meta.reservationId, FREE().reservationId, 'committed by the same job key after delivery');
+  });
+
+  await test('today\'s free question with nothing else left: the question pack is offered; a spoken question is told the answer is text', async () => {
+    const d = deps({ quota: FREE({ more: { trial: 0, oneTime: 0 } }) });
+    agent.initTelegramAgent(d);
+    const r = await agent.handleUserMessage({ chatId: 1, text: 'Ish beruvchi meni ishdan bo\'shatdi, buyruq bermadi. Nima qilishim kerak?', voice: true });
+    assert.strictEqual(r.action, 'answered');
+    assert.match(r.reply, /Bugun yana kerak bo'lsa: 5 ta savol paketi \(pastdagi tugma\) yoki tarif: \S+tariff\.html Bepul savolga javob matn ko'rinishida keladi\./u);
+    assert.deepStrictEqual([r.meta.dailyFree, r.meta.packOffer], [true, true]);
+    // bought questions come before the pack offer
+    const d2 = deps({ quota: FREE({ more: { trial: 0, oneTime: 4 } }) });
+    agent.initTelegramAgent(d2);
+    const r2 = await agent.handleUserMessage({ chatId: 1, text: 'Ish beruvchi meni ishdan bo\'shatdi, buyruq bermadi. Nima qilishim kerak?' });
+    assert.match(r2.reply, /sotib olingan paketdan \(4 ta\) ishlatiladi/u);
+    assert.strictEqual(r2.meta.packOffer, false);
+  });
+
+  await test('nothing left today: the refusal opens with why there is no free question (used today, not a channel member, a monthly cap)', async () => {
+    const ask = async (freeDaily) => {
+      const d = deps({ quota: { allowed: false, kind: 'trial', plan: 'sinov', used: 5, remaining: 0, limit: 5, paidCredits: 0, freeDaily } });
+      agent.initTelegramAgent(d);
+      const r = await agent.handleUserMessage({ chatId: 1, text: 'Mehnat ta\'tili necha kun?' });
+      assert.strictEqual(r.action, 'quota_exceeded');
+      assert.strictEqual(d.calls.answer, 0);
+      return r;
+    };
+    const used = await ask({ reason: 'used_today', channel: '@kanal' });
+    assert.match(used.reply, /^🎁 Bugungi bepul savolingiz ishlatilgan; ertaga yana 1 ta beriladi\.\n\nSinov tarifidagi bepul huquqiy savollaringiz tugadi/u);
+    assert.deepStrictEqual(used.meta.freeDaily, { reason: 'used_today' });
+    const out = await ask({ reason: 'not_member', channel: '@kanal' });
+    assert.match(out.reply, /^🎁 Har kuni 1 ta bepul savol olish uchun kanalimizga obuna bo'ling: @kanal\./u);
+    assert.deepStrictEqual(out.meta.freeDaily, { reason: 'not_member' });
+    const cap = await ask({ reason: 'user_cap', channel: '@kanal', resetAt: '2026-12-31T19:00:00.000Z' });
+    assert.match(cap.reply, /^🎁 Bu oygi bepul savollar chegarasiga yetdingiz; 01\.01\.2027 dan yana beriladi\./u);
+    // switched off, or a reason that is not the person's concern: the message is the old one
+    const off = await ask({ reason: 'off' });
+    assert.match(off.reply, /^Sinov tarifidagi bepul huquqiy savollaringiz tugadi/u);
+    const plain = await ask(undefined);
+    assert.match(plain.reply, /^Sinov tarifidagi bepul huquqiy savollaringiz tugadi/u);
+    assert.strictEqual(plain.meta.freeDaily, null);
+  });
+
   await test('a paid plan that is used up says when the period ends; it does not renew by itself', async () => {
     const d = deps({ quota: { allowed: false, kind: 'paid', plan: 'silver', used: 150, remaining: 0, limit: 150, endsAt: '2026-11-03T05:00:00Z', paidCredits: 0 } });
     agent.initTelegramAgent(d);

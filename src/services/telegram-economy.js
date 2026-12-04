@@ -345,6 +345,8 @@ async function claimTestAnswer(chatId) {
 // credits already bought stay valid and are used when the tariff allowance
 // is spent.
 function tariffLedger() { return require('../rag/tariff-ledger'); }
+// the free daily question (B1, src/rag/free-daily.js): tried first for a person with no paid plan
+function freeDaily() { return require('../rag/free-daily'); }
 
 /**
  * Reserve one Telegram answer. identity: { telegramUserId, adminId } where
@@ -354,8 +356,29 @@ function tariffLedger() { return require('../rag/tariff-ledger'); }
 async function claimTelegramAnswer(chatId, identity = {}) {
   const ledger = tariffLedger();
   const telegramUserId = identity.telegramUserId != null ? identity.telegramUserId : (Number(chatId) > 0 ? chatId : null);
+  const adminId = identity.adminId != null ? identity.adminId : null;
+  // today's free question comes first (no paid plan, channel member, under the caps): the Sinov and
+  // bought questions stay for a second question of the day. A failure here never blocks the answer.
+  let free = { allowed: false, reason: 'error' };
+  try { free = await freeDaily().claim({ adminId, telegramUserId, endpoint: '/telegram/answer', channel: 'telegram' }); }
+  catch (error) { console.warn('[TG-ECONOMY] free daily claim failed:', error.message); }
+  if (free.allowed) {
+    // what a second question today would draw on, for the line under the answer
+    let more = { trial: 0, oneTime: 0 };
+    try {
+      const b = await ledger.balance({ adminId, telegramUserId });
+      more = {
+        trial: b.kind === 'none' ? (b.trialAvailable ? Number(b.trialQuotas.chat || 0) : 0) : (b.kind === 'trial' ? b.services.chat.remaining : 0),
+        oneTime: (b.oneTime && b.oneTime.chat) || 0,
+      };
+    } catch (_) { /* the line is shorter, the answer is not held */ }
+    return { allowed: true, source: 'tariff', reservationId: free.jobKey, kind: 'free_daily', dailyFree: true, plan: null,
+      used: free.usedToday, limit: free.perDay, remaining: 0, endsAt: null, paidCredits: 0, oneTime: false, more };
+  }
+  if (free.pending) return { allowed: false, pending: true, source: null, kind: 'free_daily', paidCredits: 0 };
+  const freeInfo = { reason: free.reason || null, channel: free.channel || '', resetAt: free.resetAt || null };
   const r = await ledger.reserve({
-    adminId: identity.adminId != null ? identity.adminId : null,
+    adminId,
     telegramUserId, service: 'chat', units: 1, endpoint: '/telegram/answer', channel: 'telegram', oneAtATime: true,
   });
   if (r.kind === 'staff') return { allowed: true, source: 'staff', reservationId: null };
@@ -368,7 +391,7 @@ async function claimTelegramAnswer(chatId, identity = {}) {
   const wallet = await claimAnswerEntitlement(chatId, 0);
   if (wallet.allowed || wallet.pending) return { ...wallet, plan: r.plan, kind: r.kind };
   return { allowed: false, pending: false, source: null, reason: r.reason, plan: r.plan, kind: r.kind,
-    used: r.used, limit: r.limit, paidCredits: wallet.paidCredits || 0 };
+    used: r.used, limit: r.limit, paidCredits: wallet.paidCredits || 0, freeDaily: freeInfo };
 }
 
 /** Read-only: can this person get an answer now (before any model call)? */
@@ -388,8 +411,13 @@ async function getTelegramAnswerStatus(chatId, identity = {}) {
   else tariffRemaining = b.services.chat.remaining;
   // questions bought one at a time (src/rag/one-time-products.js) come after the plan's
   if (Number.isFinite(tariffRemaining)) tariffRemaining += (b.oneTime && b.oneTime.chat) || 0;
+  // today's free question (read-only; a failure reads as "none")
+  let free = { on: false, available: false, reason: 'error' };
+  try { free = await freeDaily().status({ adminId: identity.adminId != null ? identity.adminId : null, telegramUserId }); }
+  catch (error) { console.warn('[TG-ECONOMY] free daily status failed:', error.message); }
   return {
-    allowed: !pending && (tariffRemaining > 0 || wallet.paidCredits > 0),
+    freeDaily: free,
+    allowed: !pending && (free.available || tariffRemaining > 0 || wallet.paidCredits > 0),
     pending, plan: b.plan || (b.kind === 'none' && b.trialAvailable ? 'sinov' : null), kind: b.kind,
     tariffRemaining, limit: b.services ? b.services.chat.limit : (b.trialQuotas ? b.trialQuotas.chat : 0),
     endsAt: b.endsAt || null, legacy: !!b.legacy, paidCredits: wallet.paidCredits,

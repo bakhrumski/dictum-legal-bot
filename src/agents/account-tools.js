@@ -83,7 +83,7 @@ async function runAccountTool(name, { chatId, who = {}, lang = 'uz', deps = {} }
       const texts = deps.texts || require('../bot/tariff-texts');
       const status = await economy.getTelegramAnswerStatus(chatId, who);
       const balance = await ledger.balance(who);
-      return { action: 'tool_balance', reply: texts.balanceText({ balance, paidCredits: status.paidCredits || 0, pending: status.pending }) };
+      return { action: 'tool_balance', reply: texts.balanceText({ balance, paidCredits: status.paidCredits || 0, pending: status.pending, freeDaily: status.freeDaily }) };
     }
     case 'plans': {
       const texts = deps.texts || require('../bot/tariff-texts');

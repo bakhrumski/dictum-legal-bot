@@ -866,10 +866,39 @@
   /* ---------- Bir martalik xaridlar (service_credits) ---------- */
   var PRODUCT_T = { chat5: 'adm.p.chat5', draft: 'adm.p.draft', analysis: 'adm.p.analysis', opinion: 'adm.p.opinion' };
   var buyDays = 30;
+  // the bot's free daily question (B1): this month against its caps - counts and dollars, never a question
+  var FS = {
+    uz: { h: 'Botda kunlik bepul savol', off: 'O‘chirilgan (FREE_DAILY=off).', nocheck: 'Kanal a’zoligini tekshiruvchi ulanmagan: bepul savol berilmaydi.',
+      answers: 'Bu oy javoblar', users: 'Foydalanuvchilar', today: 'Bugun', spend: 'AI xarajati', cap: 'Umumiy chegara', atcap: 'Chegaraga yetganlar',
+      note: 'Xarajat: daftardagi ma’lum narx + narxi noma’lum chaqiruvlar taxminiy stavkada ({u} / chaqiruv; {n} ta). Kuniga {d} ta, bir kishiga oyiga {p} gacha.',
+      reached: 'Umumiy chegaraga yetildi: yangi oy boshigacha bepul savol berilmaydi.', nocap: 'yo‘q' },
+    ru: { h: 'Бесплатный вопрос в боте', off: 'Выключено (FREE_DAILY=off).', nocheck: 'Проверка подписки на канал не подключена: бесплатный вопрос не выдаётся.',
+      answers: 'Ответов за месяц', users: 'Пользователей', today: 'Сегодня', spend: 'Расход на ИИ', cap: 'Общий лимит', atcap: 'Достигли лимита',
+      note: 'Расход: известная цена из журнала + вызовы с неизвестной ценой по условной ставке ({u} за вызов; {n}). {d} в день, до {p} на человека в месяц.',
+      reached: 'Общий лимит достигнут: до начала месяца бесплатные вопросы не выдаются.', nocap: 'нет' },
+    en: { h: 'Free daily question in the bot', off: 'Switched off (FREE_DAILY=off).', nocheck: 'No channel membership check is registered: nothing free is given.',
+      answers: 'Answers this month', users: 'People', today: 'Today', spend: 'AI spend', cap: 'Total cap', atcap: 'People at their cap',
+      note: 'Spend: the ledger’s known cost + calls of unknown cost at an assumed rate ({u} a call; {n}). {d} a day, up to {p} a person a month.',
+      reached: 'The total cap is reached: no free question until the month starts.', nocap: 'none' }
+  };
+  function FL(k) { return (FS[J.lang] || FS.uz)[k] || FS.uz[k] || k; }
+  function freeDailyBlock(box) {
+    J.api('/api/admin/free-daily').then(function (r) {
+      if (!r.ok) { box.innerHTML = ''; return; }
+      var d = r.data, m = d.month || {}, l = d.limits || {};
+      var state = !d.on ? FL('off') : !d.membershipCheck ? FL('nocheck') : m.totalCapReached ? FL('reached') : '';
+      box.innerHTML = '<h3 style="font-size:16px;margin:0 0 10px">' + esc(FL('h')) + (d.channel ? ' <span class="muted" style="font-weight:400">· ' + esc(d.channel) + '</span>' : '') + '</h3>' +
+        (state ? '<p class="muted" style="margin:0 0 10px">' + esc(state) + '</p>' : '') +
+        kv([[FL('answers'), n0(m.answers)], [FL('users'), n0(m.users)], [FL('today'), n0((d.today || {}).answers)],
+          [FL('spend'), usd(m.usd)], [FL('cap'), l.totalUsd == null ? esc(FL('nocap')) : usd(l.totalUsd)], [FL('atcap'), n0(m.usersAtCap)]]) +
+        '<p class="muted" style="font-size:12.5px;margin:8px 0 22px">' + esc(FL('note').replace('{u}', usd(l.unknownCallUsd)).replace('{n}', n0(m.unknownCalls)).replace('{d}', String(l.perDay)).replace('{p}', usd(l.userUsd))) + '</p>';
+    });
+  }
   function viewBuy() {
     shell('xaridlar', function (body, again) {
-      body.innerHTML = '<div class="filters"><span class="seg">' + [7, 30, 90].map(function (d) { return '<button type="button" data-d="' + d + '" class="' + (d === buyDays ? 'on' : '') + '">' + d + ' ' + esc(t('adm.days')) + '</button>'; }).join('') + '</span></div><div class="by-b">' + skel() + '</div>';
+      body.innerHTML = '<div class="by-f"></div><div class="filters"><span class="seg">' + [7, 30, 90].map(function (d) { return '<button type="button" data-d="' + d + '" class="' + (d === buyDays ? 'on' : '') + '">' + d + ' ' + esc(t('adm.days')) + '</button>'; }).join('') + '</span></div><div class="by-b">' + skel() + '</div>';
       $$('[data-d]', body).forEach(function (b) { b.onclick = function () { buyDays = Number(b.dataset.d); again(); }; });
+      freeDailyBlock($('.by-f', body));
       J.api('/api/admin/one-time-purchases?days=' + buyDays).then(function (r) {
         var box = $('.by-b', body); if (!r.ok) { box.innerHTML = errBox(r); return; }
         var d = r.data;
