@@ -19,7 +19,12 @@
       readonly: 'Takliflarni hujjatga faqat tahrirlovchi kirita oladi.', stale: 'Tahlildan keyin hujjat o‘zgargan: joylar yangi matndan qidiriladi.',
       legal: 'Huquqiy tekshiruv', legalIntro: 'Xavfli bandlar va yetishmayotgan shartlar. Har bir topilma hujjatdagi joyiga bog‘lanadi; taklifni o‘zingiz qabul qilasiz.',
       priceW: 'Narxi', units: '{u} birlik', after: 'keyin {r} ta qoladi', resHead: 'Huquqiy · {r} ta xavf, {m} ta yetishmaydi', missOne: 'Yetishmaydi',
-      changedPrice: 'Hujjat hajmi o‘zgardi — narx yangilandi. Tasdiqlash uchun yana bosing.', clean: 'Xavfli band topilmadi.', empty: 'Hujjat bo‘sh — tekshiriladigan matn yo‘q.' },
+      changedPrice: 'Hujjat hajmi o‘zgardi — narx yangilandi. Tasdiqlash uchun yana bosing.', clean: 'Xavfli band topilmadi.', empty: 'Hujjat bo‘sh — tekshiriladigan matn yo‘q.',
+      more: 'Yana {n} ta topilma', flag: 'Noto‘g‘ri', flagged: 'Belgilandi', flagThanks: 'Rahmat — yurist ko‘rib chiqadi.',
+      partial: 'Hujjat to‘liq o‘qilmadi: {p}. Birlik qaytarildi — qayta tekshirib ko‘ring.', partN: '{n}-qism',
+      noMissing: 'Yetishmaydigan bandlar ro‘yxati tuzilmadi — qayta tekshirib ko‘ring.',
+      aiView: 'Yetishmaydigan bandlar — AI fikri: faqat sarlavhalar bo‘yicha chiqarilgan, hujjatni o‘qib tekshiring.',
+      unverified: 'Modda raqamini AI yozgan — tekshirilmagan. lex.uz’da solishtiring.', resHeadR: 'Huquqiy · {r} ta xavf' },
     ru: { btn: 'ИИ-анализ', title: 'ИИ-анализ',
       running: 'Документ проверяется… (1–2 минуты)', again: 'Проверить ещё раз',
       tooBig: 'Документ слишком большой для одного анализа ({p} стр., максимум {m}). Он не обрезается.', cannot: 'Анализ запускает владелец, редактор или комментатор.',
@@ -31,7 +36,12 @@
       readonly: 'Вносить предложения в документ может только редактор.', stale: 'После анализа документ менялся: места ищутся в новом тексте.',
       legal: 'Правовая проверка', legalIntro: 'Рискованные и недостающие пункты. Каждая находка привязана к месту в документе; предложение принимаете вы.',
       priceW: 'Цена', units: '{u} ед.', after: 'после останется {r}', resHead: 'Правовая · рисков: {r}, не хватает: {m}', missOne: 'Не хватает',
-      changedPrice: 'Объём документа изменился — цена обновлена. Нажмите ещё раз, чтобы подтвердить.', clean: 'Рискованных пунктов не найдено.', empty: 'Документ пуст — проверять нечего.' },
+      changedPrice: 'Объём документа изменился — цена обновлена. Нажмите ещё раз, чтобы подтвердить.', clean: 'Рискованных пунктов не найдено.', empty: 'Документ пуст — проверять нечего.',
+      more: 'Ещё находок: {n}', flag: 'Неверно', flagged: 'Отмечено', flagThanks: 'Спасибо — юрист посмотрит.',
+      partial: 'Документ прочитан не полностью: {p}. Единица возвращена — проверьте ещё раз.', partN: 'часть {n}',
+      noMissing: 'Список недостающих пунктов не составлен — проверьте ещё раз.',
+      aiView: 'Недостающие пункты — мнение ИИ: выведено только по заголовкам, проверьте по тексту.',
+      unverified: 'Номер статьи указан ИИ и не проверен — сверьте на lex.uz.', resHeadR: 'Правовая · рисков: {r}' },
   };
   function s(k, v) { var d = S[J.lang] || S.uz, x = d[k] !== undefined ? d[k] : S.uz[k]; if (typeof x === 'string' && v) Object.keys(v).forEach(function (n) { x = x.split('{' + n + '}').join(v[n]); }); return x; }
 
@@ -45,8 +55,12 @@
   }
   function foldStr(t) { var o = '', sp = false; for (var i = 0; i < t.length; i++) { var f = foldCh(t[i]); if (f === ' ') { if (sp || !o) continue; sp = true; } else sp = false; o += f; } return o.trim(); }
 
-  /** Where the excerpt stands in the editor's document now: { from, to } or null. Never a guess. */
-  function locate(ed, excerpt) {
+  /**
+   * Where the excerpt stands in the editor's document now: { from, to } or null. Never a guess.
+   * F2b: `occ` is how many times the same words stand in the document before the finding's line (the server
+   * counts it); when the document has fewer of them now, the last one is taken.
+   */
+  function locate(ed, excerpt, occ) {
     var want = foldStr(String(excerpt || '').normalize('NFC'));
     if (want.length < 4 || /\.\.\.|…/.test(want)) return null;
     var text = '', map = [], lastSpace = true;
@@ -62,6 +76,7 @@
     });
     var at = text.indexOf(want);
     if (at < 0) return null;
+    for (var k = 0; k < (occ || 0); k++) { var nx = text.indexOf(want, at + 1); if (nx < 0) break; at = nx; }
     var a = map[at], b = map[at + want.length - 1];
     if (a < 0 || b < 0) return null;
     return { from: a, to: b + 1 };
@@ -85,7 +100,8 @@
     var side = J.h('<aside class="ed-side ed-ai" hidden></aside>');
     $('.ed-main', v).appendChild(side);
     var base = '/api/editor/docs/' + encodeURIComponent(o.id) + '/analysis';
-    var data = null, quote = null, quoteErr = null, busy = false, versioned = false, loaded = false, emptyTimer = null;
+var data = null, quote = null, quoteErr = null, busy = false, versioned = false, loaded = false, emptyTimer = null, showAll = false;
+    var SHOWN = 12; // F2b: the most serious 12 first; the rest are one tap away, never dropped
     var key = function () { return 'jai-ed-ai-' + (data && data.id); };
     // where the person's cursor last stood in the text (a click on the panel takes the focus away)
     var lastPos = null;
@@ -143,7 +159,7 @@
       busy = false; quote = null;
       J.refreshTariff && J.refreshTariff();
       if (!r.ok) { if (!(J.handleLimit && J.handleLimit(r.data))) J.toast(J.errMsg(r.data), 6000); if (data) draw(); else intro(); return; }
-      data = r.data; draw();
+      data = r.data; showAll = false; draw();
     }
     // an empty document that gets its first words: the price appears without reopening the panel
     ed.on('update', function () {
@@ -166,59 +182,92 @@
     /** Is this risk settled (accepted, rejected, or its proposal's words already stand in the text)? */
     function riskDone(r, m) {
       if (m[r.id]) return m[r.id];
-      return !locate(ed, r.excerpt) && r.replacement && locate(ed, r.replacement) ? 'applied' : null;
+      return !locate(ed, r.excerpt, r.occ) && r.replacement && locate(ed, r.replacement) ? 'applied' : null;
     }
     function missDone(x, m) {
       if (m[x.id]) return m[x.id];
       return x.text && locate(ed, String(x.text).split(/\n+/)[0]) ? 'applied' : null;
     }
     var askBtn = function () { return J.editorAskAt && J.editorAskLabel ? '<button type="button" class="link" data-a="askat">' + esc(J.editorAskLabel()) + '</button>' : ''; };
+    /* F2b: "Noto'g'ri" - one tap tells a lawyer this finding is wrong. The server reads the finding from the result
+       it keeps (by its id), so nothing the page could change is sent; the tap is remembered in this browser. */
+    var flagBtn = function (itemId, m) {
+      if (!data || !data.id) return '';
+      return m['flag:' + itemId] ? '<span class="muted ed-flagged">' + esc(s('flagged')) + '</span>' : '<button type="button" class="link ed-flag" data-a="flag">' + esc(s('flag')) + '</button>';
+    };
+    function bindFlag(card, itemId) {
+      var fb = $('[data-a=flag]', card); if (!fb) return;
+      fb.onclick = async function () {
+        fb.disabled = true;
+        var r = await J.api(base + '/' + encodeURIComponent(data.id) + '/flag', { method: 'POST', body: { item: itemId } });
+        if (!r.ok) { fb.disabled = false; J.toast(J.errMsg(r.data)); return; }
+        mark('flag:' + itemId, 1);
+        var done = J.h('<span class="muted ed-flagged"></span>'); done.textContent = s('flagged'); fb.replaceWith(done);
+        J.toast(s('flagThanks'));
+      };
+    }
 
     function draw() {
       var a = data || {}, m = marks(), risks = a.risks || [], missing = a.missing || [];
+      var cov = a.coverage || {}, unread = cov.unread || [];
+      var shown = showAll ? risks : risks.slice(0, SHOWN), hidden = risks.length - shown.length;
       var who = a.byMe ? s('you') : (a.by || '—');
       var html = head() +
-        '<div class="ed-ai-h">' + esc(s('resHead', { r: risks.length, m: missing.length })) + '</div>' +
+        // a list of missing clauses that was not made is not "0 missing"
+        '<div class="ed-ai-h">' + esc(cov.missing === 'unread' ? s('resHeadR', { r: risks.length }) : s('resHead', { r: risks.length, m: missing.length })) + '</div>' +
         '<p class="muted ed-ai-by ed-ai-when">' + esc(s('by', { w: who, d: J.fmtDate(a.createdAt), u: a.units == null ? '—' : a.units })) +
         (o.canRun ? ' · <button type="button" class="link" data-a="q">' + esc(s('again')) + '</button>' : '') + '</p>' +
         (o.revision && a.revision != null && o.revision() > a.revision ? '<p class="muted ed-ai-by">' + esc(s('stale')) + '</p>' : '') +
         '<div class="ed-lbox ed-again" hidden><div class="ed-ai-q"></div></div>' +
-        '<div class="ed-ai-list" data-l="r"></div><div class="ed-ai-list" data-l="m"></div>' +
+        // F2b: a part that could not be read is named - the findings below are of the parts that were
+        (unread.length ? '<div class="note warn ed-ai-part"></div>' : '') +
+        '<div class="ed-ai-list" data-l="r"></div>' +
+        (hidden > 0 ? '<button type="button" class="link ed-more" data-a="more">' + esc(s('more', { n: hidden })) + '</button>' : '') +
+        (cov.missing === 'unread' ? '<p class="muted ed-ai-by ed-ai-nom">' + esc(s('noMissing')) + '</p>' : '') +
+        (missing.length && a.version >= 2 ? '<p class="muted ed-ai-by ed-ai-view">' + esc(s('aiView')) + '</p>' : '') +
+        '<div class="ed-ai-list" data-l="m"></div>' +
         ((a.compliance || []).length ? '<div class="ed-ai-h">' + esc(s('compliance')) + '</div><div class="ed-ai-list" data-l="c"></div>' : '') +
         (o.canWrite ? '' : '<p class="muted ed-ai-p">' + esc(s('readonly')) + '</p>') +
         '<p class="muted ed-ai-disc">' + esc(s('disclaimer')) + '</p>';
       side.innerHTML = html; bindClose();
       var qb = $('[data-a=q]', side); if (qb) qb.onclick = function () { $('.ed-again', side).hidden = false; getQuote(); };
+      var pn = $('.ed-ai-part', side);
+      if (pn) pn.textContent = s('partial', { p: unread.map(function (u) { return s('partN', { n: u.part }) + (u.label ? ' («' + u.label + '»)' : ''); }).join(', ') });
+      var mb = $('[data-a=more]', side); if (mb) mb.onclick = function () { showAll = true; draw(); };
       var rl = $('[data-l=r]', side);
-      risks.forEach(function (r) {
-        var at = locate(ed, r.excerpt), done = riskDone(r, m), canProp = at && r.replacement && o.canWrite && !done;
+      shown.forEach(function (r) {
+        var at = locate(ed, r.excerpt, r.occ), done = riskDone(r, m), canProp = at && r.replacement && o.canWrite && !done;
         var card = J.h('<div class="ed-card ed-ai-c' + (done ? ' ed-ai-done' : '') + (at ? ' ed-go' : '') + '"' + (at ? ' tabindex="0" title="' + esc(s('show')) + '"' : '') + '>' +
           '<div class="ed-ai-ch">' + lvTag(r.level) + '<b class="ed-ai-cl"></b>' + (done ? '<span class="ed-ai-st">' + esc(s(done)) + '</span>' : '') + '</div>' +
           '<p class="ed-ai-i"></p>' +
+          // F2b: an article number is the model's own until a norm is verified (F2a) - the card says so
+          (r.cites ? '<p class="muted ed-ai-unv">' + esc(s('unverified')) + '</p>' : '') +
           // the words are marked in the text; the card repeats them only when they are no longer there
           (r.excerpt && !at ? '<p class="ed-q"></p><p class="ed-gone">' + esc(s('notFound')) + '</p>' : '') +
           (r.suggestion && !canProp ? '<p class="ed-ai-sg"></p>' : '') +
           '<div class="ed-ai-prop" hidden></div>' +
           '<div class="ed-ca">' + (canProp ? '<button type="button" class="link" data-a="prop">' + esc(s('propose')) + '</button>' : '') + '<span class="ed-sp"></span>' +
+          flagBtn(r.id, m) +
           // U5b: ask about this place in the side chat (editor-ask.js)
           (r.excerpt ? askBtn() : '') + '</div></div>');
+        bindFlag(card, r.id);
         $('.ed-ai-cl', card).textContent = r.clause || '';
         var qe = $('.ed-q', card); if (qe) qe.textContent = '«' + r.excerpt + '»';
         $('.ed-ai-i', card).textContent = r.issue || '';
         var sg = $('.ed-ai-sg', card); if (sg) sg.textContent = r.suggestion;
         // U5a: a click on the card (not on its buttons) marks the place - no separate "show" button
         if (at) {
-          var go = function () { var x = locate(ed, r.excerpt); if (x) show(x); else J.toast(s('moved')); };
+          var go = function () { var x = locate(ed, r.excerpt, r.occ); if (x) show(x); else J.toast(s('moved')); };
           card.addEventListener('click', function (e) { if (e.target.closest('button, a, textarea, input')) return; go(); });
           card.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target === card) { e.preventDefault(); go(); } });
         }
         var ab = $('[data-a=askat]', card); if (ab) ab.onclick = function () { if (J.editorAskAt) J.editorAskAt(r.excerpt); };
         var pb = $('[data-a=prop]', card);
         if (pb) pb.onclick = function () {
-          var x = locate(ed, r.excerpt); if (!x) { J.toast(s('moved')); return; }
+          var x = locate(ed, r.excerpt, r.occ); if (!x) { J.toast(s('moved')); return; }
           show(x); card.classList.add('on');
           proposal(card, r.excerpt, r.replacement, async function () {
-            var y = locate(ed, r.excerpt); if (!y) { J.toast(s('moved')); return false; }
+            var y = locate(ed, r.excerpt, r.occ); if (!y) { J.toast(s('moved')); return false; }
             await keepVersion();
             ed.chain().focus().insertContentAt(y, { type: 'text', text: r.replacement }).run();
             o.changed(); mark(r.id, 'applied'); return true;
@@ -231,8 +280,9 @@
       missing.forEach(function (x) {
         var done = missDone(x, m);
         var card = J.h('<div class="ed-card ed-ai-c' + (done ? ' ed-ai-done' : '') + '"><div class="ed-ai-ch ed-ai-mh"><span class="ed-plus" aria-hidden="true">+</span><b class="ed-ai-cl"></b>' + (done ? '<span class="ed-ai-st">' + esc(s(done)) + '</span>' : '') + '</div>' +
-          '<p class="ed-ai-i"></p>' + (x.text ? '' : '<p class="muted ed-ai-sg">' + esc(s('noText')) + '</p>') + '<div class="ed-ai-prop" hidden></div>' +
-          '<div class="ed-ca">' + (x.text && o.canWrite && !done ? '<button type="button" class="link" data-a="ins">' + esc(s('insert')) + '</button>' : '') + '</div></div>');
+          '<p class="ed-ai-i"></p>' + (x.cites ? '<p class="muted ed-ai-unv">' + esc(s('unverified')) + '</p>' : '') + (x.text ? '' : '<p class="muted ed-ai-sg">' + esc(s('noText')) + '</p>') + '<div class="ed-ai-prop" hidden></div>' +
+          '<div class="ed-ca">' + (x.text && o.canWrite && !done ? '<button type="button" class="link" data-a="ins">' + esc(s('insert')) + '</button>' : '') + '<span class="ed-sp"></span>' + flagBtn(x.id, m) + '</div></div>');
+        bindFlag(card, x.id);
         $('.ed-ai-cl', card).textContent = s('missOne') + ': ' + (x.clause || '');
         $('.ed-ai-i', card).textContent = x.description || '';
         var ib = $('[data-a=ins]', card);
@@ -276,7 +326,7 @@
       loaded = true;
       var r = await J.api(base);
       if (!r.ok || r.data.none) { intro(); return; }
-      data = r.data; draw();
+      data = r.data; showAll = false; draw();
     }
     // the last result is read at once, shown or not: the dock's count and the top bar's button include its findings
     loadLast();
@@ -294,7 +344,8 @@
       marks: function () {
         if (!data) return [];
         var m = marks();
-        return (data.risks || []).filter(function (r) { return !m[r.id]; }).map(function (r) { return locate(ed, r.excerpt); }).filter(Boolean);
+        // F2b: the cards in sight (the first 12, or all once "Yana N ta" was opened) - a mark always has its card
+        return (showAll ? (data.risks || []) : (data.risks || []).slice(0, SHOWN)).filter(function (r) { return !m[r.id]; }).map(function (r) { return locate(ed, r.excerpt, r.occ); }).filter(Boolean);
       },
     };
   };

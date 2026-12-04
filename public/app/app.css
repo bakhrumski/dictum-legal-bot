@@ -854,6 +854,14 @@ textarea.inp{height:auto;min-height:96px;padding:10px 13px;resize:vertical;line-
 .ed-dock .ed-ai.has-data > *{order:5}
 .ed-dock .ed-chk > .ed-chk-aih,.ed-dock .ed-chk > .ed-chk-ai{order:30}
 .ed-dock .ed-ai-h:first-child{margin-top:8px}
+/* F2b: the first 12 findings, the rest behind one tap; a part that was not read; "Noto'g'ri" */
+.ed-more{align-self:flex-start;font-size:13px;margin:2px 0 10px;padding:4px 0}
+.ed-ai-part{font-size:13px;line-height:1.45;margin:0 0 10px}
+.ed-flag{font-size:12.5px;color:var(--muted)}
+.ed-flag:hover{color:var(--ink)}
+.ed-flagged{font-size:12.5px}
+.ed-ai-unv{font-size:12.5px;line-height:1.4;margin:4px 0 0}
+.ed-ca .ed-flag + .link,.ed-ca .ed-flagged + .link{margin-left:12px}
 .ed-lbox{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--surface);font-size:13.5px;margin-bottom:6px}
 .ed-lbox > p{margin:0 0 10px;line-height:1.5}
 .ed-lbox .ed-ai-q{margin:0}
