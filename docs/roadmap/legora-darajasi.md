@@ -154,6 +154,31 @@ asosiy bandlarning 15 / 22 tasi kodda to'liq, 6 tasi qisman; dizayn
 hujjatlaridagi kichik bosqichlarning 40 / 51 tasi bajarilgan. Muharrir
 (D1-D5) va UX auditi (U1-U5b) faqat jurnalda qayd etilgan - ular ham tugagan.
 
+## Fokus: sotuv oldidan ikki mahsulot (egasi, 2026-12-04)
+
+Sotuv ikki mahsulotga qaratiladi: hujjat muharriri va AI chat. Dizayn:
+`docs/design/fokus-2-mahsulot.md` (qabul qilingan, egasining javoblari
+10-bo'limda). Tartib: B1 -> F1 -> F2 -> F3 -> F4 -> F5; to'lov (P) parallel.
+
+- [ ] B1. Botda kunlik bepul savol: kanal obunachisiga kuniga 1 ta,
+  foydalanuvchiga oyiga $1 gacha (`meta.pool = 'daily_free'`).
+- [ ] F1a. Bosh sahifa ikki eshik (Savol, Hujjat), menyu: Savol, Hujjatlar,
+  Asboblar. F1b. Muharrirda bitta o'ng panel (Tekshiruv, Tarjima, So'rash,
+  Izohlar). F1c. Barcha topilmalar birdan och ko'k bilan belgilanadi.
+- [ ] F2-0. O'lchov: dayjest yo'li va bo'limma-bo'lim o'qish (egasining
+  ruxsati, <= $2). F2a. Har izohga lex.uz normasi va holati. F2b. Ballsiz,
+  12 tagacha topilma, gap identifikatori, "Noto'g'ri" belgisi. F2c. Rekvizit
+  yuborilmaydi, tomonlar yashiriladi, "Maxfiy hujjat". F2d. 7 kun bepul
+  qayta tekshiruv, faqat o'zgargan bo'limlar.
+- [ ] T0. Tarjima modeli sinovi (egasi baholaydi, <= $1). F3a. Tarjima
+  serveri (abzas keshi, mexanik moslik tekshiruvi). F3b. "Tarjima" tabi,
+  ikki ustunli hujjat.
+- [ ] F4. Moslashuv: rasmiylashtirish uslubi (faqat kod, AI'siz); mazmun
+  avtomatik o'zgarmaydi.
+- [ ] F5. Word bo'shliqlari - mijoz talabi bo'yicha (tuzatishlar, kolontitul,
+  snoska, rasm, sahifa hoshiyasi).
+- [ ] P. Click / Payme (egasining savdo shartnomalari kerak; alohida dizayn).
+
 ## Jurnal
 
 Har bir merge shu yerga bir qator bo'lib yoziladi: sana, PR, nima qilindi,
@@ -511,3 +536,12 @@ nima o'lchandi.
   "O'RQ-N" deb o'qiladi.
 - 2026-11-21: #595 merge. Keyingi PR: lex.uz'da boshqa hujjatga tegishli
   bo'lib chiqqan raqam javob matnidan ham olib tashlanadi (nom qoladi).
+- 2026-12-04: #597 merge - Supabase xavfsizlik ogohlantirishi (RLS o'chiq
+  jadvallar): server ishga tushganda va har soatda o'zi egasi bo'lgan har bir
+  `public` jadvalda RLS ni yoqadi (`src/database/rls-guard.js`); lokal
+  PostgreSQL 16 da tekshirildi (anon 1 qator -> 0, server o'qiydi), jonli
+  bazada emas.
+- 2026-12-04: fokus dizayni (`docs/design/fokus-2-mahsulot.md`) - egasi
+  qabul qildi: sotuv muharrir va chatga qaratiladi; "Shaxsga doir ma'lumotlar
+  to'g'risida"gi Qonunning 27¹-moddasi lex.uz'da o'qildi (O'RQ-1125
+  tahriri, 26.03.2026). Kod yo'q.
