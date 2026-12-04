@@ -115,6 +115,31 @@ async function docxXml(html, opts) {
     assert.ok(/break-after:page/.test(css), 'a page break is a new page in print');
   });
 
+  await test('F1b: one right panel - tabs Tekshiruv / So\'rash / Izohlar (+ firm clauses), one at a time; a bottom sheet on a phone', () => {
+    const ed = read('public', 'app', 'editor.js'), css = read('public', 'app', 'app.css');
+    for (const a of ['ai', 'chk', 'ask', 'kb', 'cm']) assert.ok(!ed.includes('data-a="' + a + '"'), 'no top-bar button "' + a + '"');
+    assert.ok(ed.includes('data-a="dock" hidden'), 'one button, shown only while the panel is closed');
+    assert.ok(/\{ k: 'check', label: [^\n]*els: \[CHK && CHK\.el, AI && AI\.el\]\.filter\(Boolean\)/.test(ed), 'technical and legal checks share the first tab');
+    assert.ok(ed.includes("TABS.forEach(function (x) { if (x !== t) x.els.forEach(function (el) { el.hidden = true; }); });"), 'one tab at a time');
+    assert.ok(ed.includes("mo.observe(el, { attributes: true, attributeFilter: ['hidden'] })"), 'the strip follows a panel shown by its own code');
+    assert.ok(ed.includes("G.matchMedia('(min-width: 1100px)').matches && TABS.length) showTab(TABS[0].k); else syncDock();"), 'open on a wide screen, closed on a narrow one');
+    assert.ok(/@media \(max-width:1099px\)\{\s*\.ed-dock\{position:fixed;left:0;right:0;bottom:0;width:100%;height:52vh/.test(css), 'a phone: from below');
+    assert.ok(css.includes('.ed-dock .ed-chk:not([hidden]),.ed-dock .ed-ai:not([hidden]){display:contents}') && css.includes('.ed-dock .ed-ai.has-data > *{order:5}'), 'legal findings first once there is a result');
+    assert.ok(css.includes('@media print{ body.ed-on .ed-dock{display:none!important} }'), 'never in print');
+    assert.ok(!/border-left:\s*[2-9]px/.test(css.slice(css.indexOf('.ed-dock{'), css.indexOf('@media print{ body.ed-on .ed-dock'))), 'no coloured left stripe (owner\'s rule)');
+  });
+
+  await test('F1c: every located finding is marked at once in light blue; no score; the find bar borrows and returns the marks', () => {
+    const ed = read('public', 'app', 'editor.js'), ai = read('public', 'app', 'editor-ai.js'), chk = read('public', 'app', 'editor-check.js'), find = read('public', 'app', 'editor-find.js');
+    assert.ok(ed.includes("var list = on ? [].concat(AI && AI.marks ? AI.marks() : [], CHK && CHK.marks ? CHK.marks() : []) : [];"), 'only while "Tekshiruv" is the open tab');
+    assert.ok(ed.includes('ed.commands.setFindRanges(list.slice(0, 300), -1);') && ed.includes('if (findOpen) return;'));
+    assert.ok(/count: function \(\) \{/.test(ai) && /marks: function \(\) \{/.test(ai) && /count: function \(\) \{ return issues\.length; \}/.test(chk) && /marks: function \(\) \{/.test(chk));
+    assert.ok(find.includes('if (bar.hidden && o && o.onOpen) o.onOpen();') && find.includes('if (o && o.onClose) o.onClose();'));
+    assert.ok(!/\bscore\b/.test(ai.replace(/\/\*[\s\S]*?\*\//g, '')) && !/strengths/.test(ai.replace(/\/\*[\s\S]*?\*\//g, '')), 'no score, no "strengths": neither can be checked by the person');
+    assert.ok(read('public', 'app', 'app.css').includes('.ed-doc .ed-find{background:#E8F0FE'), 'light blue (owner\'s rule)');
+    assert.ok(!/setFindRanges|jaiSpots/.test(read('src', 'editor', 'sanitize.js')), 'marks are decorations, never stored');
+  });
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })();

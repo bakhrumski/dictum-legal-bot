@@ -135,10 +135,12 @@
       On a phone the side panel covers the sheet, so it steps aside (hide). */
   J.editorSpot = function (ed, range, side) {
     if (!range) return false;
-    if (side && G.matchMedia && G.matchMedia('(max-width: 1099px)').matches) side.hidden = true;
+    var narrow = !!(G.matchMedia && G.matchMedia('(max-width: 1099px)').matches), docked = !!(side && side.closest && side.closest('.ed-dock'));
+    // F1b: in the dock a phone's panel is a bottom sheet - it stays, and the words come to the top, above it
+    if (side && narrow && !docked) side.hidden = true;
     if (ed.jaiSpot) ed.jaiSpot(range); else ed.chain().focus().setTextSelection(range).run();
     var dom = ed.view.domAtPos(range.from), el = dom.node.nodeType === 1 ? dom.node : dom.node.parentElement;
-    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: narrow && docked ? 'start' : 'center', behavior: 'smooth' });
     return true;
   };
 
@@ -154,11 +156,8 @@
     var v = J.mount('<div class="ed-wrap"><div class="ed-top"><a class="ed-back" href="#/hujjatlarim?muharrir">' + J.icon('back') + '<span>' + esc(s('back')) + '</span></a>' +
       '<input class="ed-title" maxlength="200" aria-label="' + esc(s('title')) + '"><span class="ed-st muted"></span><span class="ed-ppl"></span><span class="ed-sp"></span>' +
       '<button class="pill sm ghost" type="button" data-a="share">' + J.icon('team') + '<span class="ed-shn">' + esc(s('sh').share) + '</span></button>' +
-      (J.editorCheck ? '<button class="pill sm ghost" type="button" data-a="chk">' + J.icon('check') + '<span class="ed-chkn">' + esc(J.editorCheckLabel()) + '</span></button>' : '') +
-      (J.editorAi ? '<button class="pill sm ghost" type="button" data-a="ai">' + J.icon('spark') + '<span class="ed-ain">' + esc(J.editorAiLabel()) + '</span></button>' : '') +
-      (J.editorAsk ? '<button class="pill sm ghost" type="button" data-a="ask">' + J.icon('chat') + '<span class="ed-askn">' + esc(J.editorAskLabel()) + '</span></button>' : '') +
-      (J.editorKb ? '<button class="pill sm ghost" type="button" data-a="kb">' + J.icon('layers') + '<span class="ed-kbn">' + esc(J.editorKbLabel()) + '</span></button>' : '') +
-      '<button class="pill sm ghost" type="button" data-a="cm">' + J.icon('chat') + '<span class="ed-cmn">' + esc(s('cm').title) + '</span></button>' +
+      // F1b: the panels' own buttons moved into the right panel's tab strip; this one brings the panel back when it is closed
+      '<button class="pill sm ghost" type="button" data-a="dock" hidden>' + J.icon('check') + '<span class="ed-dockn">' + esc(J.editorCheckLabel ? J.editorCheckLabel() : s('cm').title) + '</span></button>' +
       '<button class="pill sm ghost" type="button" data-a="ver">' + esc(s('versions')) + '</button>' +
       '<div class="ed-dl"><button class="pill sm" type="button" data-a="dl">' + J.icon('up') + esc(s('download')) + '</button><div class="ed-menu" hidden><button type="button" data-a="docx">' + J.icon('word') + esc(s('word')) + '</button><button type="button" data-a="pdf">' + J.icon('doc') + esc(s('pdf')) + '</button><button type="button" data-a="del" class="ed-del">' + J.icon('trash') + esc(s('del')) + '</button></div></div></div>' +
       '<div class="ed-bar" role="toolbar"></div><div class="ed-banner" hidden></div>' +
@@ -433,18 +432,22 @@
     if (live && init.seed) seedIfEmpty();
     CM = comments(v, ed, id, function () { if (canWrite) { dirty = true; status('saving'); schedule(); } }, { canMark: canWrite, canComment: canComment, canResolve: canWrite, isOwner: role === 'owner' });
     /* D4: the AI analysis panel (editor-ai.js) - one side panel at a time */
+    var dockChanged = function () {}; // set by the dock below: a panel's findings changed (tab count, marks)
     if (J.editorAi) {
       var AI = J.editorAi(v, ed, { id: id, canWrite: canWrite, canRun: canComment, flush: function () { return canWrite ? flush() : Promise.resolve(); },
-        changed: function () { if (canWrite) { dirty = true; status('saving'); schedule(); } }, revision: function () { return rev; } });
+        changed: function () { if (canWrite) { dirty = true; status('saving'); schedule(); } }, revision: function () { return rev; },
+        onChange: function () { dockChanged(); } });
     }
     /* D5: the check panel (editor-check.js): free rules at once, AI spelling as proposals */
     var CHK = J.editorCheck ? J.editorCheck(v, ed, { id: id, canWrite: canWrite, flush: function () { return canWrite ? flush() : Promise.resolve(); },
-      changed: function () { if (canWrite) { dirty = true; status('saving'); schedule(); } } }) : null;
+      changed: function () { if (canWrite) { dirty = true; status('saving'); schedule(); } }, onRun: function () { dockChanged(); } }) : null;
     /* K2b: the firm's clauses (firm-kb.js): find one, put it where the cursor is */
     var KB = J.editorKb ? J.editorKb(v, ed, { id: id, canWrite: canWrite, flush: function () { return canWrite ? flush() : Promise.resolve(); },
       changed: function () { if (canWrite) { dirty = true; status('saving'); schedule(); } } }) : null;
     /* U5a: find and replace (editor-find.js), Ctrl+F / Ctrl+H on this page */
-    FIND = J.editorFind ? J.editorFind(v, ed, { canWrite: canWrite, changed: function () { if (canWrite) { dirty = true; status('saving'); schedule(); } } }) : null;
+    var findOpen = false, findChanged = function () {};
+    FIND = J.editorFind ? J.editorFind(v, ed, { canWrite: canWrite, changed: function () { if (canWrite) { dirty = true; status('saving'); schedule(); } },
+      onOpen: function () { findOpen = true; }, onClose: function () { findOpen = false; findChanged(); } }) : null;
     if (!FIND) { var fb0 = $('[data-c=find]', bar); if (fb0) fb0.hidden = true; }
     var onKeys = function (e) {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || !FIND || !document.body.contains(v)) return;
@@ -460,15 +463,78 @@
       flush: function () { return canWrite ? flush() : Promise.resolve(); },
       changed: function () { if (canWrite) { dirty = true; status('saving'); schedule(); } },
       addComment: function (range, quote, body) { return CM.addFrom(range, quote, body); } }) : null;
-    // an AI / check card can open it on its own place (editor-ai.js, editor-check.js)
-    J.editorAskAt = ASK ? function (quote) { only(ASK); ASK.open({ quote: String(quote || '').slice(0, 1500) }); } : null;
-    var cmSide = $('.ed-side', v), panels = [AI || null, CHK, KB, ASK].filter(Boolean);
-    var only = function (keep) { if (keep !== 'cm') cmSide.hidden = true; panels.forEach(function (p) { if (p !== keep) p.hide(); }); };
-    if (AI) $('[data-a=ai]', v).onclick = function () { if (AI.el.hidden) { only(AI); AI.open(); } else AI.hide(); };
-    if (CHK) $('[data-a=chk]', v).onclick = function () { if (CHK.el.hidden) { only(CHK); CHK.open(); } else CHK.hide(); };
-    if (KB) $('[data-a=kb]', v).onclick = function () { if (KB.el.hidden) { only(KB); KB.open(); } else KB.hide(); };
-    if (ASK) $('[data-a=ask]', v).onclick = function () { if (ASK.el.hidden) { only(ASK); ASK.open(); } else ASK.hide(); };
-    $('[data-a=cm]', v).addEventListener('click', function () { if (!cmSide.hidden) only('cm'); });
+    /* F1b (docs/design/fokus-2-mahsulot.md, the owner 2026-12-04): one right panel. The side panels - the check,
+       the AI analysis, the side chat, the comments, the firm's clauses - sit in one dock under a tab strip:
+       "Tekshiruv" is the free check and the legal check together, then "So'rash" and "Izohlar"; the firm's clauses
+       open from the strip's own button. Whatever shows or hides a panel (a card's "So'rash", the cursor on
+       commented words, the toolbar's comment button), the strip follows it: one tab at a time. A wide screen
+       opens it on "Tekshiruv"; on a narrow one it is a bottom sheet, opened by the top bar's button. */
+    var cmSide = $('.ed-side', v), mainEl = $('.ed-main', v);
+    var TABS = [
+      { k: 'check', label: J.editorCheckLabel ? J.editorCheckLabel() : '', els: [CHK && CHK.el, AI && AI.el].filter(Boolean), open: function () { if (CHK) CHK.open(); if (AI) AI.open(); } },
+      { k: 'ask', label: J.editorAskLabel ? J.editorAskLabel() : '', els: [ASK && ASK.el].filter(Boolean), open: function () { ASK.open(); } },
+      { k: 'cm', label: s('cm').title, cls: 'ed-cmn', els: [cmSide], open: function () { CM.open(); } },
+      { k: 'kb', label: J.editorKbLabel ? J.editorKbLabel() : '', icon: 'layers', els: [KB && KB.el].filter(Boolean), open: function () { KB.open(); } }
+    ].filter(function (t) { return t.els.length; });
+    var dock = J.h('<div class="ed-dock" hidden><div class="ed-grab"></div><div class="ed-dtabs"><div class="seg ed-dseg" role="tablist">' +
+      TABS.filter(function (t) { return !t.icon; }).map(function (t) { return '<button type="button" role="tab" data-t="' + t.k + '"><span' + (t.cls ? ' class="' + t.cls + '"' : '') + '>' + esc(t.label) + '</span><i></i></button>'; }).join('') + '</div>' +
+      TABS.filter(function (t) { return t.icon; }).map(function (t) { return '<button type="button" class="ib ed-dmore" data-t="' + t.k + '" title="' + esc(t.label) + '" aria-label="' + esc(t.label) + '">' + J.icon(t.icon) + '</button>'; }).join('') +
+      '<button type="button" class="ed-x" data-a="dock-x" aria-label="×">×</button></div><div class="ed-dbody"></div></div>');
+    mainEl.appendChild(dock);
+    TABS.forEach(function (t) { t.els.forEach(function (el) { $('.ed-dbody', dock).appendChild(el); }); });
+    var tabOf = function (el) { return TABS.filter(function (t) { return t.els.indexOf(el) > -1; })[0]; };
+    var activeTab = function () { return TABS.filter(function (t) { return t.els.some(function (el) { return !el.hidden; }); })[0] || null; };
+    var dockBtn = $('[data-a=dock]', v), syncing = false;
+    function syncDock() {
+      var cur = activeTab();
+      dock.hidden = !cur; mainEl.classList.toggle('dock-open', !!cur);
+      $$('[data-t]', dock).forEach(function (b) { var on = !!cur && b.dataset.t === cur.k; b.classList.toggle('on', on); if (b.getAttribute('role') === 'tab') b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+      var n = (CHK && CHK.count ? CHK.count() : 0) + (AI && AI.count ? AI.count() : 0);
+      var badge = $('[data-t=check] i', dock); if (badge) badge.textContent = n ? String(n) : '';
+      if (dockBtn) { dockBtn.hidden = !!cur; $('.ed-dockn', dockBtn).textContent = (TABS[0] ? TABS[0].label : '') + (n ? ' (' + n + ')' : ''); }
+      paintMarks();
+    }
+    function showTab(k) {
+      var t = TABS.filter(function (x) { return x.k === k; })[0]; if (!t) return;
+      syncing = true;
+      TABS.forEach(function (x) { if (x !== t) x.els.forEach(function (el) { el.hidden = true; }); });
+      t.open();
+      syncing = false; syncDock();
+    }
+    function closeDock() { syncing = true; TABS.forEach(function (x) { x.els.forEach(function (el) { el.hidden = true; }); }); syncing = false; syncDock(); }
+    // a panel shown or hidden by its own code: the others of another tab step back, the strip follows
+    if (G.MutationObserver) {
+      var mo = new G.MutationObserver(function (list) {
+        if (syncing) return;
+        var shown = list.map(function (m) { return m.target; }).filter(function (el) { return !el.hidden; })[0];
+        if (shown) { var mine = tabOf(shown); syncing = true; TABS.forEach(function (x) { if (x !== mine) x.els.forEach(function (el) { el.hidden = true; }); }); syncing = false; }
+        syncDock();
+      });
+      TABS.forEach(function (t) { t.els.forEach(function (el) { mo.observe(el, { attributes: true, attributeFilter: ['hidden'] }); }); });
+    }
+    $$('[data-t]', dock).forEach(function (b) { b.onclick = function () { showTab(b.dataset.t); }; });
+    $('[data-a=dock-x]', dock).onclick = closeDock;
+    if (dockBtn) dockBtn.onclick = function () { showTab(TABS[0].k); };
+    // an AI / check card can open the side chat on its own place (editor-ai.js, editor-check.js)
+    J.editorAskAt = ASK ? function (quote) { showTab('ask'); ASK.open({ quote: String(quote || '').slice(0, 1500) }); } : null;
+
+    /* F1c: every located finding of the "Tekshiruv" tab is marked in the text at once, in light blue; the place a
+       card points to is the darker spot (J.editorSpot). The marks ride on the bundle's own range list (jaiSpots
+       `find`, the one find-and-replace uses - the bundle is not rebuilt): while the find bar is open its hits are
+       shown; when it closes, and whenever the findings, the text or the tab change, the marks are read again from
+       the panels. Decorations only: never saved, never shared with co-editors, not in Word or print. A finding
+       that was accepted, rejected or fixed is no longer in its panel's list, so its mark goes with it. */
+    var markTimer = null;
+    function paintMarks() {
+      if (findOpen) return;
+      var cur = activeTab(), on = !!cur && cur.k === 'check';
+      var list = on ? [].concat(AI && AI.marks ? AI.marks() : [], CHK && CHK.marks ? CHK.marks() : []) : [];
+      ed.commands.setFindRanges(list.slice(0, 300), -1);
+    }
+    function marksSoon() { clearTimeout(markTimer); markTimer = setTimeout(function () { if (document.body.contains(v)) syncDock(); }, 150); }
+    dockChanged = marksSoon; findChanged = paintMarks;
+    ed.on('update', function () { clearTimeout(markTimer); markTimer = setTimeout(function () { if (document.body.contains(v)) paintMarks(); }, 900); });
+    if (G.matchMedia && G.matchMedia('(min-width: 1100px)').matches && TABS.length) showTab(TABS[0].k); else syncDock();
     /* toolbar by role: a reader keeps only the comment button (a commenter) or nothing */
     if (!canWrite) $$('[data-c]', bar).forEach(function (b) { if (b.dataset.c === 'find') return; if (b.dataset.c !== 'comment' || !canComment) b.hidden = true; });
     if (!canWrite) $$('.ed-sep', bar).forEach(function (x) { x.hidden = true; });
@@ -491,7 +557,6 @@
     var T = s('cm'), side = $('.ed-side', v), tab = 'open', threads = [], active = null, draft = null, me = (J.S.user && (J.S.user.adminId || J.S.user.id)) || null;
     var base = '/api/editor/docs/' + encodeURIComponent(docId) + '/comments';
     var style = document.createElement('style'); v.appendChild(style);
-    var wide = G.matchMedia('(min-width: 1100px)');
     function ranges(cid) {
       var out = [];
       ed.state.doc.descendants(function (node, pos) {
@@ -626,17 +691,16 @@
       var r = await J.api(base);
       if (!r.ok) { if (r.status !== 503) J.toast(J.errMsg(r.data)); return; }
       threads = r.data.threads || [];
-      if (threads.length && wide.matches && side.hidden && focus === undefined && !load.done) side.hidden = false;
       load.done = true;
       draw();
       if (focus) { var c = $('.ed-card[data-c="' + focus + '"]', side); if (c) { c.classList.add('on'); c.scrollIntoView({ block: 'nearest' }); } active = focus; paint(); }
     }
-    $('[data-a=cm]', v).onclick = function () { side.hidden = !side.hidden; if (!side.hidden) draw(); };
-    if (wide.matches) side.hidden = false;
     load();
     if (!can.canComment) { var tb = $('[data-c=comment]', v); if (tb) tb.hidden = true; }
     return {
       compose: compose,
+      // F1b: the dock's "Izohlar" tab opens the panel
+      open: function () { side.hidden = false; draw(); },
       reload: function () { load(); },
       /** U5b: an answer from "Shu joy haqida so'rash" as a comment - on the words asked about (an editor marks them;
           a commenter's comment is found by its words), or a comment with no place */

@@ -599,6 +599,27 @@ Known state of the suites (Sept 2026):
   sees the same doors with an example question in the box and no field chips, Telegram banner or empty list
   (`freshHome`). The door does not name translation until F3 exists. `tests/menu-tools.test.js`,
   `tests/first-visit.test.js`, `tests/doc-actions.test.js`.
+- F1b / F1c of the focus design (2026-12-04, frontend only): the editor has ONE right panel (the dock in
+  `public/app/editor.js`: `TABS`, `showTab`, `syncDock`) with tabs Tekshiruv / So'rash / Izohlar and the firm
+  clauses as an icon button on the strip; the top bar keeps Ulashish, Versiyalar, Yuklab olish and one
+  "Tekshiruv (n)" button shown only while the dock is closed. The old side panels are moved into the dock as they
+  are (their own headers hidden by CSS) and a MutationObserver on their `hidden` keeps one tab at a time, so code
+  that shows a panel itself (a card's "So'rash" -> `J.editorAskAt`, the toolbar's comment button, the cursor on
+  commented words) switches the tab. Wide screens (>= 1100 px) open it on Tekshiruv; below that it is a bottom
+  sheet (52vh, the text keeps room under it, a card's words scroll to the top - `J.editorSpot` no longer hides a
+  docked panel). "Tekshiruv" is the free rule check, the paid legal check ("AI tahlil", `editor-ai.js`) and AI
+  spelling in one column (`display:contents` + `order`: technical -> legal box -> spelling before a run, the
+  legal findings first once there is a result). The legal box shows the price before its one button
+  (`.../analysis/quote` fetched while the tab is visible; a size that changed since asks again) and the result
+  has no score, no "strengths" and no summary - cards by severity with "Taklifni ko'rish" and "So'rash"; the last
+  result is loaded at page open so the count is right with the dock closed. F1c: every located finding of the
+  tab is marked in the text at once in light blue (`paintMarks`: `AI.marks()` + `CHK.marks()` -> the bundle's
+  `setFindRanges`, <= 300; the bundle is NOT rebuilt - a rebuild is not byte-reproducible), the card's own place
+  is the darker spot; the find bar borrows the list (`onOpen` / `onClose` in `editor-find.js`) and the marks come
+  back when it closes; marks show only while Tekshiruv is the open tab and are decorations (never saved, shared
+  or printed); an accepted / rejected / fixed finding leaves its panel's list, so its mark and the count go.
+  Not in F1: the norm line, its status, "Noto'g'ri" and the free re-check (F2), the Tarjima tab (F3).
+  `tests/editor-word-set1.test.js` (F1b, F1c), `tests/editor-ask.test.js`, `tests/workspace-kb.db.test.js`.
 - "Hujjatlarim" (2026-10-29, owner: every uploaded document stays for later
   actions until the person deletes it; migration 029): `document_scans` is the
   person's library - a text Word/PDF read by `/api/analyze/extract` (it now
