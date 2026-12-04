@@ -41,6 +41,12 @@ const fx = f => fs.readFileSync(path.join(__dirname, 'fixtures', f));
 const made = [];
 const rnd = () => Math.floor(Math.random() * 1e9);
 const settle = (ms = 80) => new Promise(r => setTimeout(r, ms));
+// a commit is written after the response: wait for it instead of a fixed 80 ms (CI, 2026-12-04:
+// the row was still 'reserved' when the assertion ran on a documents-only pull request)
+const until = async (fn, ms = 3000) => {
+  const end = Date.now() + ms;
+  for (;;) { if (await fn()) return true; if (Date.now() > end) return false; await settle(25); }
+};
 
 // the OCR provider: a stub that records its calls (and can be told to fail)
 const ocrCalls = [];
@@ -161,7 +167,7 @@ const rows = async (user) => (await pool.query(`SELECT service, credits, status,
       // the analysis of that scan uses the held reservation: one unit, not two
       const a = await post('/api/analyze', u, { json: { scanId: r.body.scanId, confirmed: true } });
       assert.strictEqual(a.status, 200, JSON.stringify(a.body));
-      await settle();
+      await until(async () => (await rows(u)).every(x => x.status === 'committed'));
       assert.deepStrictEqual((await rows(u)).map(x => [x.service, x.credits, x.status]), [['analysis', 1, 'committed']]);
     });
 

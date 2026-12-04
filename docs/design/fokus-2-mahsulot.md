@@ -59,10 +59,28 @@ oladi. Egasi story'da aniq va'da bera oladi, kanal o'sadi.
 - Daftar: `tariff_usage` qatori, davrsiz, `meta.pool = 'daily_free'`
   (bir martalik xaridlar bilan bir xil usul). Barcha raqamlar
   `tariff-ledger.js` katalogidan olinadi (bot matnlari, /balance, landing).
-- Kalitlar: `FREE_DAILY=on|off`, `FREE_DAILY_USER_USD` (1). Umumiy oylik
-  chegara `FREE_DAILY_TOTAL_USD` — qo'yilmasa, yo'q (10-bo'lim, ochiq savol).
-- Master: Boshqaruvda kunlik bepul javoblar soni, xarajat, chegaraga
-  yetganlar.
+- Umumiy chegara: hamma uchun birga oyiga **$200** (egasi, 2026-12-04).
+  Yetilsa, yangi oy boshigacha hech kimga bepul savol berilmaydi.
+- Kalitlar: `FREE_DAILY=on|off`, `FREE_DAILY_USER_USD` (1),
+  `FREE_DAILY_TOTAL_USD` (200; `off` — umumiy chegarasiz),
+  `FREE_DAILY_UNKNOWN_CALL_USD` (0.001).
+- Master: Boshqaruv → "Bir martalik xaridlar" sahifasining yuqorisida:
+  oy bo'yicha javoblar, foydalanuvchilar, xarajat, chegaraga yetganlar.
+
+Qurilgani (`src/rag/free-daily.js`, migratsiya 051):
+
+- A'zolikni botning o'zi tekshiradi (`checkChannelMembership`); tekshiruvchi
+  ulanmagan bo'lsa, bepul savol berilmaydi. Shuning uchun @yuristga_savolbot
+  kanalda administrator bo'lishi kerak (`/kanal` buyrug'i ko'rsatadi).
+- Xarajat daftardan o'qiladi: shu jamg'arma qatorlarining so'rovlari
+  bo'yicha (yetkazilmagan urinishlar ham — pul sarflangan). Narxi noma'lum
+  chaqiruv (embedding, rerank) $0.001 dan, so'rovi yozilmagan javob $0.025
+  dan hisoblanadi. Bu taxmin, o'lchov emas.
+- Chegara "yana bitta rejalashtirilgan javobga ($0.025) joy yo'q" degani;
+  bitta so'rovning o'z limitidan ortiq oshib ketmaydi. Xarajatni o'qib
+  bo'lmasa, bepul savol berilmaydi.
+- Limit tugaganda xabar sababini aytadi: bugun ishlatilgan, kanalga a'zo
+  emas (tugma bilan), oylik chegara.
 
 ### F1. Fokus (faqat `public/**`)
 
@@ -320,12 +338,10 @@ JuristAI qaysi shartga tayanishi egasining huquqiy qarori (10-bo'lim).
 3. Muharrir bepul, AI pullik — to'g'ri.
 4. Botda bepul savol: bitta foydalanuvchiga kuniga 1 ta; har bir
    foydalanuvchiga oylik chegara ko'pi bilan $1.
+5. Umumiy oylik chegara: $200 (2026-12-04, ikkinchi javob).
 
 Ochiq:
 
-- Umumiy oylik chegara. Foydalanuvchi boshiga $1 umumiy xarajatni
-  cheklamaydi: 1 000 faol obunachi bo'lsa, eng yomon holatda oyiga $1 000.
-  `FREE_DAILY_TOTAL_USD` qo'yilsinmi va qancha?
 - F2-0 va T0 jonli o'lchovlari uchun budjet (jami ≤ $3) — o'sha PR'da
   so'raladi.
 - Tarjima lug'atini (~150 atama) ko'rib chiqish.

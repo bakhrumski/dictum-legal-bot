@@ -78,6 +78,14 @@ const PLAN_CATALOG = Object.freeze({
 });
 const PAID_PLAN_ORDER = Object.freeze(['silver', 'gold', 'platinum']);
 
+// The bot's free daily question (B1 of docs/design/fokus-2-mahsulot.md, the
+// owner 2026-12-04; src/rag/free-daily.js): a channel subscriber with no paid
+// plan gets `perDay` delivered answers a Tashkent day; AI spend on them is
+// capped per person and for everyone together, per Tashkent calendar month.
+// A call whose cost the ledger does not know is priced at `unknownCallUsd`
+// (an assumption, never $0). Env may change the dollar figures, not perDay.
+const FREE_DAILY = Object.freeze({ perDay: 1, userUsdMonth: 1, totalUsdMonth: 200, unknownCallUsd: 0.001 });
+
 // ── Service units ─────────────────────────────────────────────────────────
 // One analysis or opinion unit: at most 10 pages AND at most 40 000
 // characters. Pages are the PDF's own page count; for DOCX and plain text a
@@ -1095,7 +1103,7 @@ async function measuredServiceCost({ days = 30, db = pool, test = false } = {}) 
 module.exports = {
   TEST_MAX_HOURS,
   measuredServiceCost,
-  SERVICES, PLAN_CATALOG, PAID_PLAN_ORDER, MULTIPLIER, SILVER_QUOTAS, OCR_PAGES_PER_ANALYSIS_UNIT,
+  SERVICES, PLAN_CATALOG, PAID_PLAN_ORDER, FREE_DAILY, LIVE_USAGE_SQL, MULTIPLIER, SILVER_QUOTAS, OCR_PAGES_PER_ANALYSIS_UNIT,
   DOC_UNIT, DRAFT_UNIT, STANDARD_PAGE_CHARS, PLANNING, RESERVATION_TTL_MIN,
   docUnits, draftUnits, jobFits, planEconomics, maxOcrPages, planOcr, subjectsFor, lockKey,
   signDocTicket, readDocTicket, textHash, signScanTicket, readScanTicket, heldScanJob, SCAN_HOLD_MIN, SCAN_TICKET_MIN,
