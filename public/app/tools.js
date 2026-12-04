@@ -1,7 +1,8 @@
-/* U4 (docs/design/ux-audit-2026-11.md): menyuda 5 band (Savol, Hujjatlar, Ishlar, Asboblar, Advokatlar), qolgan har bir
-   imkoniyat "Asboblar" sahifasida - kartochka: nima qiladi, misol, narx. Hech bir bo'lim o'chirilmadi: eski havolalar
-   (#/tahlil, #/jadval, #/playbook ...) ishlaydi. Rol ko'rinishi (Fuqaro, Yurist ...) kartalar tartibini o'zgartiradi.
-   Telefonda pastda 4 tugma: Savol, Hujjatlar, Ishlar, Ko'proq. */
+/* U4 (docs/design/ux-audit-2026-11.md), keyin F1 (docs/design/fokus-2-mahsulot.md, egasi 2026-12-04): menyuda 3 band
+   (Savol, Hujjatlar, Asboblar); qolgan har bir imkoniyat, Ishlar va Advokatlar ham, "Asboblar" sahifasida - kartochka:
+   nima qiladi, misol, narx. Hech bir bo'lim o'chirilmadi: eski havolalar (#/ishlar, #/advokatlar, #/tahlil, #/jadval ...)
+   ishlaydi. Rol ko'rinishi (Fuqaro, Yurist ...) kartalar tartibini o'zgartiradi.
+   Telefonda pastda 4 tugma: Savol, Hujjatlar, Asboblar, Ko'proq. */
 (function (G) {
   'use strict';
   var J = G.JAI, $ = J.$, $$ = J.$$, esc = J.esc;
@@ -10,6 +11,8 @@
       eg: 'Misol', lock: 'Silver tarifidan', notInPlan: 'Tarifingizda yo‘q', more: 'Ko‘proq',
       unit: '1 birlik = 10 sahifagacha',
       t: {
+        ishlar: ['Ishlar', 'Bitta ish bo‘yicha suhbatlar, hujjatlar, yozuvlar va muddatlar bir joyda; mijozga ko‘rsatish mumkin.', 'Ijara nizosi bo‘yicha barcha hujjatlar', 'bepul'],
+        advokatlar: ['Advokatlar', 'Litsenziyali advokatni soha va hudud bo‘yicha topish, murojaat qoldirish.', 'Toshkentda mehnat nizolari bo‘yicha advokat', 'qidiruv bepul'],
         tahlil: ['Hujjat tahlili', 'Shartnoma yoki arizani yuklang: oddiy tilda tushuntirish, xavflar yoki yuridik xulosa.', 'Ijara shartnomasidagi xavfli bandlar', 'hujjat hajmiga qarab birlik'],
         tayyorlash: ['Hujjat tayyorlash', 'Namunadan yoki AI bilan ariza, shartnoma, bayonnoma.', 'Ishdan bo‘shash haqida ariza', '1 hujjat'],
         dava: ['Da’vo arizasi', 'Faktlarni yozasiz — lex.uz asosida da’vo arizasi loyihasi va tekshiruv.', 'Qarzni undirish haqida da’vo', '1 hujjat'],
@@ -26,6 +29,8 @@
       eg: 'Пример', lock: 'С тарифа Silver', notInPlan: 'Нет в вашем тарифе', more: 'Ещё',
       unit: '1 единица = до 10 страниц',
       t: {
+        ishlar: ['Дела', 'Диалоги, документы, заметки и сроки по одному делу в одном месте; можно показать клиенту.', 'Все документы по спору об аренде', 'бесплатно'],
+        advokatlar: ['Адвокаты', 'Найти лицензированного адвоката по отрасли и региону, оставить обращение.', 'Адвокат по трудовым спорам в Ташкенте', 'поиск бесплатный'],
         tahlil: ['Анализ документа', 'Загрузите договор или заявление: простое объяснение, риски или заключение.', 'Опасные пункты договора аренды', 'единицы по объёму'],
         tayyorlash: ['Подготовка документа', 'Заявление, договор, протокол — по образцу или с AI.', 'Заявление об увольнении', '1 документ'],
         dava: ['Исковое заявление', 'Вы описываете факты — проект иска на основе lex.uz и проверка.', 'Иск о взыскании долга', '1 документ'],
@@ -42,6 +47,8 @@
       eg: 'Example', lock: 'From the Silver plan', notInPlan: 'Not in your plan', more: 'More',
       unit: '1 unit = up to 10 pages',
       t: {
+        ishlar: ['Matters', 'Chats, documents, notes and deadlines of one matter in one place; a client can be shown it.', 'Every document of a lease dispute', 'free'],
+        advokatlar: ['Attorneys', 'Find a licensed attorney by field and region and leave a request.', 'An employment attorney in Tashkent', 'search is free'],
         tahlil: ['Document review', 'Upload a contract or application: plain explanation, risks or a legal opinion.', 'Risky clauses in a lease', 'units by size'],
         tayyorlash: ['Drafting', 'Application, contract, minutes — from a template or with AI.', 'A resignation letter', '1 document'],
         dava: ['Statement of claim', 'You write the facts — a claim draft based on lex.uz, checked.', 'A claim to recover a debt', '1 document'],
@@ -60,6 +67,7 @@
 
   // every tool, its page and icon; a role view puts its own sections first (core.js J.ROLE_VIEWS)
   var TOOLS = [
+    ['ishlar', '#/ishlar', 'folder'], ['advokatlar', '#/advokatlar', 'scale'],
     ['tahlil', '#/tahlil', 'scan'], ['tayyorlash', '#/tayyorlash', 'pen'], ['dava', '#/agent/dava', 'flag'], ['jadval', '#/jadval', 'copy'],
     ['shartnoma', '#/shartnoma', 'scan'], ['playbook', '#/playbook', 'check'], ['firma', '#/firma', 'layers'], ['konikmalar', '#/konikmalar', 'spark'], ['yozuvlar', '#/yozuvlar', 'mic'],
     ['jamoa', '#/jamoa', 'team'], ['moslashish', '#/moslashish', 'user']
@@ -92,7 +100,7 @@
   J.route(/^\/asboblar$/, function () { J.viewTools(); });
 
   /* ---------- telefon: pastki panel ---------- */
-  var BOTTOM = [['#/', 'chat', 'nav.ask'], ['#/hujjatlarim', 'doc', 'nav.docs'], ['#/ishlar', 'folder', 'nav.matters']];
+  var BOTTOM = [['#/', 'chat', 'nav.ask'], ['#/hujjatlarim', 'doc', 'nav.docs'], ['#/asboblar', 'layers', 'nav.tools']];
   J.drawBottomNav = function () {
     var bar = document.getElementById('bnav');
     if (!bar) { bar = J.h('<nav class="bnav" id="bnav" aria-label="Menu"></nav>'); document.body.appendChild(bar); }
@@ -105,7 +113,8 @@
     var h = location.hash || '#/';
     $$('#bnav a').forEach(function (a) {
       var r = a.dataset.r;
-      a.classList.toggle('on', r === '#/' ? (h === '#/' || h === '' || h === '#' || /^#\/c\//.test(h)) : h.indexOf(r) === 0);
+      var tool = J.TOOL_ROUTES.some(function (x) { return h.indexOf(x) === 0; });
+      a.classList.toggle('on', r === '#/' ? (h === '#/' || h === '' || h === '#' || /^#\/c\//.test(h)) : r === '#/asboblar' ? (tool || h.indexOf(r) === 0) : h.indexOf(r) === 0);
     });
   };
 })(window);

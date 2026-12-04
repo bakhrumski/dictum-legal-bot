@@ -89,6 +89,15 @@
     if (!r.ok) { J.toast(J.errMsg(r.data), 5000); return; }
     J.go('#/muharrir/' + r.data.id);
   };
+  /** A Word / PDF / .txt file straight into the editor (F1: the home page's "Hujjat" door, Hujjatlar).
+      { ok, id } and the editor opens, or { ok: false, error: 'scanned' | 'type' | 'corrupt' | ..., message }. */
+  J.editorImportFile = async function (file) {
+    var fd = new FormData(); fd.append('file', file);
+    var r = await J.api('/api/editor/import', { method: 'POST', body: fd });
+    if (!r.ok) return { ok: false, error: (r.data && r.data.error) || 'failed', message: J.errMsg(r.data) };
+    J.go('#/muharrir/' + r.data.id);
+    return { ok: true, id: r.data.id };
+  };
   J.editorUploadButton = function () { return '<button class="pill sm" type="button" data-a="ed-open">' + J.icon('up') + esc(s('open')) + '</button><input type="file" data-f="ed-file" accept=".docx,.pdf,.txt" hidden>'; };
   J.wireEditorUpload = function (root) {
     var b = $('[data-a=ed-open]', root), f = $('[data-f=ed-file]', root);
@@ -98,11 +107,9 @@
       var file = f.files && f.files[0]; f.value = '';
       if (!file) return;
       b.disabled = true; var old = b.innerHTML; b.innerHTML = '<span class="spin"></span>' + esc(s('busy'));
-      var fd = new FormData(); fd.append('file', file);
-      var r = await J.api('/api/editor/import', { method: 'POST', body: fd });
+      var r = await J.editorImportFile(file);
       b.disabled = false; b.innerHTML = old;
-      if (!r.ok) { J.toast(J.errMsg(r.data), 7000); return; }
-      J.go('#/muharrir/' + r.data.id);
+      if (!r.ok) J.toast(r.message, 7000);
     };
   };
 

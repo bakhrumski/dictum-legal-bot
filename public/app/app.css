@@ -105,6 +105,19 @@ body.locked .app{filter:blur(7px) saturate(.85);pointer-events:none;user-select:
 .hello-sub{color:var(--muted);margin-bottom:26px}
 .roles{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:34px 0 14px}
 .roles .kicker{margin-right:6px}
+/* F1: bosh sahifaning ikki eshigi - "Savol" (savol maydoni) va "Hujjat" (fayl tashlash, yuklash, yangi hujjat) */
+.home .hk{margin:0 0 8px}
+.home .hk2{margin-top:26px}
+.door{display:flex;gap:14px;align-items:center;padding:18px;border:1.5px dashed var(--line);border-radius:20px;background:var(--surface);transition:border-color .15s}
+.door.busy{opacity:.7;pointer-events:none}
+.da-over .door{border-color:var(--cta)}
+.door-ic{width:40px;height:40px;border-radius:12px;background:var(--panel);display:grid;place-items:center;flex:none}
+.door-t{flex:1;min-width:0}
+.door-t b{display:block;font-weight:500;font-size:15.5px}
+.door-t small{display:block;color:var(--muted);font-size:13.5px;margin-top:2px;line-height:1.45}
+.door-a{display:flex;gap:8px;flex:none}
+.door-note{margin-bottom:26px}
+@media (max-width:640px){.door{flex-wrap:wrap}.door-a{width:100%}.door-a .pill{flex:1}}
 .tasks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .task{display:flex;gap:14px;align-items:flex-start;text-align:left;padding:15px 16px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);cursor:pointer;transition:border-color .15s,transform .15s}
 .task:hover{border-color:var(--faint)}
