@@ -120,6 +120,14 @@ sahifasining prompti va `/api/legal-chat` o'zgarmaydi.
   to'g'ri o'qish. O'lchanadi: joyi topilgan topilmalar ulushi, chaqiruvlar,
   tokenlar, xarajat. Jonli AI kerak, shuning uchun egasining ruxsati va
   budjet (≤ $2) bilan. Natija F2b va F2d shaklini belgilaydi.
+  **O'tkazildi (2026-12-04, $0,49; `docs/quality/editor-analysis-eval.md`).**
+  Hozirgi dayjest yo'lida 61 topilmadan 5 tasining joyi topildi (8 %), 52 ta
+  taklifdan 3 tasini kiritsa bo'ladi: model xavfni ko'radi, lekin iqtibosni
+  dayjestdan oladi. Hujjatning o'zini qismma-qism, satr identifikatori bilan
+  o'qishda 110 tadan 110 tasi joyida, xarajat ikki barobar kam ($0,00087 /
+  sahifa), kutish 39 s o'rniga 24 s. Qaror: F2b shu yo'l bilan quriladi,
+  muharrir tekshiruvi dayjestni chaqirmaydi; o'qilmagan javob tuzatiladi yoki
+  qism bir marta qayta so'raladi; F2d da kesh kaliti - bo'lim.
 - **F2a. Norma va holat.** Norma nomlagan har bir topilma uchun (6 tagacha):
   lex.uz qidiruvi (`contract-review` dagi `law` qadami), hammasi uchun bitta
   chaqiruv manbani tanlaydi va iqtibos keltiradi; iqtibos manbada so'zma-so'z
@@ -134,7 +142,10 @@ sahifasining prompti va `/api/legal-chat` o'zgarmaydi.
   identifikatorini qaytaradi (hujjatni tushuntirishdagi `[S12·a3f9]` usuli):
   joy har doim topiladi. Token tejovi kichik, asosiy foyda — "joyi
   topilmadi" yo'qoladi. Har kartada "Noto'g'ri" belgisi (`answer_feedback`,
-  manba `editor`).
+  manba `editor`). F2-0 dan keyin aniqlashtirildi: identifikator gapga emas,
+  satrga (bandga) beriladi va taklif butun bandni almashtiradi; 12 tadan
+  ortig'i yashirilmaydi, "Yana N ta" ostida ochiladi; tejov kichik emas -
+  chiqish tokenlari ikki barobardan ko'proq kamaydi.
 - **F2c. Maxfiylik.** 6-bo'limdagi 1–4-bandlar.
 - **F2d. Qayta tekshiruv.** Hujjat o'zgarmagan bo'lsa, saqlangan natija
   ko'rsatiladi, chaqiruv yo'q. 7 kun ichida o'zgargan hujjatni qayta
@@ -342,7 +353,7 @@ JuristAI qaysi shartga tayanishi egasining huquqiy qarori (10-bo'lim).
 
 Ochiq:
 
-- F2-0 va T0 jonli o'lchovlari uchun budjet (jami ≤ $3) — o'sha PR'da
-  so'raladi.
+- T0 jonli o'lchovi uchun budjet (≤ $1) — o'sha PR'da so'raladi. F2-0
+  uchun ruxsat berildi va o'tkazildi (2026-12-04, $0,49).
 - Tarjima lug'atini (~150 atama) ko'rib chiqish.
 - 27¹-modda bo'yicha qaysi shartga tayanish.

@@ -168,8 +168,11 @@ Sotuv ikki mahsulotga qaratiladi: hujjat muharriri va AI chat. Dizayn:
   F1b. Muharrirda bitta o'ng panel: Tekshiruv, So'rash, Izohlar (firma
   bandlari - belgi tugma; Tarjima tabi F3 bilan keladi). F1c. Barcha
   topilmalar birdan och ko'k bilan belgilanadi; ball ko'rsatilmaydi.
-- [ ] F2-0. O'lchov: dayjest yo'li va bo'limma-bo'lim o'qish (egasining
-  ruxsati, <= $2). F2a. Har izohga lex.uz normasi va holati. F2b. Ballsiz,
+- [x] F2-0. O'lchov: dayjest yo'li va bo'limma-bo'lim o'qish (egasining
+  ruxsati, <= $2) - o'tkazildi, $0,49; natija
+  `docs/quality/editor-analysis-eval.md`: F2b satr identifikatori bilan,
+  dayjestsiz quriladi.
+- [ ] F2a. Har izohga lex.uz normasi va holati. F2b. Ballsiz,
   12 tagacha topilma, gap identifikatori, "Noto'g'ri" belgisi. F2c. Rekvizit
   yuborilmaydi, tomonlar yashiriladi, "Maxfiy hujjat". F2d. 7 kun bepul
   qayta tekshiruv, faqat o'zgargan bo'limlar.
@@ -570,3 +573,11 @@ nima o'lchandi.
   va haqiqiy iPhone tekshirilmadi. Maketdan farqi: norma satri, holati,
   "Noto'g'ri" va bepul qayta tekshiruv F2 da; natijadan keyin texnik
   topilmalar ixcham satr emas, karta bo'lib qoladi.
+- 2026-12-04: #601 merge (F1b / F1c). F2-0 o'lchovi (egasining ruxsati
+  bilan, jonli DeepSeek, jami $0,49 / $2): 5 ta sintetik shartnoma (11-28
+  sahifa), uch yo'l. Hozirgi dayjest yo'li: 61 topilmadan 5 tasining joyi
+  topildi, 52 taklifdan 3 tasini kiritsa bo'ladi. Qismma-qism, satr
+  identifikatori bilan: 110 / 110 joyida, xarajat ikki barobar kam, kutish
+  39 s -> 24 s. Topilmalarning huquqiy to'g'riligi tekshirilmagan (yurist
+  o'qimagan); hujjatlar sintetik. Skript faqat o'lchov uchun
+  (`scripts/editor-analysis-eval.js`), server uni yuklamaydi.
