@@ -103,6 +103,19 @@ Known state of the suites (Sept 2026):
   (own codes, newest first); page `#/moslashish` (`public/app/adaptive.js`,
   a tile on Hisob). `effectiveOf` drops hidden items and puts what the person
   set on top. Nothing uses the profile yet (A3 UI, A6/A7 answer and search later).
+- **Focus before sales (2026-12-04, owner):** two products are sold - the
+  document editor and the AI chat. Design `docs/design/fokus-2-mahsulot.md`
+  (accepted; the owner's answers in its section 10). Order: B1 (the bot's
+  free daily question: 1 a day for a channel subscriber, at most $1 of AI a
+  user a month) -> F1 (home page two doors, one right panel in the editor,
+  every finding marked at once; frontend only) -> F2 (a lex.uz norm and its
+  status under every remark, no score, parties and requisites never sent,
+  free re-check for 7 days) -> F3 (translation uz / ru / en and the
+  two-column bilingual document) -> F4 (adaptation: formatting only, with
+  no AI; content never changes by itself) -> F5 (Word gaps, by demand).
+  The editor stays free; AI actions are metered as "hujjat" and "savol".
+  Prices do not change until unit costs are measured. Payment (Click /
+  Payme) is not connected.
 
 ## Layout
 
@@ -1930,6 +1943,15 @@ breve added the way the font builds Ă (OFL, no reserved name).
   the document by its library id: `J.contractWithDoc`), Hujjatlar ->
   Natijalar, search and a matter's item. Not run with live AI.
   `tests/contract-review.db.test.js`.
+
+- Supabase RLS (2026-12-04, after the security advisor's `rls_disabled_in_public`
+  / `sensitive_columns_exposed`): `src/database/rls-guard.js` turns RLS on
+  for every `public` table the server's role owns, after the boot migrations
+  and then hourly (tables are still created at boot and lazily). No policy
+  is added, so Supabase's REST API is closed to anon / authenticated; the
+  server connects as the owner and is not held by RLS (never FORCE);
+  Workspace tables and their policies are untouched; another owner's table
+  is only named in the log. `RLS_GUARD=off`. `tests/rls-guard.test.js`.
 
 ## Shell gotcha
 
