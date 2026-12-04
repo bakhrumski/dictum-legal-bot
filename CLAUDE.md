@@ -620,6 +620,22 @@ Known state of the suites (Sept 2026):
   or printed); an accepted / rejected / fixed finding leaves its panel's list, so its mark and the count go.
   Not in F1: the norm line, its status, "Noto'g'ri" and the free re-check (F2), the Tarjima tab (F3).
   `tests/editor-word-set1.test.js` (F1b, F1c), `tests/editor-ask.test.js`, `tests/workspace-kb.db.test.js`.
+- F2-0 of the focus design (2026-12-04, measurement only - the server loads none of it; the owner approved the
+  live run, $0.49 of $2 spent): `scripts/editor-analysis-eval.js` (dry by default; live needs
+  `EDITOR_EVAL_LIVE=yes`, `--live`, `--budget-usd` <= 2, `--out` outside the repo, `--approve <run sha>`; the
+  shared `scripts/lib/eval-budget.js`) on the five synthetic contracts of `scripts/lib/synthetic-contracts.js`
+  (11-28 pages, rebuilt the same every run, 7 planted clauses each - a mechanical yardstick, never a legal
+  judgement). Three ways through DeepSeek `deepseek-flash`: A today's `analyzeDocumentText(forEditor)` (digest
+  over 14 000 chars), B the same prompt part by part (<= 8 000 chars, cut at headings), C parts whose lines carry
+  our id (`[S12·a3f9]`) - the model returns the id, no score, missing clauses from one outline call. Result
+  (`docs/quality/editor-analysis-eval.md`): A placed 5 of 61 findings and 3 of its 52 proposals could be applied
+  (the model quotes the digest, not the document; 33 of 35 planted clauses were named but not placed); B 156 / 156
+  but noisy (125 "missing" clauses); C 110 / 110, no invalid id in 223 findings over two runs, half the cost
+  ($0.00087 a page against $0.00177), 24 s against 39 s. In each of the two runs one C answer in 31 was broken JSON (a key without its
+  opening quote, JSON mode did not stop it): `repairKeys` mends only that, else the part is asked again.
+  Decided for F2b: way C, the editor's check does not call the digest; more than 12 findings are not hidden; the
+  F2d cache key is the section (heading to heading), not a packed part. Not measured: legal correctness of any
+  finding, real contracts, the GPT-6 fallback. `tests/editor-analysis-eval.test.js`.
 - "Hujjatlarim" (2026-10-29, owner: every uploaded document stays for later
   actions until the person deletes it; migration 029): `document_scans` is the
   person's library - a text Word/PDF read by `/api/analyze/extract` (it now
