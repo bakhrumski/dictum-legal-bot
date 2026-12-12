@@ -172,11 +172,15 @@ Sotuv ikki mahsulotga qaratiladi: hujjat muharriri va AI chat. Dizayn:
   ruxsati, <= $2) - o'tkazildi, $0,49; natija
   `docs/quality/editor-analysis-eval.md`: F2b satr identifikatori bilan,
   dayjestsiz quriladi.
-- [~] F2b (PR ochiq). Muharrir tekshiruvi hujjatni qismma-qism, satr
+- [x] F2b (#603 merge). Muharrir tekshiruvi hujjatni qismma-qism, satr
   belgisi bilan o'qiydi (`src/editor/legal-check.js`), dayjestsiz; 12 ta +
   "Yana N ta", o'qilmagan qism nomi bilan va birlik qaytariladi,
   "Noto'g'ri" belgisi, modda raqami "tekshirilmagan" deb belgilanadi.
-- [ ] F2a. Har izohga lex.uz normasi va holati. F2c. Rekvizit
+- [~] F2a (PR ochiq). Topilma ostida tekshirilgan norma (hujjat, modda,
+  iqtibos, lex.uz havolasi) va holati (amalda / o'zgargan / kuchini
+  yo'qotgan); tasdiqlanmagan modda raqami norma sifatida ko'rsatilmaydi
+  (`src/editor/norms.js`).
+- [ ] F2c. Rekvizit
   yuborilmaydi, tomonlar yashiriladi, "Maxfiy hujjat". F2d. 7 kun bepul
   qayta tekshiruv, faqat o'zgargan bo'limlar.
 - [ ] T0. Tarjima modeli sinovi (egasi baholaydi, <= $1). F3a. Tarjima
@@ -593,3 +597,16 @@ nima o'lchandi.
   qisman o'qilgan natija, eski natijalar, o'quvchi rollari, ikki kishi).
   Tekshirilmadi: topilmalarning huquqiy to'g'riligi, GPT-6 zaxirasi, haqiqiy
   iPhone. F2-0 budjetidan jami sarf: $0,57 / $2.
+- 2026-12-12: #603 merge (F2b), saytda chiqqani tasdiqlandi. F2a: topilma
+  ostida tekshirilgan norma va holati - alohida, bepul so'rov (topilmalar
+  avval ekranda). AI yozgan modda korpusdan hujjat va raqam bo'yicha olinadi;
+  modda yozilmagan eng jiddiy topilmalarga korpusdan qidiriladi; bitta
+  chaqiruv manbadan so'zma-so'z iqtibos tanlaydi; holat sitatordan (AI'siz).
+  Jonli (lokal server, DeepSeek, lex.uz'dan o'qilgan haqiqiy FK 2-qism):
+  to'g'ri yozilgan modda (FK 544) tasdiqlandi, noto'g'ri yozilgani (FK 600)
+  norma sifatida ko'rsatilmadi, modda yozilmagan topilmaga FK 540 topildi;
+  norma so'rovi ~1 soniya, $0,002. Avval umumiy qidiruv zanjiri sinaldi - u
+  jonli lex.uz'ga chiqib 65 soniya oldi, shuning uchun faqat korpus
+  qidiruviga almashtirildi. Tekshirilmadi: ishlab chiqarish korpusi va
+  embeddinglari (lokalda qidiruv faqat matnli edi), iqtibos qo'llanishining
+  huquqiy to'g'riligi.

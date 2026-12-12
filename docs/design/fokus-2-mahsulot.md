@@ -136,6 +136,14 @@ sahifasining prompti va `/api/legal-chat` o'zgarmaydi.
   Kuchini yo'qotgan norma ⚠ bilan belgilanadi; o'rniga kelgan hujjat taxmin
   qilinmaydi. Tasdiqlanmagan norma havolasiz, "AI fikri — manba topilmadi"
   deb ko'rsatiladi. Qo'shimcha birlik olinmaydi.
+  **Qurildi (2026-12-12, `src/editor/norms.js`).** Dizayndan farqi, sababi
+  bilan: (1) bu alohida so'rov - topilmalar avval ekranda, norma keyin keladi;
+  (2) AI ko'pincha modda yozmaydi (jonli sinovda bir marta birorta ham
+  yozmadi), shuning uchun norma modda yozilmagan eng jiddiy topilmalarga ham
+  qidiriladi (jami 6 tagacha, shundan qidiruv 3 tagacha); (3) AI yozgan modda
+  avval korpusdan hujjat va raqam bo'yicha to'g'ridan-to'g'ri olinadi -
+  qidiruvdan aniqroq va tezroq; (4) qidiruv faqat o'z korpusimizda - umumiy
+  qidiruv zanjiri sinovda jonli lex.uz'ga chiqib 65 soniya oldi.
 - **F2b. Shakl.** Muharrir rejimida 0–100 ball va "kuchli tomonlar" yo'q.
   Ko'pi bilan 12 ta topilma, jiddiyligi bo'yicha; "kamchilik topilmadi" ham
   to'g'ri javob. Model iqtibosni ko'chirmaydi, server bergan gap

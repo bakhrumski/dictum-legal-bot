@@ -861,6 +861,19 @@ textarea.inp{height:auto;min-height:96px;padding:10px 13px;resize:vertical;line-
 .ed-flag:hover{color:var(--ink)}
 .ed-flagged{font-size:12.5px}
 .ed-ai-unv{font-size:12.5px;line-height:1.4;margin:4px 0 0}
+/* F2a: the verified norm under a finding - the act and article as a lex.uz link, its status, the act's own words */
+.ed-norm{margin:8px 0 0;font-size:12.5px;line-height:1.45}
+.ed-norm-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.ed-norm-h a{color:var(--cta);text-decoration:none;font-weight:500}
+.ed-norm-h a:hover{text-decoration:underline}
+.ed-norm-st{color:var(--muted);white-space:nowrap}
+.ed-norm-st.ok{color:var(--ok)}
+.ed-norm-st.w,.ed-norm-w{color:var(--warn);font-weight:500}
+.ed-norm-q{margin:5px 0 0;padding:6px 8px;border-radius:8px;background:var(--accent-soft);color:var(--ink)}
+.ed-norm-m,.ed-norm-w{margin:4px 0 0}
+.ed-norm-n{margin-bottom:4px}
+.ed-norm-wait{display:flex;align-items:center;gap:8px}
+.ed-norm-wait .spin{width:12px;height:12px;flex:none}
 .ed-ca .ed-flag + .link,.ed-ca .ed-flagged + .link{margin-left:12px}
 .ed-lbox{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--surface);font-size:13.5px;margin-bottom:6px}
 .ed-lbox > p{margin:0 0 10px;line-height:1.5}
