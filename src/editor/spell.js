@@ -168,7 +168,9 @@ function mountEditorSpell(app, { pool, requireAuth, requireSameOrigin, requireSe
       }
     }
     if (!read) return res.status(502).json({ error: 'SPELL_UNREADABLE', quotaRefunded: true, message: "AI javobini o'qib bo'lmadi — birlik qaytarildi. Qayta urinib ko'ring." });
-    res.json({ units: d.units, paragraphs: results.sort((a, b) => a.i - b.i), checked: read, failed, dropped, withheld: held.size, confidential: d.row.confidential === true });
+    // named, never dropped in silence: the paragraphs that were not sent (withheld; longer than a batch)
+    const tooLong = d.paras.filter((t, i) => !held.has(i) && t.length > BATCH_CHARS).length;
+    res.json({ units: d.units, paragraphs: results.sort((a, b) => a.i - b.i), checked: read, failed, dropped, withheld: held.size, tooLong, confidential: d.row.confidential === true });
   }));
 }
 

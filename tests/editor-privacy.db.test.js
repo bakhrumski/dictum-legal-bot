@@ -199,7 +199,7 @@ const REQUISITES = ['20208000900123456001', '301234567', 'Bog\'ishamol', '______
     const all = sent();
     for (const x of NAMES.concat(REQUISITES, ['Zangori Ekran'])) assert.ok(!all.includes(x), `sent: ${x}`);
     assert.ok(/\[TOMON_\d+\]/u.test(all) && /\[MAXFIY_1\] loyihasi/u.test(all));
-    assert.strictEqual(r.data.withheld, 3);
+    assert.deepStrictEqual([r.data.withheld, r.data.tooLong], [3, 0]);
     assert.strictEqual(r.data.paragraphs.length, 1);
     assert.strictEqual(r.data.paragraphs[0].text, '3.1. Kafolat puli qaytarilmaydi. Aloqa uchun: +998 90 123 45 67.');
     assert.strictEqual(r.data.paragraphs[0].fixed, '3.1. Kafolat puli qaytarilmaydi,. Aloqa uchun: +998 90 123 45 67.');
