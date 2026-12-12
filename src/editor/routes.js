@@ -114,6 +114,16 @@ function mountEditorRoutes(app, { pool, requireAuth, requireSameOrigin, extractF
     res.json(out);
   }));
 
+  // F2c: "Maxfiy hujjat" - the owner's switch; the people in a live session see it change
+  app.put('/api/editor/docs/:id/confidential', requireSameOrigin, requireAuth, guard(async (req, res) => {
+    if (typeof (req.body && req.body.on) !== 'boolean') return res.status(400).json({ error: 'on', message: 'on: true yoki false.' });
+    const out = await store.setConfidential(req.params.id, me(req), req.body.on);
+    if (!out) return notFound(res);
+    logAudit(req, out.confidential ? 'editor.confidential_on' : 'editor.confidential_off', 'editor_document', null);
+    if (hub()) hub().broadcast(req.params.id, { type: 'confidential', on: out.confidential });
+    res.json(out);
+  }));
+
   app.delete('/api/editor/docs/:id', requireSameOrigin, requireAuth, guard(async (req, res) => {
     const ok = await store.remove(req.params.id, me(req));
     if (ok) logAudit(req, 'editor.delete', 'editor_document', null);

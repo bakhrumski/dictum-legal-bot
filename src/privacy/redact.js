@@ -15,6 +15,9 @@
  *   [AVTO_1]     car plate              01 A 123 BC, 01 123 ABC
  *   [SHAXS_1]    a person's name        only the names given (the account holder's own)
  *                                       and the words after "F.I.Sh." / "fuqaro"
+ *   [TOMON_1]    a party of a document  only the terms a caller gives for its request (F2c,
+ *   [MAXFIY_1]   the person's own word  src/privacy/doc-privacy.js): names read from the document, words the
+ *                                       person added - written in any case, apostrophe or quote form
  *
  * Amounts, dates, article and clause numbers are never touched - a legal
  * answer depends on them and the claim guard checks them.
@@ -31,7 +34,9 @@
  * X-JAI-Redact header for one request.
  */
 
-const TAGS = Object.freeze(['PASPORT', 'JSHSHIR', 'STIR', 'TELEFON', 'KARTA', 'HISOB', 'EMAIL', 'AVTO', 'SHAXS']);
+const TAGS = Object.freeze(['PASPORT', 'JSHSHIR', 'STIR', 'TELEFON', 'KARTA', 'HISOB', 'EMAIL', 'AVTO', 'SHAXS', 'TOMON', 'MAXFIY']);
+// the tags a caller may give terms for (a term never makes a rule-made placeholder such as [PASPORT_n])
+const TERM_TAGS = new Set(['TOMON', 'MAXFIY', 'SHAXS']);
 
 function luhn(digits) {
   let sum = 0, alt = false;
@@ -78,12 +83,42 @@ function placeholder(map, tag, value) {
 }
 
 const escapeRe = s => String(s).replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+/**
+ * A term as a pattern: any apostrophe or quote form, any run of spaces, never inside a longer word - in any
+ * case, unless `exact` (a one-word company name is a common word in another case). A name takes endings
+ * ("MChJning", "Valiyevga", "Комбината"): after a term of TERM_SUFFIX_FROM characters or more up to
+ * TERM_SUFFIX_MAX letters may follow - they stay outside the placeholder ("[TOMON_1]ning"). A shorter term
+ * stands only as a whole word (it could be the start of any other). `quoted`: only where the term stands
+ * between quote marks («Nur», "Nur") - a short company name is a common word anywhere else; the marks stay
+ * outside the placeholder. A term never runs over a line break.
+ *
+ * What a placeholder stands for is put back into the provider's answer as it is - and that answer is often
+ * JSON. So a hidden value never holds a quote mark, a backslash or a line break (`jsonSafe`): a company's
+ * name is hidden inside its quotes, "[TOMON_1]" MChJ.
+ */
+const jsonSafe = v => !/["\\\n\r]/u.test(String(v));
+const TERM_SUFFIX_FROM = 5, TERM_SUFFIX_MAX = 6;
+function termRe(value, { exact = false, quoted = false } = {}) {
+  const v = String(value).trim();
+  const after = v.length >= TERM_SUFFIX_FROM
+    ? `(?=[\\p{L}'‘’ʻʼ]{0,${TERM_SUFFIX_MAX}}(?![\\p{L}\\p{N}'‘’ʻʼ]))`
+    : '(?![\\p{L}\\p{N}])';
+  const body = escapeRe(v)
+    .replace(/['‘’ʻʼ`´]/gu, "['‘’ʻʼ`´]")
+    .replace(/[«»"“”„]/gu, '[«»"“”„]')
+    .replace(/\s+/gu, '[^\\S\\n\\r]+');
+  if (quoted) return new RegExp(`(?<=[«"“„][^\\S\\n\\r]*)${body}(?=[^\\S\\n\\r]*[»"”“])`, 'giu');
+  return new RegExp(`(?<![\\p{L}\\p{N}])${body}${after}`, exact ? 'gu' : 'giu');
+}
 
 /**
  * The text with identifiers replaced; `map` is extended. names: full names
  * to hide as well (e.g. the account holder's), each word of 3+ letters.
+ * terms: [{ tag, value }] of the request (F2c: a document's parties, the
+ * person's own words) - the longest first, each surface form its own
+ * placeholder, so what comes back is restored exactly as it was written.
  */
-function redact(text, map = createMap(), { names = [] } = {}) {
+function redact(text, map = createMap(), { names = [], terms = [] } = {}) {
   if (typeof text !== 'string' || !text) return text;
   let out = text;
   for (const rule of RULES) {
@@ -101,13 +136,17 @@ function redact(text, map = createMap(), { names = [] } = {}) {
   for (const n of [...new Set(known)].sort((a, b) => b.length - a.length)) {
     out = out.replace(new RegExp(escapeRe(n), 'gu'), m => placeholder(map, 'SHAXS', m));
   }
+  const given = (Array.isArray(terms) ? terms : []).filter(t => t && TERM_TAGS.has(t.tag) && String(t.value || '').trim().length >= 2 && jsonSafe(String(t.value).trim()))
+    .sort((a, b) => String(b.value).length - String(a.value).length);
+  for (const t of given) out = out.replace(termRe(t.value, { exact: !!t.exact, quoted: !!t.quoted }), m => (jsonSafe(m) ? placeholder(map, t.tag, m) : m));
   return out;
 }
 
+const PLACEHOLDER = new RegExp(`\\[(?:${TAGS.join('|')})_(\\d+)\\]`, 'gu');
 /** The provider's text with the placeholders of this map put back. */
 function restore(text, map) {
   if (typeof text !== 'string' || !text || !map || !map.byTag.size) return text;
-  return text.replace(/\[(PASPORT|JSHSHIR|STIR|TELEFON|KARTA|HISOB|EMAIL|AVTO|SHAXS)_(\d+)\]/gu, ph => (map.byTag.has(ph) ? map.byTag.get(ph) : ph));
+  return text.replace(PLACEHOLDER, ph => (map.byTag.has(ph) ? map.byTag.get(ph) : ph));
 }
 
 /**
@@ -193,18 +232,26 @@ function createWrapper({ current = () => null, loadName = (uid) => sharedLoadNam
         try { const n = await loadName(uid); if (n) store.shared.redactNames = [n]; } catch (_) { /* the rules alone */ }
       }
     }
-    return { map, names: (store && store.shared.redactNames) || [] };
+    return { map, names: (store && store.shared.redactNames) || [], terms: (store && store.shared.redactTerms) || [] };
   }
   async function withRedaction(messages, options, run) {
     const sc = await scope();
     if (!sc) return run(messages, options);
-    const msgs = redactMessages(messages, sc.map, { names: sc.names });
+    const msgs = redactMessages(messages, sc.map, { names: sc.names, terms: sc.terms });
     // the call's ledger row says how many of each were hidden (never the values)
     const counts = countsOf(sc.map);
     const opts = counts ? { ...options, detail: { ...(options && options.detail), redacted: counts } } : options;
     const result = await run(msgs, opts);
     return result && typeof result.text === 'string' ? { ...result, text: restore(result.text, sc.map) } : result;
   }
+  /**
+   * A text as this request's calls will send it (the same map, names and terms): for a caller that must
+   * shorten a text BEFORE it is sent - cut first and a name is cut in two, and half a name is not hidden.
+   */
+  withRedaction.text = async function redactText(text) {
+    const sc = await scope();
+    return sc ? redact(String(text == null ? '' : text), sc.map, { names: sc.names, terms: sc.terms }) : String(text == null ? '' : text);
+  };
   /**
    * The same for a streamed call: run(redactedMessages, options, onToken)
    * where onToken gets restored pieces (a possible placeholder held across
@@ -213,7 +260,7 @@ function createWrapper({ current = () => null, loadName = (uid) => sharedLoadNam
   withRedaction.stream = async function withRedactionStream(messages, options, onToken, run) {
     const sc = await scope();
     if (!sc) return run(messages, options, onToken);
-    const msgs = redactMessages(messages, sc.map, { names: sc.names });
+    const msgs = redactMessages(messages, sc.map, { names: sc.names, terms: sc.terms });
     const counts = countsOf(sc.map);
     const opts = counts ? { ...options, detail: { ...(options && options.detail), redacted: counts } } : options;
     const restorer = createStreamRestorer(sc.map);
@@ -226,4 +273,4 @@ function createWrapper({ current = () => null, loadName = (uid) => sharedLoadNam
   return withRedaction;
 }
 
-module.exports = { TAGS, createMap, redact, restore, redactMessages, createStreamRestorer, isLegalPipeline, forRequest, countsOf, createWrapper, setNameLoader, luhn };
+module.exports = { TAGS, TERM_TAGS, termRe, jsonSafe, PLACEHOLDER, createMap, redact, restore, redactMessages, createStreamRestorer, isLegalPipeline, forRequest, countsOf, createWrapper, setNameLoader, luhn };

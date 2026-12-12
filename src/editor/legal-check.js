@@ -17,6 +17,12 @@
  *     live), then the part is asked once more; a part still unread is NAMED in `coverage`, never dropped
  *     in silence - the caller releases the units of a document that was not read whole.
  *
+ * F2c (2026-12-12): lines the caller withholds (`skip`: the requisites block, signature lines -
+ * src/privacy/doc-privacy.js) are not sent at all - one mark stands where they were, so the model does not
+ * call the section missing; with `hidden` the model is told that tokens such as [TOMON_n] stand for real
+ * names (the request's redaction replaces them, src/privacy/redact.js). A finding's place is still counted in
+ * the WHOLE document, withheld lines included - that is the text the page has.
+ *
  * Nothing here calls the digest, the corpus or lex.uz. `callAI(messages, options)` is the server's router
  * (usage ledger, redaction, provider fall-back). What a finding says is the model's opinion: nothing is
  * called verified.
@@ -35,6 +41,11 @@ const PART_MAX_TOKENS = 3000;
 const OUTLINE_MAX_TOKENS = 2000;
 const OUTLINE_MAX = 9000;
 const LEVELS = Object.freeze({ high: 0, medium: 1, low: 2 });
+// what stands in a part where withheld lines were (never under an id: the model cannot point at it)
+const WITHHELD_MARK = '⟦withheld for privacy: requisites and signatures⟧';
+const WITHHELD_NOTE = `Note: ${WITHHELD_MARK} marks a place where lines of the document (the parties' addresses, bank requisites, signatures) are withheld from you for privacy. They exist in the document: do not report them as missing, empty or unfilled.`;
+const HIDDEN_NOTE = 'Note: names of the parties and of people, and identifiers, are replaced by tokens in square brackets such as [TOMON_n], [SHAXS_n], [MAXFIY_n], [STIR_n] (n is a number). Each token stands for a real value written in the document: never report a token as a blank, a placeholder or missing data, and write it unchanged wherever your wording needs it.';
+const OUTLINE_WITHHELD_NOTE = "Note: the document's section with the parties' addresses, bank requisites and signatures exists but is withheld from you for privacy - never report requisites, addresses, bank details or signatures as missing.";
 const cut = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
 const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
 
@@ -195,21 +206,36 @@ function unitsOfLine(line, max = UNIT_MAX) {
 }
 
 /**
- * The parts with their ids: { parts: [{ index, text, marked, label }], byId: Map(id -> { text, part, order }), key }.
- * `order` is the unit's place in the document; `label` names the part to a person (its first heading or words).
+ * The parts with their ids: { parts: [{ index, text, marked, label }], byId: Map(id -> { text, part, order, line, at }), key }.
+ * `order` is the unit's place in the document; `line` the number of its line in `text` and `at` where it
+ * starts in that line as folded (the caller counts a finding's occurrence from them); `label` names the part to
+ * a person (its first heading or words). A withheld mark gets no id.
  */
 function markParts(text, { partMax = PART_MAX, unitMax = UNIT_MAX } = {}) {
   const key = sha(text).slice(0, 4);
   const byId = new Map();
-  let n = 0;
+  let n = 0, lineNo = -1;
   const parts = splitParts(text, partMax).map((p) => {
     const lines = p.text.split('\n');
     const marked = lines.map((line) => {
+      lineNo += 1; // the parts hold every line of the text, in order
+      if (line === WITHHELD_MARK) return line;
       const units = unitsOfLine(line, unitMax);
       if (!units.length) return line;
-      return units.map((u) => { n += 1; const id = `S${n}·${key}`; byId.set(id, { text: u, part: p.index, order: n }); return `[${id}] ${u}`; }).join(' ');
+      const folded = fold(line);
+      let cur = 0;
+      return units.map((u) => {
+        n += 1;
+        const fu = fold(u);
+        let at = folded.indexOf(fu, cur);
+        if (at < 0) at = cur;
+        cur = at + fu.length;
+        const id = `S${n}·${key}`;
+        byId.set(id, { text: u, part: p.index, order: n, line: lineNo, at });
+        return `[${id}] ${u}`;
+      }).join(' ');
     }).join('\n');
-    const first = lines.find(l => isHeading(l)) || lines.find(l => l.trim()) || '';
+    const first = lines.find(l => isHeading(l)) || lines.find(l => l.trim() && l !== WITHHELD_MARK) || '';
     return { ...p, marked, label: cut(first, 80) };
   });
   return { parts, byId, key };
@@ -217,7 +243,7 @@ function markParts(text, { partMax = PART_MAX, unitMax = UNIT_MAX } = {}) {
 
 /** The outline the missing-clause call sees: every heading, and the opening words of every line that fits. */
 function outlineOf(text, max = OUTLINE_MAX) {
-  const lines = String(text || '').split('\n').map(l => l.trim()).filter(Boolean);
+  const lines = String(text || '').split('\n').map(l => l.trim()).filter(l => l && l !== WITHHELD_MARK);
   const heads = lines.filter(isHeading);
   const rest = lines.length - heads.length;
   // the openings are shortened as far as needed for all of them to fit (never under 24 characters)
@@ -273,26 +299,48 @@ const langNote = lang => (lang === 'ru' ? ' (document language: Russian)' : lang
 /* ------------------------------------------------------------------ the check */
 
 /**
- * check(text, { callAI, langHint, adminId, endpoint }) ->
+ * check(text, { callAI, langHint, adminId, endpoint, skip, hidden }) ->
  *   { version, mode: 'lines', docType, risks, missing, compliance: [], strengths: [], score: null, summary: '',
- *     counts, coverage: { parts, read, unread: [{ part, label, why }], repaired, retried, refusedIds, missing } }
+ *     counts, coverage: { parts, read, unread: [{ part, label, why }], repaired, retried, refusedIds, missing, withheld? } }
+ * skip: Set of line numbers of `text` (split at "\n") that are NOT sent; hidden: the request's redaction is on;
+ * hideText(text): the text as the request's calls will send it - the outline is SHORTENED, and a line cut before
+ * its names are replaced would send half a name, which no rule hides; so it is replaced first, cut after.
  * risks: [{ id, level, clause, excerpt, occ, found: true, issue, suggestion, replacement, part, cites }] - the most
  * serious first, then in the document's order. `excerpt` is the document's own line; `occ` is how many times
- * the same words stand in the document BEFORE it (the page marks that occurrence); `cites` says the finding
+ * the same words stand in the WHOLE document before it (the page marks that occurrence); `cites` says the finding
  * names an article number - the model's own, not checked here.
  */
-async function check(text, { callAI, langHint = null, adminId = null, endpoint = '/api/editor/analysis', concurrency = CONCURRENCY } = {}) {
+async function check(text, { callAI, langHint = null, adminId = null, endpoint = '/api/editor/analysis', concurrency = CONCURRENCY, skip = null, hidden = false, hideText = null } = {}) {
   if (typeof callAI !== 'function') throw new TypeError('legal-check needs callAI');
-  const full = String(text || '').trim();
+  const allLines = String(text || '').split('\n');
+  // what is sent: every line but the withheld ones, one mark where a run of them stood; `orig` is the line's
+  // number in the whole document (-1 for a mark)
+  const withheld = { lines: 0, blocks: 0 };
+  let sent = [];
+  for (let i = 0; i < allLines.length; i++) {
+    if (skip && skip.has(i)) {
+      if (allLines[i].trim()) withheld.lines += 1;
+      if (!sent.length || sent[sent.length - 1].orig !== -1) { sent.push({ text: WITHHELD_MARK, orig: -1 }); withheld.blocks += 1; }
+      continue;
+    }
+    sent.push({ text: allLines[i], orig: i });
+  }
+  // a run of blank withheld lines is no block
+  if (!withheld.lines) { sent = sent.filter(l => l.orig !== -1); withheld.blocks = 0; }
+  while (sent.length && !sent[0].text.trim()) sent.shift();
+  while (sent.length && !sent[sent.length - 1].text.trim()) sent.pop();
+  const full = sent.map(l => l.text).join('\n');
   const { parts, byId } = markParts(full);
   const lang = langHint === 'ru' || langHint === 'uz' ? langHint : null;
   const cov = { parts: parts.length, read: 0, unread: [], repaired: 0, retried: 0, refusedIds: 0, missing: 'read' };
+  if (withheld.lines) cov.withheld = withheld;
+  const notesFor = marked => [marked.includes(WITHHELD_MARK) ? WITHHELD_NOTE : '', hidden ? HIDDEN_NOTE : ''].filter(Boolean).map(x => `\n\n${x}`).join('');
 
   // one part: the answer, repaired if it is the known damage, asked once more if it still cannot be read
   const readPart = async (p) => {
     const messages = [
       { role: 'system', text: SYSTEM },
-      { role: 'user', text: `Part ${p.index} of ${parts.length} of the contract${langNote(lang)}:\n\n---\n${p.marked}\n---` },
+      { role: 'user', text: `Part ${p.index} of ${parts.length} of the contract${langNote(lang)}:\n\n---\n${p.marked}\n---${notesFor(p.marked)}` },
     ];
     let why = 'unreadable';
     for (let attempt = 1; attempt <= 2; attempt++) {
@@ -312,10 +360,10 @@ async function check(text, { callAI, langHint = null, adminId = null, endpoint =
   };
 
   const readOutline = async () => {
-    const o = outlineOf(full);
+    const o = outlineOf(typeof hideText === 'function' ? await hideText(full) : full);
     const messages = [
       { role: 'system', text: OUTLINE_SYSTEM },
-      { role: 'user', text: `Outline of the contract${langNote(lang)}:\n\n---\n${o.text}\n---` },
+      { role: 'user', text: `Outline of the contract${langNote(lang)}:\n\n---\n${o.text}\n---${withheld.lines ? `\n\n${OUTLINE_WITHHELD_NOTE}` : ''}${hidden ? `\n\n${HIDDEN_NOTE}` : ''}` },
     ];
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
@@ -329,18 +377,25 @@ async function check(text, { callAI, langHint = null, adminId = null, endpoint =
 
   const [read, outline] = await Promise.all([inPool(parts, readPart, concurrency), readOutline()]);
 
-  const fullFold = fold(full);
-  const occOf = (excerpt, order) => {
-    // how many times these words stand before this unit: every earlier unit that holds them is one
+  // The whole document as the page folds it (its lines joined by one space) - withheld lines included: the page
+  // has them, so a finding's occurrence is counted over them too.
+  const foldedLines = allLines.map(fold);
+  const lineStart = new Array(allLines.length);
+  let len = 0;
+  for (let i = 0; i < allLines.length; i++) {
+    if (foldedLines[i] && len) len += 1;
+    lineStart[i] = len;
+    len += foldedLines[i].length;
+  }
+  const fullFold = foldedLines.filter(Boolean).join(' ');
+  // how many times these words start in the document before this unit's own place
+  const occOf = (excerpt, unit) => {
     const e = fold(excerpt);
-    if (!e) return 0;
-    let n = 0;
-    for (const u of byId.values()) {
-      if (u.order >= order) break;
-      if (u.folded === undefined) u.folded = fold(u.text);
-      let at = -1;
-      while ((at = u.folded.indexOf(e, at + 1)) !== -1) n += 1;
-    }
+    const line = sent[unit.line];
+    if (!e || !line || line.orig < 0) return 0;
+    const pos = lineStart[line.orig] + unit.at;
+    let n = 0, at = -1;
+    while ((at = fullFold.indexOf(e, at + 1)) !== -1 && at < pos) n += 1;
     return n;
   };
   const found = [];
@@ -361,7 +416,7 @@ async function check(text, { callAI, langHint = null, adminId = null, endpoint =
       const rep = cut(String((x && x.replacement) || '').replace(/\[S\d+·[0-9a-f]{4}\]\s*/gu, ''), 2000);
       const level = Object.prototype.hasOwnProperty.call(LEVELS, String(x && x.level).toLowerCase()) ? String(x.level).toLowerCase() : 'low';
       found.push({
-        level, clause: cut(x && x.clause, 160), excerpt: src.text, order: src.order, part: r.part.index,
+        level, clause: cut(x && x.clause, 160), excerpt: src.text, order: src.order, unit: src, part: r.part.index,
         issue, suggestion: cut(x && x.suggestion, 1200),
         replacement: rep && fold(rep) !== fold(src.text) ? rep : '',
       });
@@ -369,8 +424,8 @@ async function check(text, { callAI, langHint = null, adminId = null, endpoint =
   }
   found.sort((a, b) => (LEVELS[a.level] - LEVELS[b.level]) || (a.order - b.order));
   const risks = found.slice(0, RISKS_MAX).map((r, i) => {
-    const { order, ...rest } = r;
-    return { id: `r${i + 1}`, ...rest, occ: occOf(r.excerpt, order), found: fullFold.includes(fold(r.excerpt)), cites: citesArticle(r.issue, r.suggestion) };
+    const { order, unit, ...rest } = r;
+    return { id: `r${i + 1}`, ...rest, occ: occOf(r.excerpt, unit), found: fullFold.includes(fold(r.excerpt)), cites: citesArticle(r.issue, r.suggestion) };
   });
 
   let missing = [];
@@ -397,5 +452,5 @@ async function check(text, { callAI, langHint = null, adminId = null, endpoint =
 
 module.exports = {
   check, splitParts, unitsOfLine, markParts, outlineOf, isHeading, parseAnswer, repairKeys, fold, citesArticle,
-  SYSTEM, OUTLINE_SYSTEM, VERSION, PART_MAX, UNIT_MAX, PART_RISKS, RISKS_MAX, MISSING_MAX, PART_MAX_TOKENS, OUTLINE_MAX_TOKENS, CONCURRENCY,
+  SYSTEM, OUTLINE_SYSTEM, WITHHELD_MARK, WITHHELD_NOTE, HIDDEN_NOTE, VERSION, PART_MAX, UNIT_MAX, PART_RISKS, RISKS_MAX, MISSING_MAX, PART_MAX_TOKENS, OUTLINE_MAX_TOKENS, CONCURRENCY,
 };

@@ -10386,11 +10386,16 @@ require('../editor/routes').mountEditorRoutes(app, { pool, requireAuth, requireS
 require('../editor/analysis').mountEditorAnalysis(app, { pool, requireAuth, requireSameOrigin: require('../auth/same-origin').requireSameOrigin,
   requireServiceConfirm: require('../ai/ai-trigger').requireServiceConfirm, tariffModule,
   // F2b: the document itself, part by part, each line under an id of ours - no digest (src/editor/legal-check.js)
-  check: (text, { adminId = null, langHint = null } = {}) => require('../editor/legal-check').check(text, { callAI, adminId, langHint, endpoint: '/api/editor/analysis' }),
+  check: (text, { adminId = null, langHint = null, skip = null, hidden = false, hideText = null } = {}) => require('../editor/legal-check').check(text, { callAI, adminId, langHint, skip, hidden, hideText, endpoint: '/api/editor/analysis' }),
+  // a text as this request's calls will send it (for what is shortened before it is sent)
+  hideText: text => withRedaction.text(text),
+  // F2c: the request's own scope (the names it hides, "Maxfiy hujjat" -> not to DeepSeek) and the account holder's name
+  scope: () => usageLedger.current(),
+  loadName: async (uid) => { const r = await pool.query('SELECT full_name FROM admins WHERE id = $1', [uid]); return r.rows[0] ? r.rows[0].full_name : null; },
   // F2a: the norm a finding names, from our lex.uz corpus (else the ordinary retrieval), one call that quotes it,
   // and its status from the citator - a second request, no unit (src/editor/norms.js)
-  norms: (result, { adminId = null, lang = 'uz' } = {}) => require('../editor/norms').verify(result, {
-    callAI, adminId, lang, endpoint: '/api/editor/analysis/norms',
+  norms: (result, { adminId = null, lang = 'uz', hideText = null } = {}) => require('../editor/norms').verify(result, {
+    callAI, adminId, lang, hideText, endpoint: '/api/editor/analysis/norms',
     articles: (nums, o) => require('../rag/legal-corpus').articleNumberSearch(nums, o),
     // the search for a finding that names no article (or whose article is not in the corpus): OUR CORPUS ONLY - one
     // embedding, dense + keyword. Not the chat's whole retrieval: measured locally, that went out to live lex.uz and
@@ -10406,7 +10411,7 @@ require('../editor/analysis').mountEditorAnalysis(app, { pool, requireAuth, requ
     citator: a => require('../citator/answer').citatorFor(pool, a) }) });
 // D5 part B: AI spelling fixes as proposals, paid in chat units (src/editor/spell.js); part A runs in the page
 require('../editor/spell').mountEditorSpell(app, { pool, requireAuth, requireSameOrigin: require('../auth/same-origin').requireSameOrigin,
-  requireServiceConfirm: require('../ai/ai-trigger').requireServiceConfirm, tariffModule, callCheapAI });
+  requireServiceConfirm: require('../ai/ai-trigger').requireServiceConfirm, tariffModule, callCheapAI, scope: () => usageLedger.current() });
 
 // CustDev stage 4: interview recordings on a Matter, with consent (src/interviews/)
 require('../interviews/routes').mountInterviewRoutes(app, { pool, requireAuth, requireSameOrigin: require('../auth/same-origin').requireSameOrigin,

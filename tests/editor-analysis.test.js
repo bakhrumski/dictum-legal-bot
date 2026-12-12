@@ -71,7 +71,7 @@ const DOC = 'IJARA SHARTNOMASI\n1. Ijara haqi oyiga 5 000 000 so‘m.\n2. Ijarac
     assert.ok(server.includes("require('../editor/analysis').mountEditorAnalysis(app"));
     // F2b: the editor's own check reads through src/editor/legal-check.js (tests/editor-legal-check.test.js);
     // the excerpt-copying prompt stays only where analyzeDocumentText is still called
-    assert.ok(server.includes("require('../editor/legal-check').check(text, { callAI, adminId, langHint, endpoint: '/api/editor/analysis' })"));
+    assert.ok(/require\('\.\.\/editor\/legal-check'\)\.check\(text, \{ callAI, adminId, langHint, [^}]*endpoint: '\/api\/editor\/analysis' \}\)/u.test(server));
     assert.ok(/forEditor: true, endpoint: '\/api\/agent\/contract-review'/.test(server));
     const page = fs.readFileSync(path.join(__dirname, '../public/app/editor-ai.js'), 'utf8');
     assert.ok(page.includes("body: { confirmed: true, langHint: J.lang }"), 'runs only after the price card');
