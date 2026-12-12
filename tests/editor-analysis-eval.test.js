@@ -71,16 +71,16 @@ test('parts: at most PART_MAX characters, cut at line ends, joined back they are
   assert.ok(!E.isHeading('12. Shakar, 1 kg — o\'lchov birligi: dona — miqdori: 2 400'), 'an annex row is not a heading');
 });
 
-test('line ids: one per non-empty line, bound to the document; an id of another document or part places nothing', () => {
+test('line ids (the editor\'s own reader marks them): bound to the document; an id of another document places nothing', () => {
   const d = docs[2], other = docs[3];
-  const m = E.markLines(d.text, E.splitParts(d.text)), o = E.markLines(other.text, E.splitParts(other.text));
+  const m = E.markLines(d.text), o = E.markLines(other.text);
   const lines = d.text.split('\n').filter(l => l.trim()).length;
-  assert.strictEqual(m.byId.size, lines);
+  assert.ok(m.byId.size >= lines, 'an id a line, more when a long line is cut at its sentences');
   assert.ok(m.key !== o.key && /^[0-9a-f]{4}$/u.test(m.key));
   assert.ok([...o.byId.keys()].every(id => !m.byId.has(id)), 'no id of one document is an id of another');
   assert.ok(!m.byId.has(`S1·${o.key}`) && !m.byId.has('S99999·' + m.key) && !m.byId.has('S1'));
   // the marked text is the document with the ids in front, nothing else
-  const stripped = m.parts.map(p => p.marked.replace(/^\[S\d+·[0-9a-f]{4}\] /gmu, '')).join('\n');
+  const stripped = m.parts.map(p => p.marked.replace(/\[S\d+·[0-9a-f]{4}\] /gu, '')).join('\n');
   assert.strictEqual(stripped, d.text);
   const planted = d.planted[0], src = [...m.byId.values()].find(v => v.line.includes(planted.sentence));
   assert.ok(src && src.part >= 1, 'a planted clause is one line with its part');
@@ -156,15 +156,15 @@ test('command line: dry by default - the plan, the reserve and the run sha, no c
 
 test('command line: live is refused without the env switch, a budget within $2, an outside folder and this run\'s sha', () => {
   const out = path.join(os.tmpdir(), 'jai-editor-eval-test');
-  const sha = /run sha ([0-9a-f]{12})/u.exec(run(['--docs', 'D2', '--budget-usd', '0.2']).stdout)[1];
+  const sha = /run sha ([0-9a-f]{12})/u.exec(run(['--docs', 'D2', '--budget-usd', '0.5']).stdout)[1];
   const cases = [
-    [['--docs', 'D2', '--live', '--budget-usd', '0.2', '--out', out, '--approve', sha], {}, /EDITOR_EVAL_LIVE=yes is not set/u],
+    [['--docs', 'D2', '--live', '--budget-usd', '0.5', '--out', out, '--approve', sha], {}, /EDITOR_EVAL_LIVE=yes is not set/u],
     [['--docs', 'D2', '--live', '--budget-usd', '5', '--out', out, '--approve', sha], { EDITOR_EVAL_LIVE: 'yes' }, /at most 2/u],
-    [['--docs', 'D2', '--live', '--budget-usd', '0.2', '--out', out, '--approve', '000000000000'], { EDITOR_EVAL_LIVE: 'yes' }, /--approve must be this run's sha/u],
-    [['--docs', 'D2', '--live', '--budget-usd', '0.2', '--approve', sha], { EDITOR_EVAL_LIVE: 'yes' }, /--out <dir> is needed/u],
-    [['--docs', 'D2', '--live', '--budget-usd', '0.2', '--out', path.join(__dirname, '..', 'tmp-eval'), '--approve', sha], { EDITOR_EVAL_LIVE: 'yes' }, /outside the repository/u],
+    [['--docs', 'D2', '--live', '--budget-usd', '0.5', '--out', out, '--approve', '000000000000'], { EDITOR_EVAL_LIVE: 'yes' }, /--approve must be this run's sha/u],
+    [['--docs', 'D2', '--live', '--budget-usd', '0.5', '--approve', sha], { EDITOR_EVAL_LIVE: 'yes' }, /--out <dir> is needed/u],
+    [['--docs', 'D2', '--live', '--budget-usd', '0.5', '--out', path.join(__dirname, '..', 'tmp-eval'), '--approve', sha], { EDITOR_EVAL_LIVE: 'yes' }, /outside the repository/u],
     [['--docs', 'D2', '--live', '--budget-usd', '0.01', '--out', out, '--approve', /run sha ([0-9a-f]{12})/u.exec(run(['--docs', 'D2', '--budget-usd', '0.01']).stdout)[1]], { EDITOR_EVAL_LIVE: 'yes' }, /does not fit the budget/u],
-    [['--docs', 'D2', '--live', '--budget-usd', '0.2', '--out', out, '--approve', sha], { EDITOR_EVAL_LIVE: 'yes' }, /DEEPSEEK_API_KEY is not set/u],
+    [['--docs', 'D2', '--live', '--budget-usd', '0.5', '--out', out, '--approve', sha], { EDITOR_EVAL_LIVE: 'yes' }, /DEEPSEEK_API_KEY is not set/u],
   ];
   for (const [args, env, re] of cases) {
     const r = run(args, env);
@@ -177,7 +177,8 @@ test('command line: live is refused without the env switch, a budget within $2, 
 test('the script is evaluation only: the server never loads it', () => {
   const fs = require('fs');
   const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(path.join(dir, e.name)) : e.name.endsWith('.js') ? [path.join(dir, e.name)] : []));
-  for (const f of walk(path.join(__dirname, '../src'))) assert.ok(!/editor-analysis-eval|synthetic-contracts/u.test(fs.readFileSync(f, 'utf8')), f);
+  // (a comment may name the report; what must not be there is a require of the script or its documents)
+  for (const f of walk(path.join(__dirname, '../src'))) assert.ok(!/require\([^)]*(?:editor-analysis-eval|synthetic-contracts|scripts\/)/u.test(fs.readFileSync(f, 'utf8')), f);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -146,6 +146,11 @@ sahifasining prompti va `/api/legal-chat` o'zgarmaydi.
   satrga (bandga) beriladi va taklif butun bandni almashtiradi; 12 tadan
   ortig'i yashirilmaydi, "Yana N ta" ostida ochiladi; tejov kichik emas -
   chiqish tokenlari ikki barobardan ko'proq kamaydi.
+  **Qurildi (2026-12-04, `src/editor/legal-check.js`).** Qo'shimcha: AI
+  modda raqamini yozgan topilmada "tekshirilmagan" deyiladi (F2a tasdiqlangan
+  normani olib kelguncha); hujjat to'liq o'qilmasa, o'qilmagan qism nomi
+  aytiladi va birlik qaytariladi. "Shartnomani to'liq tekshirish" agenti
+  hozircha eski o'qish yo'lida qoldi - alohida bosqichda ko'chiriladi.
 - **F2c. Maxfiylik.** 6-bo'limdagi 1–4-bandlar.
 - **F2d. Qayta tekshiruv.** Hujjat o'zgarmagan bo'lsa, saqlangan natija
   ko'rsatiladi, chaqiruv yo'q. 7 kun ichida o'zgargan hujjatni qayta

@@ -18,7 +18,8 @@ const aad = (col, who) => `answer_feedback.${col}:${who}`;
 const cut = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
 
 /**
- * who: { adminId (or null for a Telegram user with no account), name }; source 'web' | 'telegram'.
+ * who: { adminId (or null for a Telegram user with no account), name }; source 'web' | 'telegram' |
+ * 'editor' (a finding of the editor's legal check, F2b: the question is the document's line, the answer the finding).
  * Returns { ok, id } or { ok: false, code } (invalid | too_many).
  */
 async function record(db, { adminId = null, name = '', kind, question, answer, comment, source = 'web' } = {}) {
@@ -36,7 +37,7 @@ async function record(db, { adminId = null, name = '', kind, question, answer, c
   const r = await db.query(
     `INSERT INTO answer_feedback (source, selected_text, error_type, suggestion, question, answer_text, submitted_by, submitter_name)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-    [source === 'telegram' ? 'telegram' : 'ai', privacy.seal(selected, aad('selected_text', who)), kind, privacy.seal(note, aad('suggestion', who)),
+    [source === 'telegram' ? 'telegram' : source === 'editor' ? 'editor' : 'ai', privacy.seal(selected, aad('selected_text', who)), kind, privacy.seal(note, aad('suggestion', who)),
       privacy.seal(cut(question, 1000) || null, aad('question', who)), privacy.seal(answerText, aad('answer_text', who)), who, cut(name, 120) || null]);
   return { ok: true, id: r.rows[0].id };
 }

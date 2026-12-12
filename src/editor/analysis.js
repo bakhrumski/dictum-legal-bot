@@ -21,6 +21,15 @@
  *   GET  /api/editor/docs/:id/analysis         the latest run (any member who can read)
  *
  * Running needs the commenter role or above (a viewer reads the result).
+ *
+ * F2b (2026-12-04, docs/design/fokus-2-mahsulot.md): the reading itself is src/editor/legal-check.js - the
+ * document, part by part, each line under an id of ours; the model returns the id, so a finding is placed by
+ * its id and its excerpt is the document's own line. No digest, no score. A part that could not be read is
+ * named in `coverage`; a document not read whole is not the service - the result is shown as partial and its
+ * units are released; no part read -> 502. `shape` below is the older result's shape (an excerpt the model
+ * copied), kept for results stored before and for callers of analyzeDocumentText.
+ *
+ *   POST /api/editor/docs/:id/analysis/:aid/flag { item, comment? }   "this finding is wrong" -> answer_feedback
  */
 
 const privacy = require('../privacy/crypto');
@@ -87,7 +96,17 @@ function shape(analysis, text) {
   };
 }
 
-function mountEditorAnalysis(app, { pool, requireAuth, requireSameOrigin, requireServiceConfirm, tariffModule, analyze }) {
+/** The document's language by its letters (never the interface language): 'ru' | 'uz' | null when unsure. */
+function docLang(text) {
+  const t = String(text || '').slice(0, 20000);
+  const cyr = (t.match(/[а-яё]/giu) || []).length, lat = (t.match(/[a-z]/giu) || []).length;
+  if (cyr > lat) return /[ўқғҳ]/iu.test(t) ? 'uz' : 'ru';
+  if (!lat) return null;
+  return /\b(?:va|bilan|uchun|shartnoma|tomonlar|bo['‘’ʻ]yicha|to['‘’ʻ]g['‘’ʻ]risida)\b/iu.test(t) ? 'uz' : null;
+}
+
+function mountEditorAnalysis(app, { pool, requireAuth, requireSameOrigin, requireServiceConfirm, tariffModule, check }) {
+  if (typeof check !== 'function') throw new TypeError('mountEditorAnalysis needs deps.check (src/editor/legal-check.js)');
   const me = req => req.session.adminId;
   const off = () => String(process.env.EDITOR || '').toLowerCase() === 'off' || String(process.env.EDITOR_ANALYSIS || '').toLowerCase() === 'off';
   const guard = fn => async (req, res) => {
@@ -122,17 +141,42 @@ function mountEditorAnalysis(app, { pool, requireAuth, requireSameOrigin, requir
     // sized from the whole document and reserved (tariffs v2); refunded on any 4xx / 5xx reply
     const m = await tariffModule.meterDocument(req, res, { service: 'analysis', text: d.text, endpoint: '/api/editor/analysis' });
     if (!m.allowed) return;
-    const out = await analyze(d.text, { adminId: me(req), langHint: req.body && req.body.langHint });
-    if (!out || !out.analysis) {
+    const result = await check(d.text, { adminId: me(req), langHint: docLang(d.text) });
+    if (!result || !result.coverage || result.coverage.read === 0) {
       return res.status(502).json({ error: 'ANALYSIS_UNREADABLE', message: "AI javobini o'qib bo'lmadi — birlik qaytarildi. Qayta urinib ko'ring.", quotaRefunded: true });
     }
-    const result = shape(out.analysis, d.text);
-    const units = (m.size && m.size.units) || null;
+    // a document not read whole is not the service: the findings are shown, named as partial, and the units go back
+    const partial = result.coverage.unread.length > 0;
+    const refund = partial && typeof tariffModule.refundUsage === 'function' ? tariffModule.refundUsage(res, 'editor_partial_read') : {};
+    result.partial = partial;
+    const units = partial ? 0 : ((m.size && m.size.units) || null);
     const id = (await pool.query(
       `INSERT INTO doc_editor_analyses (document_id, created_by, units, revision, result) VALUES ($1, $2, $3, $4, '') RETURNING id, created_at`,
       [d.row.id, me(req), units, d.row.revision])).rows[0];
     await pool.query('UPDATE doc_editor_analyses SET result = $2 WHERE id = $1', [id.id, privacy.seal(JSON.stringify(result), aad(id.id))]);
-    res.json({ id: id.id, createdAt: id.created_at, units, revision: d.row.revision, byMe: true, ...result });
+    res.json({ id: id.id, createdAt: id.created_at, units, revision: d.row.revision, byMe: true, ...result, ...refund });
+  }));
+
+  // "Noto'g'ri": the person who reads a finding says it is wrong. The finding is read from the stored result by
+  // its id (never from what the page sends) and goes where every flagged answer goes (Boshqaruv -> Sifat).
+  app.post('/api/editor/docs/:id/analysis/:aid/flag', requireSameOrigin, requireAuth, guard(async (req, res) => {
+    const row = await access.load(pool, req.params.id, me(req), 'read');
+    if (!row) return notFound(res);
+    const r = (await pool.query('SELECT id, result FROM doc_editor_analyses WHERE id::text = $1 AND document_id = $2', [String(req.params.aid), row.id])).rows[0];
+    if (!r) return notFound(res);
+    let result;
+    try { result = JSON.parse(privacy.open(r.result, aad(r.id))); } catch (_) { return notFound(res); }
+    const item = String((req.body && req.body.item) || '');
+    const risk = (result.risks || []).find(x => x.id === item), miss = (result.missing || []).find(x => x.id === item);
+    if (!risk && !miss) return notFound(res);
+    const question = risk ? risk.excerpt : `Yetishmaydi: ${miss.clause}`;
+    const answer = risk
+      ? [`Topilma (${risk.level}): ${risk.clause}`, risk.issue, risk.suggestion && `Tavsiya: ${risk.suggestion}`, risk.replacement && `Taklif: ${risk.replacement}`].filter(Boolean).join('\n')
+      : [`Yetishmaydigan band: ${miss.clause}`, miss.description, miss.text && `Taklif: ${miss.text}`].filter(Boolean).join('\n');
+    const out = await require('../services/answer-rating').record(pool, {
+      adminId: me(req), name: req.session.fullName, kind: 'wrong', question, answer, comment: req.body && req.body.comment, source: 'editor' });
+    if (!out.ok) return res.status(out.code === 'too_many' ? 429 : 400).json({ error: out.code, message: out.code === 'too_many' ? 'Bugun juda ko‘p fikr yubordingiz - ertaga davom eting.' : 'Fikrni yuborib bo‘lmadi.' });
+    res.status(201).json({ ok: true });
   }));
 
   app.get('/api/editor/docs/:id/analysis', requireAuth, guard(async (req, res) => {
@@ -149,4 +193,4 @@ function mountEditorAnalysis(app, { pool, requireAuth, requireSameOrigin, requir
   }));
 }
 
-module.exports = { mountEditorAnalysis, shape, locate, fold };
+module.exports = { mountEditorAnalysis, shape, locate, fold, docLang };

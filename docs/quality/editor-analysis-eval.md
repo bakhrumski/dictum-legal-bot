@@ -83,6 +83,25 @@ C ikkinchi marta ham o'lchandi (`--json-mode`): 113 topilmaning 113 tasi
 joyida, qo'yilgan bandlardan 34/35, $0,0765, 22 s - birinchi yugurish bilan bir
 xil.
 
+## Ishlab chiqarish moduli (F2b, 2026-12-04)
+
+F2b qurilgach skriptdagi C yo'li nusxa emas, muharrirning o'z o'quvchisini
+(`src/editor/legal-check.js`) ishga tushiradi. Shu modul 5 hujjatda:
+
+| | Natija |
+|---|---|
+| Topilmalar / joyi topildi | 117 / 117 |
+| Qo'yilgan 35 banddan topildi | 35 |
+| O'qilmagan qism, rad etilgan belgi | 0, 0 |
+| Chaqiruvlar, xarajat | 31, $0,0577 |
+| Kutish, bir hujjatga | 8-18 s |
+
+Bu yugurishda buzuq JSON uchramadi, shuning uchun tuzatish va qayta so'rash
+jonli sinalmadi (soxta model bilan testlangan). Lokal serverda, brauzerdan,
+haqiqiy yo'l bilan (tarif, hisob daftari) 3 ta tekshiruv: 11 sahifali
+shartnoma 12-16 soniya, har biri 4 chaqiruv, jami $0,0262; narxi noma'lum
+chaqiruv yo'q.
+
 ## Nima ko'rindi
 
 1. **A yo'lida yo'qolayotgan narsa - joy, mazmun emas.** Qo'yilgan 35 banddan
@@ -167,7 +186,9 @@ xil.
 | Sinov, bitta hujjat (A, B, C) | `f96268cc5a3d` | $0,0497 |
 | To'liq, 5 hujjat (A, B, C) | `92553292c761` | $0,3590 |
 | C, JSON rejimi, 5 hujjat | `f41c9df74d65` | $0,0765 |
-| Jami | | **$0,4852** (ruxsat: $2) |
+| F2b moduli, 5 hujjat | `604389da04fd` | $0,0577 |
+| Lokal server, brauzerdan 3 ta tekshiruv | - | $0,0262 |
+| Jami | | **$0,5691** (ruxsat: $2) |
 
 Bundan tashqari ulanishni tekshirgan bitta chaqiruv (20 token, $0,00001 dan
 kam).

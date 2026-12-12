@@ -10385,8 +10385,8 @@ require('../editor/routes').mountEditorRoutes(app, { pool, requireAuth, requireS
 // D4: the editor's AI analysis panel - the website's own analysis, paid in analysis units (src/editor/analysis.js)
 require('../editor/analysis').mountEditorAnalysis(app, { pool, requireAuth, requireSameOrigin: require('../auth/same-origin').requireSameOrigin,
   requireServiceConfirm: require('../ai/ai-trigger').requireServiceConfirm, tariffModule,
-  analyze: (text, { adminId = null, langHint = null } = {}) => require('../ocr/routes').analyzeDocumentText(text, {
-    callAI, digestLongDocument, adminId, langHint, forEditor: true, endpoint: '/api/editor/analysis' }) });
+  // F2b: the document itself, part by part, each line under an id of ours - no digest (src/editor/legal-check.js)
+  check: (text, { adminId = null, langHint = null } = {}) => require('../editor/legal-check').check(text, { callAI, adminId, langHint, endpoint: '/api/editor/analysis' }) });
 // D5 part B: AI spelling fixes as proposals, paid in chat units (src/editor/spell.js); part A runs in the page
 require('../editor/spell').mountEditorSpell(app, { pool, requireAuth, requireSameOrigin: require('../auth/same-origin').requireSameOrigin,
   requireServiceConfirm: require('../ai/ai-trigger').requireServiceConfirm, tariffModule, callCheapAI });
