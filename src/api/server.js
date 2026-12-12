@@ -10386,7 +10386,24 @@ require('../editor/routes').mountEditorRoutes(app, { pool, requireAuth, requireS
 require('../editor/analysis').mountEditorAnalysis(app, { pool, requireAuth, requireSameOrigin: require('../auth/same-origin').requireSameOrigin,
   requireServiceConfirm: require('../ai/ai-trigger').requireServiceConfirm, tariffModule,
   // F2b: the document itself, part by part, each line under an id of ours - no digest (src/editor/legal-check.js)
-  check: (text, { adminId = null, langHint = null } = {}) => require('../editor/legal-check').check(text, { callAI, adminId, langHint, endpoint: '/api/editor/analysis' }) });
+  check: (text, { adminId = null, langHint = null } = {}) => require('../editor/legal-check').check(text, { callAI, adminId, langHint, endpoint: '/api/editor/analysis' }),
+  // F2a: the norm a finding names, from our lex.uz corpus (else the ordinary retrieval), one call that quotes it,
+  // and its status from the citator - a second request, no unit (src/editor/norms.js)
+  norms: (result, { adminId = null, lang = 'uz' } = {}) => require('../editor/norms').verify(result, {
+    callAI, adminId, lang, endpoint: '/api/editor/analysis/norms',
+    articles: (nums, o) => require('../rag/legal-corpus').articleNumberSearch(nums, o),
+    // the search for a finding that names no article (or whose article is not in the corpus): OUR CORPUS ONLY - one
+    // embedding, dense + keyword. Not the chat's whole retrieval: measured locally, that went out to live lex.uz and
+    // took 65 s for three findings; here the one call that quotes a source is the judge of relevance.
+    retrieve: async (q) => {
+      const C = require('../rag/legal-corpus');
+      const key = process.env.HF_TOKEN || process.env.GEMINI_API_KEY || process.env.GPT_API_KEY;
+      let rows = [];
+      if (key) { try { rows = await C.hybridSearch(q, { limit: 6, apiKey: key }); } catch (_) { rows = []; } }
+      if (!rows.length) rows = await C.textOnlySearch(q, { limit: 6 });
+      return { chunks: rows };
+    },
+    citator: a => require('../citator/answer').citatorFor(pool, a) }) });
 // D5 part B: AI spelling fixes as proposals, paid in chat units (src/editor/spell.js); part A runs in the page
 require('../editor/spell').mountEditorSpell(app, { pool, requireAuth, requireSameOrigin: require('../auth/same-origin').requireSameOrigin,
   requireServiceConfirm: require('../ai/ai-trigger').requireServiceConfirm, tariffModule, callCheapAI });

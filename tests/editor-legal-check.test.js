@@ -274,7 +274,8 @@ const idOfLine = (marked, needle) => { const line = marked.split('\n').find(l =>
     assert.ok(page.includes("(unread.length ? '<div class=\"note warn ed-ai-part\"></div>' : '')") && page.includes("s('partN', { n: u.part })"));
     assert.ok(page.includes("cov.missing === 'unread' ? s('resHeadR', { r: risks.length })"), 'a list that was not made is not "0 missing"');
     assert.ok(page.includes("J.api(base + '/' + encodeURIComponent(data.id) + '/flag', { method: 'POST', body: { item: itemId } })"), 'only the id: the server reads the finding it keeps');
-    assert.ok(page.includes("(r.cites ? '<p class=\"muted ed-ai-unv\">'") && page.includes('Modda raqamini AI yozgan — tekshirilmagan'));
+    // F2a put the note into the norm line: a finding that names an article and has no verified norm still says so
+    assert.ok(page.includes("if (!n) return x.cites ? '<p class=\"muted ed-ai-unv\">'") && page.includes('Modda raqamini AI yozgan — tekshirilmagan') && page.includes('normHtml(r) +'));
     assert.ok(!/overallScore|a\.score|strengths/u.test(page.replace(/\/\*[\s\S]*?\*\//gu, '')), 'no score, no praise on the page');
     // model text reaches the page as text, never as markup
     assert.ok(page.includes("$('.ed-ai-i', card).textContent = r.issue || '';") && page.includes("pn.textContent = s('partial'"));

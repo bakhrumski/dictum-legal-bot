@@ -24,7 +24,12 @@
       partial: 'Hujjat to‘liq o‘qilmadi: {p}. Birlik qaytarildi — qayta tekshirib ko‘ring.', partN: '{n}-qism',
       noMissing: 'Yetishmaydigan bandlar ro‘yxati tuzilmadi — qayta tekshirib ko‘ring.',
       aiView: 'Yetishmaydigan bandlar — AI fikri: faqat sarlavhalar bo‘yicha chiqarilgan, hujjatni o‘qib tekshiring.',
-      unverified: 'Modda raqamini AI yozgan — tekshirilmagan. lex.uz’da solishtiring.', resHeadR: 'Huquqiy · {r} ta xavf' },
+      unverified: 'Modda raqamini AI yozgan — tekshirilmagan. lex.uz’da solishtiring.', resHeadR: 'Huquqiy · {r} ta xavf',
+      normWait: 'Norma lex.uz bo‘yicha tekshirilmoqda…', normNone: 'AI fikri — manba topilmadi. Matndagi modda raqami tasdiqlanmagan.',
+      normArt: '{a}-modda', inForce: 'Amalda', lost: 'Kuchini yo‘qotgan', unchecked: 'Holati tekshirilmagan', checkedOn: 'lex.uz’da tekshirilgan: {d}',
+      normChanged: '{a}-modda o‘zgargan: {d}', normLast: 'Hujjatning oxirgi o‘zgarishi: {d}',
+      normStale: 'Bizdagi matn {d} holatida, lex.uz’da keyin o‘zgargan — havoladan tekshiring.',
+      normDiffers: 'Matnda AI boshqa modda yozgan; tekshirilgan asos — shu.', normNote: 'Iqtibos shu hujjatda borligini bildiradi; qo‘llanishi to‘g‘riligini yurist baholaydi.' },
     ru: { btn: 'ИИ-анализ', title: 'ИИ-анализ',
       running: 'Документ проверяется… (1–2 минуты)', again: 'Проверить ещё раз',
       tooBig: 'Документ слишком большой для одного анализа ({p} стр., максимум {m}). Он не обрезается.', cannot: 'Анализ запускает владелец, редактор или комментатор.',
@@ -41,7 +46,12 @@
       partial: 'Документ прочитан не полностью: {p}. Единица возвращена — проверьте ещё раз.', partN: 'часть {n}',
       noMissing: 'Список недостающих пунктов не составлен — проверьте ещё раз.',
       aiView: 'Недостающие пункты — мнение ИИ: выведено только по заголовкам, проверьте по тексту.',
-      unverified: 'Номер статьи указан ИИ и не проверен — сверьте на lex.uz.', resHeadR: 'Правовая · рисков: {r}' },
+      unverified: 'Номер статьи указан ИИ и не проверен — сверьте на lex.uz.', resHeadR: 'Правовая · рисков: {r}',
+      normWait: 'Норма проверяется по lex.uz…', normNone: 'Мнение ИИ — источник не найден. Номер статьи в тексте не подтверждён.',
+      normArt: 'ст. {a}', inForce: 'Действует', lost: 'Утратил силу', unchecked: 'Статус не проверен', checkedOn: 'проверено на lex.uz: {d}',
+      normChanged: 'ст. {a} изменена: {d}', normLast: 'Последнее изменение акта: {d}',
+      normStale: 'Наш текст от {d}, на lex.uz он изменён позже — проверьте по ссылке.',
+      normDiffers: 'В тексте ИИ указал другую статью; проверенное основание — это.', normNote: 'Цитата показывает, что эти слова есть в акте; верно ли они применены, оценивает юрист.' },
   };
   function s(k, v) { var d = S[J.lang] || S.uz, x = d[k] !== undefined ? d[k] : S.uz[k]; if (typeof x === 'string' && v) Object.keys(v).forEach(function (n) { x = x.split('{' + n + '}').join(v[n]); }); return x; }
 
@@ -102,6 +112,45 @@
     var base = '/api/editor/docs/' + encodeURIComponent(o.id) + '/analysis';
 var data = null, quote = null, quoteErr = null, busy = false, versioned = false, loaded = false, emptyTimer = null, showAll = false;
     var SHOWN = 12; // F2b: the most serious 12 first; the rest are one tap away, never dropped
+    /* F2a: the norm behind a finding that names an article, and its status - asked for once after the findings are
+       on the screen (no unit; the server keeps it with the result). 'wait' while it runs, 'failed' leaves F2b's note. */
+    var normState = null, normFor = null;
+    function dmy(d) { return d ? String(d).slice(8, 10) + '.' + String(d).slice(5, 7) + '.' + String(d).slice(0, 4) : ''; }
+    function lexUrl(u) { return /^https:\/\/(?:www\.)?lex\.uz\//i.test(String(u || '')) ? String(u) : ''; }
+    function actName(t) { return String(t || '').replace(/^O['‘’ʻ]zbekiston Respublikasi(?:ning)?\s+/i, '').replace(/^(?:Республики Узбекистан|Ўзбекистон Республикаси(?:нинг)?)\s+/i, ''); }
+    /** The line under a card: the verified norm with its status, "no source", "being checked", or F2b's note. */
+    function normHtml(x) {
+      var n = x.norm;
+      if (!n) return x.cites ? '<p class="muted ed-ai-unv">' + esc(normState === 'wait' ? s('normWait') : s('unverified')) + '</p>' : '';
+      if (n.state !== 'verified') return '<p class="muted ed-ai-unv">' + esc(s('normNone')) + '</p>';
+      var url = lexUrl(n.url), name = actName(n.act) + (n.article ? ', ' + s('normArt', { a: n.article }) : '');
+      var tip = n.checkedAt ? ' title="' + esc(s('checkedOn', { d: dmy(n.checkedAt) })) + '"' : '';
+      var st = n.status === 'not_in_force' ? '<span class="ed-norm-st w"' + tip + '>⚠ ' + esc(n.statusLabel || s('lost')) + '</span>'
+        : n.status === 'in_force' ? '<span class="ed-norm-st ok"' + tip + '>' + esc(s('inForce')) + '</span>' : '<span class="ed-norm-st">' + esc(s('unchecked')) + '</span>';
+      var more = [];
+      if (n.changed) more.push(esc(s('normChanged', { a: n.article, d: dmy(n.changed) })) + (n.changedBy ? ' (' + esc(n.changedBy) + ')' : ''));
+      else if (n.lastChange) more.push(esc(s('normLast', { d: dmy(n.lastChange) })));
+      return '<div class="ed-norm" data-noalpha><div class="ed-norm-h">' +
+        (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(name) + ' · lex.uz ↗</a>' : '<b>' + esc(name) + '</b>') + st + '</div>' +
+        '<p class="ed-norm-q">«' + esc(n.quote) + '»</p>' +
+        (more.length ? '<p class="muted ed-norm-m">' + more.join(' · ') + '</p>' : '') +
+        (n.stale ? '<p class="ed-norm-w">⚠ ' + esc(s('normStale', { d: dmy(n.copyDate) })) + '</p>' : '') +
+        (n.differs ? '<p class="muted ed-norm-m">' + esc(s('normDiffers')) + '</p>' : '') + '</div>';
+    }
+    /** Asks the server for the norms of this result once; the cards are drawn again when they come. */
+    async function askNorms() {
+      var a = data;
+      if (!a || !a.id || !(a.version >= 2) || a.norms || !o.canRun || normFor === a.id) return;
+      if (!(a.risks || []).length && !(a.missing || []).some(function (x) { return x.cites; })) return;
+      normFor = a.id; normState = 'wait'; draw();
+      var r = await J.api(base + '/' + encodeURIComponent(a.id) + '/norms', { method: 'POST', body: {} });
+      if (data !== a) return; // another result is on the screen now
+      if (!r.ok || !r.data.norms) { normState = 'failed'; draw(); return; }
+      var by = {};
+      (r.data.risks || []).concat(r.data.missing || []).forEach(function (x) { by[x.id] = x.norm; });
+      (a.risks || []).concat(a.missing || []).forEach(function (x) { if (by[x.id]) x.norm = by[x.id]; });
+      a.norms = r.data.norms; normState = 'done'; draw();
+    }
     var key = function () { return 'jai-ed-ai-' + (data && data.id); };
     // where the person's cursor last stood in the text (a click on the panel takes the focus away)
     var lastPos = null;
@@ -159,7 +208,7 @@ var data = null, quote = null, quoteErr = null, busy = false, versioned = false,
       busy = false; quote = null;
       J.refreshTariff && J.refreshTariff();
       if (!r.ok) { if (!(J.handleLimit && J.handleLimit(r.data))) J.toast(J.errMsg(r.data), 6000); if (data) draw(); else intro(); return; }
-      data = r.data; showAll = false; draw();
+      data = r.data; showAll = false; draw(); askNorms();
     }
     // an empty document that gets its first words: the price appears without reopening the panel
     ed.on('update', function () {
@@ -220,6 +269,7 @@ var data = null, quote = null, quoteErr = null, busy = false, versioned = false,
         (o.revision && a.revision != null && o.revision() > a.revision ? '<p class="muted ed-ai-by">' + esc(s('stale')) + '</p>' : '') +
         '<div class="ed-lbox ed-again" hidden><div class="ed-ai-q"></div></div>' +
         // F2b: a part that could not be read is named - the findings below are of the parts that were
+        (normState === 'wait' && normFor === a.id ? '<p class="muted ed-ai-by ed-norm-wait"><span class="spin"></span> ' + esc(s('normWait')) + '</p>' : '') +
         (unread.length ? '<div class="note warn ed-ai-part"></div>' : '') +
         '<div class="ed-ai-list" data-l="r"></div>' +
         (hidden > 0 ? '<button type="button" class="link ed-more" data-a="more">' + esc(s('more', { n: hidden })) + '</button>' : '') +
@@ -228,6 +278,7 @@ var data = null, quote = null, quoteErr = null, busy = false, versioned = false,
         '<div class="ed-ai-list" data-l="m"></div>' +
         ((a.compliance || []).length ? '<div class="ed-ai-h">' + esc(s('compliance')) + '</div><div class="ed-ai-list" data-l="c"></div>' : '') +
         (o.canWrite ? '' : '<p class="muted ed-ai-p">' + esc(s('readonly')) + '</p>') +
+        (a.norms && a.norms.verified ? '<p class="muted ed-ai-disc ed-norm-n">' + esc(s('normNote')) + '</p>' : '') +
         '<p class="muted ed-ai-disc">' + esc(s('disclaimer')) + '</p>';
       side.innerHTML = html; bindClose();
       var qb = $('[data-a=q]', side); if (qb) qb.onclick = function () { $('.ed-again', side).hidden = false; getQuote(); };
@@ -240,8 +291,8 @@ var data = null, quote = null, quoteErr = null, busy = false, versioned = false,
         var card = J.h('<div class="ed-card ed-ai-c' + (done ? ' ed-ai-done' : '') + (at ? ' ed-go' : '') + '"' + (at ? ' tabindex="0" title="' + esc(s('show')) + '"' : '') + '>' +
           '<div class="ed-ai-ch">' + lvTag(r.level) + '<b class="ed-ai-cl"></b>' + (done ? '<span class="ed-ai-st">' + esc(s(done)) + '</span>' : '') + '</div>' +
           '<p class="ed-ai-i"></p>' +
-          // F2b: an article number is the model's own until a norm is verified (F2a) - the card says so
-          (r.cites ? '<p class="muted ed-ai-unv">' + esc(s('unverified')) + '</p>' : '') +
+          // F2a: the norm the finding names, verified against the act's own words, with its status - else said to be the AI's view
+          normHtml(r) +
           // the words are marked in the text; the card repeats them only when they are no longer there
           (r.excerpt && !at ? '<p class="ed-q"></p><p class="ed-gone">' + esc(s('notFound')) + '</p>' : '') +
           (r.suggestion && !canProp ? '<p class="ed-ai-sg"></p>' : '') +
@@ -280,7 +331,7 @@ var data = null, quote = null, quoteErr = null, busy = false, versioned = false,
       missing.forEach(function (x) {
         var done = missDone(x, m);
         var card = J.h('<div class="ed-card ed-ai-c' + (done ? ' ed-ai-done' : '') + '"><div class="ed-ai-ch ed-ai-mh"><span class="ed-plus" aria-hidden="true">+</span><b class="ed-ai-cl"></b>' + (done ? '<span class="ed-ai-st">' + esc(s(done)) + '</span>' : '') + '</div>' +
-          '<p class="ed-ai-i"></p>' + (x.cites ? '<p class="muted ed-ai-unv">' + esc(s('unverified')) + '</p>' : '') + (x.text ? '' : '<p class="muted ed-ai-sg">' + esc(s('noText')) + '</p>') + '<div class="ed-ai-prop" hidden></div>' +
+          '<p class="ed-ai-i"></p>' + normHtml(x) + (x.text ? '' : '<p class="muted ed-ai-sg">' + esc(s('noText')) + '</p>') + '<div class="ed-ai-prop" hidden></div>' +
           '<div class="ed-ca">' + (x.text && o.canWrite && !done ? '<button type="button" class="link" data-a="ins">' + esc(s('insert')) + '</button>' : '') + '<span class="ed-sp"></span>' + flagBtn(x.id, m) + '</div></div>');
         bindFlag(card, x.id);
         $('.ed-ai-cl', card).textContent = s('missOne') + ': ' + (x.clause || '');
@@ -326,7 +377,7 @@ var data = null, quote = null, quoteErr = null, busy = false, versioned = false,
       loaded = true;
       var r = await J.api(base);
       if (!r.ok || r.data.none) { intro(); return; }
-      data = r.data; showAll = false; draw();
+      data = r.data; showAll = false; draw(); askNorms();
     }
     // the last result is read at once, shown or not: the dock's count and the top bar's button include its findings
     loadLast();

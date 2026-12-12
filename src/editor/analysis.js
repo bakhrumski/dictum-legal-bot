@@ -30,6 +30,12 @@
  * copied), kept for results stored before and for callers of analyzeDocumentText.
  *
  *   POST /api/editor/docs/:id/analysis/:aid/flag { item, comment? }   "this finding is wrong" -> answer_feedback
+ *
+ * F2a (2026-12-12): the norm behind a finding and its status (src/editor/norms.js) is a second, unpaid request
+ * the page makes after the check - the findings are on the screen first. It runs once per analysis (stored in
+ * the same sealed row, so a reload or another member reads it), for whoever may run the check.
+ *
+ *   POST /api/editor/docs/:id/analysis/:aid/norms   -> { norms, risks: [{ id, norm }], missing: [{ id, norm }] }
  */
 
 const privacy = require('../privacy/crypto');
@@ -105,8 +111,10 @@ function docLang(text) {
   return /\b(?:va|bilan|uchun|shartnoma|tomonlar|bo['‘’ʻ]yicha|to['‘’ʻ]g['‘’ʻ]risida)\b/iu.test(t) ? 'uz' : null;
 }
 
-function mountEditorAnalysis(app, { pool, requireAuth, requireSameOrigin, requireServiceConfirm, tariffModule, check }) {
+function mountEditorAnalysis(app, { pool, requireAuth, requireSameOrigin, requireServiceConfirm, tariffModule, check, norms = null }) {
   if (typeof check !== 'function') throw new TypeError('mountEditorAnalysis needs deps.check (src/editor/legal-check.js)');
+  const normsOff = () => typeof norms !== 'function' || String(process.env.EDITOR_NORMS || '').toLowerCase() === 'off';
+  const normsRunning = new Map(); // analysis id -> the run in flight (one at a time in this process)
   const me = req => req.session.adminId;
   const off = () => String(process.env.EDITOR || '').toLowerCase() === 'off' || String(process.env.EDITOR_ANALYSIS || '').toLowerCase() === 'off';
   const guard = fn => async (req, res) => {
@@ -155,6 +163,43 @@ function mountEditorAnalysis(app, { pool, requireAuth, requireSameOrigin, requir
       [d.row.id, me(req), units, d.row.revision])).rows[0];
     await pool.query('UPDATE doc_editor_analyses SET result = $2 WHERE id = $1', [id.id, privacy.seal(JSON.stringify(result), aad(id.id))]);
     res.json({ id: id.id, createdAt: id.created_at, units, revision: d.row.revision, byMe: true, ...result, ...refund });
+  }));
+
+  // F2a: the norms of the findings that name an article. Once per analysis; no unit; nothing of the page is trusted
+  // (the findings are the stored ones). A failure stores nothing - the page may ask again on its next load.
+  const normsReply = r => ({ norms: r.norms || null, risks: (r.risks || []).filter(x => x.norm).map(x => ({ id: x.id, norm: x.norm })), missing: (r.missing || []).filter(x => x.norm).map(x => ({ id: x.id, norm: x.norm })) });
+  app.post('/api/editor/docs/:id/analysis/:aid/norms', requireSameOrigin, requireAuth, guard(async (req, res) => {
+    const row = await access.load(pool, req.params.id, me(req), 'comment');
+    if (!row) return notFound(res);
+    const load = async () => {
+      const r = (await pool.query('SELECT id, result FROM doc_editor_analyses WHERE id::text = $1 AND document_id = $2', [String(req.params.aid), row.id])).rows[0];
+      if (!r) return null;
+      try { return { id: r.id, result: JSON.parse(privacy.open(r.result, aad(r.id))) }; } catch (_) { return null; }
+    };
+    const a = await load();
+    if (!a) return notFound(res);
+    if (a.result.norms) return res.json(normsReply(a.result));
+    // a result stored before F2b has no line ids and no `cites`: nothing to verify
+    if (normsOff() || a.result.version !== 2) return res.json({ norms: null, risks: [], missing: [] });
+    if (!normsRunning.has(a.id)) {
+      normsRunning.set(a.id, (async () => {
+        const summary = await norms(a.result, { adminId: me(req), lang: docLang((a.result.risks || []).map(x => x.excerpt).join(' ')) || 'uz' });
+        // the result is read again before it is written: a flag or another run may have touched nothing, but the row is the truth
+        const fresh = await load();
+        if (!fresh) return null;
+        if (fresh.result.norms) return fresh.result;
+        const next = require('./norms').apply(fresh.result, summary);
+        await pool.query('UPDATE doc_editor_analyses SET result = $2 WHERE id = $1', [fresh.id, privacy.seal(JSON.stringify(next), aad(fresh.id))]);
+        return next;
+      })().finally(() => normsRunning.delete(a.id)));
+    }
+    let done;
+    try { done = await normsRunning.get(a.id); } catch (e) {
+      console.warn('[EDITOR-ANALYSIS] norms:', e.message);
+      return res.status(502).json({ error: 'NORMS_FAILED', message: "Normalarni tekshirib bo'lmadi. Topilmalar o'zgarmadi." });
+    }
+    if (!done) return notFound(res);
+    res.json(normsReply(done));
   }));
 
   // "Noto'g'ri": the person who reads a finding says it is wrong. The finding is read from the stored result by

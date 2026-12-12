@@ -662,6 +662,34 @@ Known state of the suites (Sept 2026):
   4 ledger rows, $0.011 for 11 pages. Not checked: legal correctness of any finding, the GPT-6 fallback, a
   mid-line id on a real long paragraph with live AI, the route's partial path with live AI (a stub model).
   `tests/editor-legal-check.test.js`, `tests/editor-legal-check.db.test.js`.
+- F2a of the focus design (2026-12-12): the norm behind a finding and its status - `src/editor/norms.js`
+  (`verify(result, { callAI, articles, retrieve, citator })`, `apply`). A SECOND request the page makes after the
+  findings are on the screen (`POST /api/editor/docs/:id/analysis/:aid/norms`: commenter or above, no unit, nothing
+  of the page trusted, once per analysis - stored in the same sealed row, one run at a time in the process, a
+  failure 502 and nothing stored, a result of the older shape or `EDITOR_NORMS=off` -> null). For at most 6
+  findings - those that name an article first (`cites`; risks, then missing clauses), then the most serious risks
+  that name none (the model is told to name an article only when sure, and in one live run named none):
+  (1) sources, no AI - the article the finding names, from our corpus by act and number
+  (`articleNumberSearch(numbers, { lawHint: detectLawHint(text) })`; a bare number with no act is never looked
+  up; the corpus keeps an article as its parts with the part number as text, so the rows are put in numeric order
+  and read as ONE source, <= 3 000 chars); else a search of the SAME corpus by the finding's words (the server
+  passes `hybridSearch`, else `textOnlySearch`; never the chat's `retrieveLegalContext` - measured locally it went
+  out to live lex.uz and took 65 s for three findings) for at most 3 findings; a stored Q&A answer or a Plenum band
+  is not a norm; (2) ONE call for all findings: at most one of that finding's OWN sources with a quote - a source
+  of another finding, an unknown id, a quote with "..." or one that is not the source's words (case, spaces, quote
+  marks and both Latin alphabets folded) is dropped; (3) no AI - `citatorFor`: in force / not in force as lex.uz
+  showed it, the article's last change, a copy of ours older than that change; an act with no row is "unchecked",
+  never "in force"; what replaced a repealed act is never guessed. A finding that named an article and got no
+  basis is `{ state: 'unverified' }` and the card says "AI fikri - manba topilmadi" with no link; one that named
+  none gets no line; `differs` when the verified article is not the one the finding wrote. Page: one waiting
+  line, then under the card the act and article as a lex.uz link, "Amalda" / "⚠ Kuchini yo'qotgan" / "Holati
+  tekshirilmagan", the act's words on light blue (`data-noalpha`), the article's change date, a stale-copy
+  warning; one line says a quote shows the words are in the act, not that they are applied rightly. Live (local
+  server, DeepSeek, the real Civil Code part 2 read from lex.uz into the local corpus): a rightly named article
+  (FK 544) verified by its own words, a wrongly named one (FK 600) not shown as a norm, a finding that named none
+  given FK 540 by the corpus search; the norms request about 1 s and one call ($0.002). Not checked: the production
+  corpus and its embeddings (locally the search was text-only), legal aptness of a quote, the GPT-6 fallback.
+  The contract review agent keeps its own `law` step. `tests/editor-norms.test.js`, `tests/editor-norms.db.test.js`.
 - "Hujjatlarim" (2026-10-29, owner: every uploaded document stays for later
   actions until the person deletes it; migration 029): `document_scans` is the
   person's library - a text Word/PDF read by `/api/analyze/extract` (it now
