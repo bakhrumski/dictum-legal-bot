@@ -535,6 +535,12 @@
     dockChanged = marksSoon; findChanged = paintMarks;
     ed.on('update', function () { clearTimeout(markTimer); markTimer = setTimeout(function () { if (document.body.contains(v)) paintMarks(); }, 900); });
     if (G.matchMedia && G.matchMedia('(min-width: 1100px)').matches && TABS.length) showTab(TABS[0].k); else syncDock();
+    /* M1 (editor-draft.js): an empty document offers to write the draft from a request, typed or spoken */
+    if (J.editorDraft) J.editorDraft(v, ed, { canWrite: canWrite, flush: function () { return canWrite ? flush() : Promise.resolve(); },
+      title: function () { return titleIn.value; }, untitled: s('untitled'),
+      setTitle: function (t) { titleIn.value = String(t || '').slice(0, 200); J.setTitle(titleIn.value); titleDirty = true; status('saving'); schedule(); },
+      check: { spell: CHK && CHK.spell, legal: AI && AI.legal },
+      showCheck: function () { if (TABS.length && TABS[0].k === 'check') showTab('check'); } });
     /* toolbar by role: a reader keeps only the comment button (a commenter) or nothing */
     if (!canWrite) $$('[data-c]', bar).forEach(function (b) { if (b.dataset.c === 'find') return; if (b.dataset.c !== 'comment' || !canComment) b.hidden = true; });
     if (!canWrite) $$('.ed-sep', bar).forEach(function (x) { x.hidden = true; });

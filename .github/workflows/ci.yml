@@ -27,6 +27,8 @@ jobs:
         run: find src -name '*.js' -print0 | xargs -0 -n1 node --check
       - name: Core suite
         run: npm test
+      - name: Editor draft from a request
+        run: npm run test:editor-draft
       - name: Workspace suite
         run: npm run test:workspace
       - name: Broad suite
