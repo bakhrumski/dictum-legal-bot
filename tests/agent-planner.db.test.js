@@ -211,6 +211,9 @@ const ANSWER = "**Tahlil**\n\nPudratchi ishni boshlamasa, buyurtmachi shartnomad
       const notify = require('../src/agents/runs/notify');
       const seen = [];
       notify.setTelegramNotifier({ progress: async (r) => seen.push(['progress', r.input.telegram.messageId]), done: async (r, st, res) => seen.push(['done', st, r.input.telegram.chatId, (res.body.answer || res.body.question || '').slice(0, 12)]) });
+      // the worker writes the run's row first and tells the notifier after it: wait for the notifier's word
+      // (2026-12-12: CI read the list between the two and saw only "progress")
+      const told = async (status) => { for (let i = 0; i < 100 && !seen.some(x => x[0] === 'done' && x[1] === status); i++) await sleep(40); };
       try {
         who = await makeUser({ plan: 'silver' });
         const out = await service.plan({ adminId: who, task: 'Pudratchi avansni qaytarmayapti, nima qilay?', channel: 'telegram', telegram: { chatId: 4242 } });
@@ -219,6 +222,7 @@ const ANSWER = "**Tahlil**\n\nPudratchi ishni boshlamasa, buyurtmachi shartnomad
         await service.approve(out.runId, who);
         const done = await waitDone(out.runId);
         assert.strictEqual(done.status, 'done');
+        await told('done');
         assert.ok(seen.some(x => x[0] === 'progress' && x[1] === 77), 'the status message was edited');
         assert.deepStrictEqual(seen[seen.length - 1].slice(0, 3), ['done', 'done', 4242]);
         assert.match(seen[seen.length - 1][3], /^\*\*Tahlil/u, 'the answer goes to the chat');
@@ -235,10 +239,12 @@ const ANSWER = "**Tahlil**\n\nPudratchi ishni boshlamasa, buyurtmachi shartnomad
         await service.approve(asks.runId, who);
         let r = null;
         for (let i = 0; i < 100; i++) { r = (await call('GET', `/api/agent/runs/${asks.runId}`)).body; if (r.status === 'needs_input') break; await sleep(60); }
+        await told('needs_input');
         assert.deepStrictEqual(seen[seen.length - 1], ['done', 'needs_input', 4242, 'Avans qachon']);
         await service.answer(asks.runId, who, "2026-yil mart, 12 mln so'm");
         const fin = await waitDone(asks.runId);
         assert.strictEqual(fin.status, 'done');
+        await told('done');
         assert.deepStrictEqual(seen[seen.length - 1].slice(0, 3), ['done', 'done', 4242], 'the resumed run still reports to the same chat');
       } finally { planNow = PLAN; notify.setTelegramNotifier(null); }
     });
