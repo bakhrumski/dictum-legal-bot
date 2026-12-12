@@ -184,6 +184,13 @@ function mountEditorAnalysis(app, { pool, requireAuth, requireSameOrigin, requir
     if (confidential) st.shared.noDeepseek = true;
     return true;
   };
+  // what a reply carries of a stored result: the counts of what was hidden - never the words themselves (the
+  // person's own words to hide are kept for the norms request, not handed to every reader of the document)
+  const pub = (result) => {
+    if (!result || !result.privacy) return result;
+    const { terms, ...rest } = result.privacy;
+    return { ...result, privacy: rest };
+  };
   const namesOf = async (adminId) => { try { const n = await loadName(adminId); return n ? [n] : []; } catch (_) { return []; } };
   // the document's text as the server keeps it (sealed at rest)
   async function docText(id, adminId, need) {
@@ -227,7 +234,7 @@ function mountEditorAnalysis(app, { pool, requireAuth, requireSameOrigin, requir
       `INSERT INTO doc_editor_analyses (document_id, created_by, units, revision, result) VALUES ($1, $2, $3, $4, '') RETURNING id, created_at`,
       [d.row.id, me(req), units, d.row.revision])).rows[0];
     await pool.query('UPDATE doc_editor_analyses SET result = $2 WHERE id = $1', [id.id, privacy.seal(JSON.stringify(result), aad(id.id))]);
-    res.json({ id: id.id, createdAt: id.created_at, units, revision: d.row.revision, byMe: true, ...result, ...refund });
+    res.json({ id: id.id, createdAt: id.created_at, units, revision: d.row.revision, byMe: true, ...pub(result), ...refund });
   }));
 
   // F2a: the norms of the findings that name an article. Once per analysis; no unit; nothing of the page is trusted
@@ -304,7 +311,7 @@ function mountEditorAnalysis(app, { pool, requireAuth, requireSameOrigin, requir
     if (!r) return res.json({ none: true });
     let result;
     try { result = JSON.parse(privacy.open(r.result, aad(r.id))); } catch (_) { return res.json({ none: true }); }
-    res.json({ id: r.id, createdAt: r.created_at, units: r.units, revision: r.revision, by: r.full_name || null, byMe: r.created_by === me(req), ...result });
+    res.json({ id: r.id, createdAt: r.created_at, units: r.units, revision: r.revision, by: r.full_name || null, byMe: r.created_by === me(req), ...pub(result) });
   }));
 }
 

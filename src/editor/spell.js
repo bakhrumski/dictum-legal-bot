@@ -16,8 +16,9 @@
  * The free rule check (part A) runs in the page (public/js/doc-check.js).
  *
  * F2c (2026-12-12): the paragraphs of the requisites block and signature lines are not sent (they are not
- * spell-checked: `withheld` in the reply counts them), the parties' names read from the document go as
- * [TOMON_n] / [SHAXS_n] and come back as written (the request's redaction), and a "Maxfiy hujjat" is not sent
+ * spell-checked: `withheld` in the reply counts them), the parties' names read from the document and the
+ * person's own words (`hide`) go as [TOMON_n] / [SHAXS_n] / [MAXFIY_n] and come back as written (the request's
+ * redaction), a paragraph longer than a batch is not sent cut, and a "Maxfiy hujjat" is not sent
  * to DeepSeek (src/privacy/doc-privacy.js; EDITOR_PRIVACY=off: as before).
  *
  *   POST /api/editor/docs/:id/spell/quote   { units, chars, remaining, remainingAfter, fits }
@@ -137,7 +138,9 @@ function mountEditorSpell(app, { pool, requireAuth, requireSameOrigin, requireSe
     // F2c: what is not sent and what is hidden, set in the request's scope before the first call
     const flat = d.paras.map(p => p.replace(/\n/gu, ' '));
     const held = privacyOn() ? docPrivacy.withheld(flat.join('\n')).skip : new Set();
-    const terms = privacyOn() && String(process.env.REDACT_AI || 'on').toLowerCase() !== 'off' ? docPrivacy.partyTerms(flat.join('\n')) : [];
+    // the parties' names, and the words the person added to this document's list (the page sends them, as for the check)
+    const terms = privacyOn() && String(process.env.REDACT_AI || 'on').toLowerCase() !== 'off'
+      ? docPrivacy.partyTerms(flat.join('\n')).concat(docPrivacy.extraTerms(req.body && req.body.hide)) : [];
     const st = scope();
     if ((terms.length || d.row.confidential === true) && !(st && st.shared)) {
       return res.status(503).json({ error: 'PRIVACY_UNAVAILABLE', quotaRefunded: true, message: "Maxfiylik qoidalarini qo'llab bo'lmadi — hujjat yuborilmadi, birlik qaytarildi." });

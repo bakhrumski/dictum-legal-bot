@@ -331,6 +331,8 @@ test('page: the list stands above the price; only the person\'s words and their 
   const ed = strip(read('public/app/editor.js'));
   assert.ok(/\/confidential', \{ method: 'PUT', body: \{ on: !!on \} \}/u.test(ed) && /m\.type === 'confidential'\) CONF\.apply\(m\.on === true\)/u.test(ed));
   assert.strictEqual(ed.split('conf: CONF').length - 1, 3, 'the check, the legal check and the side chat');
+  // AI spelling hides the same list of the person's words
+  assert.ok(/localStorage\.getItem\('jai-ed-hide-' \+ o\.id\)/u.test(strip(read('public/app/editor-check.js'))));
   // the side chat sends nothing of a confidential document
   const ask = strip(read('public/app/editor-ask.js'));
   assert.ok(/if \(busy \|\| confOn\(\)\) return;/u.test(ask) && /ea-conf/u.test(ask));

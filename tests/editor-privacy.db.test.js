@@ -159,6 +159,10 @@ const REQUISITES = ['20208000900123456001', '301234567', 'Bog\'ishamol', '______
     assert.deepStrictEqual(r.data.coverage.withheld, { lines: 3, blocks: 1 });
     assert.strictEqual(r.data.privacy.requisites.sent, false);
     assert.ok(r.data.privacy.count >= 6 && r.data.privacy.byKind.TOMON >= 2 && r.data.privacy.byKind.MAXFIY === 1 && r.data.privacy.confidential === false);
+    // a reply carries the counts of what was hidden, never the words (they are kept, sealed, for the norms request)
+    assert.ok(!('terms' in r.data.privacy) && !JSON.stringify(r.data.privacy).includes('Zangori'));
+    const got = await call('GET', `${doc}/analysis`, m);
+    assert.ok(got.data.privacy && !('terms' in got.data.privacy) && !JSON.stringify(got.data.privacy).includes('Zangori'));
     assert.ok(seen.every(x => x.deepseek === true), 'an ordinary document goes the ordinary way');
     const raw = (await pool.query('SELECT result FROM doc_editor_analyses WHERE id = $1', [analysisId])).rows[0].result;
     assert.ok(raw.startsWith('enc:pv:') && !raw.includes('Baraka'), 'what was hidden is stored sealed');
@@ -190,11 +194,11 @@ const REQUISITES = ['20208000900123456001', '301234567', 'Bog\'ishamol', '______
 
   await test('AI spelling: the requisites paragraphs are not sent, the names go as tokens and the fix comes back with them as written', async () => {
     seen.length = 0;
-    const r = await call('POST', `${doc}/spell`, a, { confirmed: true });
+    const r = await call('POST', `${doc}/spell`, a, { confirmed: true, hide: ['Zangori Ekran'] });
     assert.strictEqual(r.status, 200, JSON.stringify(r.data));
     const all = sent();
-    for (const x of NAMES.concat(REQUISITES)) assert.ok(!all.includes(x), `sent: ${x}`);
-    assert.ok(/\[TOMON_\d+\]/u.test(all));
+    for (const x of NAMES.concat(REQUISITES, ['Zangori Ekran'])) assert.ok(!all.includes(x), `sent: ${x}`);
+    assert.ok(/\[TOMON_\d+\]/u.test(all) && /\[MAXFIY_1\] loyihasi/u.test(all));
     assert.strictEqual(r.data.withheld, 3);
     assert.strictEqual(r.data.paragraphs.length, 1);
     assert.strictEqual(r.data.paragraphs[0].text, '3.1. Kafolat puli qaytarilmaydi. Aloqa uchun: +998 90 123 45 67.');

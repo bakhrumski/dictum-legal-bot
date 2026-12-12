@@ -23,7 +23,7 @@
       tooBig: 'Bir martada {m} belgigacha tekshiriladi.', none: 'Imlo xatosi topilmadi.', accept: 'Qabul qilish', reject: 'Rad etish', acceptAll: 'Hammasini qabul qilish ({n})',
       gone: 'Bu xatoboshi o‘zgargan — taklif endi mos emas.', dropped: '{n} ta taklif tashlandi: raqam, sana, ism yoki qo‘shtirnoq ichini o‘zgartirgan.', failed: '{n} ta xatboshi tekshirilmadi (AI javob bermadi).',
       verLabel: 'Imlo tuzatishidan oldin', done: 'Qabul qilindi',
-      pv: 'Rekvizitlar bo‘limi yuborilmaydi; tomonlar nomi yashirib yuboriladi.', pvConf: 'Maxfiy hujjat: DeepSeek’ga yuborilmaydi.', pvHeld: 'Rekvizitlar bo‘limi tekshirilmadi: {n} ta xatboshi yuborilmadi.' },
+      pv: 'Rekvizitlar bo‘limi yuborilmaydi; tomonlar nomi va siz qo‘shgan so‘zlar yashirib yuboriladi.', pvConf: 'Maxfiy hujjat: DeepSeek’ga yuborilmaydi.', pvHeld: 'Rekvizitlar bo‘limi tekshirilmadi: {n} ta xatboshi yuborilmadi.' },
     ru: { btn: 'Проверка', title: 'Проверка', rules: 'Технические ошибки', free: 'бесплатно', clean: 'Технических ошибок нет.', show: 'Показать', fix: 'Исправить', fixAll: 'Исправить все ({n})',
       fixed: 'Исправлено', changed: 'Текст изменился — проверено заново.', noFix: 'Автоматически не исправить — проверьте вручную.', readonly: 'Исправлять может только редактор.',
       k: { mixed_script: 'Латиница и кириллица в одном слове', alphabet_mix: 'Старый и новый алфавит вперемешку', numbering: 'Нумерация нарушена', amount_words: 'Сумма цифрами и прописью не совпадает',
@@ -39,7 +39,7 @@
       tooBig: 'За раз проверяется до {m} знаков.', none: 'Ошибок не найдено.', accept: 'Принять', reject: 'Отклонить', acceptAll: 'Принять все ({n})',
       gone: 'Абзац изменился — предложение больше не подходит.', dropped: 'Отброшено предложений: {n} (меняли числа, даты, имена или текст в кавычках).', failed: 'Не проверено абзацев: {n} (ИИ не ответил).',
       verLabel: 'До исправления орфографии', done: 'Принято',
-      pv: 'Раздел реквизитов не отправляется; названия сторон отправляются скрытыми.', pvConf: 'Конфиденциальный документ: не отправляется в DeepSeek.', pvHeld: 'Раздел реквизитов не проверялся: не отправлено абзацев — {n}.' },
+      pv: 'Раздел реквизитов не отправляется; названия сторон и добавленные вами слова отправляются скрытыми.', pvConf: 'Конфиденциальный документ: не отправляется в DeepSeek.', pvHeld: 'Раздел реквизитов не проверялся: не отправлено абзацев — {n}.' },
   };
   function s(k, v) { var d = S[J.lang] || S.uz, x = d[k] !== undefined ? d[k] : S.uz[k]; if (typeof x === 'string' && v) Object.keys(v).forEach(function (n) { x = x.split('{' + n + '}').join(v[n]); }); return x; }
   J.editorCheckLabel = function () { return s('btn'); };
@@ -225,7 +225,9 @@
     async function runSpell() {
       if (busy) return; busy = true; drawSpell();
       await o.flush();
-      var r = await J.api(base, { method: 'POST', body: { confirmed: true } });
+      // F2c: the words the person added to this document's list (editor-ai.js keeps it) are hidden here too
+      var hide = []; try { hide = JSON.parse(localStorage.getItem('jai-ed-hide-' + o.id) || '[]'); } catch (e) { hide = []; }
+      var r = await J.api(base, { method: 'POST', body: { confirmed: true, hide: Array.isArray(hide) ? hide.slice(0, 20) : [] } });
       busy = false; quote = null;
       J.refreshTariff && J.refreshTariff();
       if (!r.ok) { if (!(J.handleLimit && J.handleLimit(r.data))) J.toast(J.errMsg(r.data), 6000); drawSpell(); return; }
