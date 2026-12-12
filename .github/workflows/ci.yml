@@ -31,6 +31,8 @@ jobs:
         run: npm run test:workspace
       - name: Broad suite
         run: npm run test:all
+      - name: Editor PDF export
+        run: npm run test:pdf
 
   boot-smoke:
     name: Boot smoke (Postgres + pgvector)

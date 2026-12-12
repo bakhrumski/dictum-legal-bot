@@ -12,7 +12,7 @@
       blank: 'Bo‘sh hujjat', open: 'Word / PDF ochish', openHint: 'Word (.docx) formatlash bilan ochiladi; PDF — matn sifatida.',
       inEditor: 'Muharrirda ochish', untitled: 'Nomsiz hujjat', saving: 'Saqlanmoqda…', saved: 'Saqlandi', unsaved: 'Saqlanmadi — qayta urinilmoqda',
       stale: 'Bu hujjat boshqa oynada o‘zgartirilgan. Yo‘qotmaslik uchun saqlash to‘xtatildi.', reload: 'Qayta yuklash',
-      download: 'Yuklab olish', word: 'Word (.docx)', pdf: 'PDF (chop etish oynasi)', versions: 'Versiyalar', saveVer: 'Versiyani saqlash', verLabel: 'Versiya nomi (ixtiyoriy)',
+      download: 'Yuklab olish', word: 'Word (.docx)', pdf: 'PDF', pdfFail: 'PDF faylni tayyorlab bo‘lmadi — chop etish oynasi ochildi.', versions: 'Versiyalar', saveVer: 'Versiyani saqlash', verLabel: 'Versiya nomi (ixtiyoriy)',
       restore: 'Tiklash', view: 'Ko‘rish', restoreQ: 'Shu versiya tiklansinmi? Hozirgi matn ham versiya bo‘lib saqlanadi.', restored: 'Versiya tiklandi',
       cm: { title: 'Izohlar', add: 'Izoh qo‘shish', open: 'Ochiq', done: 'Hal qilingan', ph: 'Izoh yozing…', save: 'Saqlash', cancel: 'Bekor', reply: 'Javob', replyPh: 'Javob yozing…',
         resolve: 'Hal qilindi', reopen: 'Qayta ochish', del: 'O‘chirish', edit: 'Tahrirlash', delQ: 'Izoh (javoblari bilan) o‘chirilsinmi?', pick: 'Avval izoh qilinadigan so‘zlarni belgilang.',
@@ -39,7 +39,7 @@
       blank: 'Пустой документ', open: 'Открыть Word / PDF', openHint: 'Word (.docx) открывается с форматированием; PDF — как текст.',
       inEditor: 'Открыть в редакторе', untitled: 'Документ без названия', saving: 'Сохранение…', saved: 'Сохранено', unsaved: 'Не сохранено — повторяем',
       stale: 'Документ изменён в другой вкладке. Сохранение остановлено, чтобы ничего не потерять.', reload: 'Обновить',
-      download: 'Скачать', word: 'Word (.docx)', pdf: 'PDF (окно печати)', versions: 'Версии', saveVer: 'Сохранить версию', verLabel: 'Название версии (необязательно)',
+      download: 'Скачать', word: 'Word (.docx)', pdf: 'PDF', pdfFail: 'Не удалось подготовить PDF — открыто окно печати.', versions: 'Версии', saveVer: 'Сохранить версию', verLabel: 'Название версии (необязательно)',
       restore: 'Восстановить', view: 'Просмотр', restoreQ: 'Восстановить эту версию? Текущий текст тоже сохранится как версия.', restored: 'Версия восстановлена',
       cm: { title: 'Комментарии', add: 'Добавить комментарий', open: 'Открытые', done: 'Решённые', ph: 'Напишите комментарий…', save: 'Сохранить', cancel: 'Отмена', reply: 'Ответить', replyPh: 'Напишите ответ…',
         resolve: 'Решено', reopen: 'Открыть снова', del: 'Удалить', edit: 'Изменить', delQ: 'Удалить комментарий (с ответами)?', pick: 'Сначала выделите слова для комментария.',
@@ -381,7 +381,22 @@
     $('[data-a=dl]', v).onclick = function (e) { e.stopPropagation(); menu.hidden = !menu.hidden; };
     document.addEventListener('click', function () { menu.hidden = true; });
     $('[data-a=docx]', v).onclick = async function () { await flush(); location.href = '/api/editor/docs/' + encodeURIComponent(id) + '/export.docx'; };
-    $('[data-a=pdf]', v).onclick = async function () { await flush(); document.title = titleIn.value || 'Hujjat'; G.print(); };
+    // M2: a real PDF file from the server; if it cannot be made, the print dialog as before
+    $('[data-a=pdf]', v).onclick = async function () {
+      await flush();
+      try {
+        var r = await fetch('/api/editor/docs/' + encodeURIComponent(id) + '/export.pdf', { credentials: 'same-origin' });
+        if (!r.ok) throw new Error('pdf ' + r.status);
+        var url = URL.createObjectURL(await r.blob());
+        var a = document.createElement('a');
+        a.href = url; a.download = ((titleIn.value || '').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 120) || 'hujjat') + '.pdf';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+      } catch (e) {
+        J.toast(s('pdfFail'), 6000);
+        document.title = titleIn.value || 'Hujjat'; G.print();
+      }
+    };
     $('[data-a=del]', v).onclick = async function () {
       if (!(await J.confirm(s('delQ'), s('del')))) return;
       stopped = true; dirty = false; titleDirty = false;
