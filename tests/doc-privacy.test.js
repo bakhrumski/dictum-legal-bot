@@ -274,17 +274,72 @@ test('the outline is shortened AFTER its names are replaced - cut first, and hal
   assert.ok(!safe.includes('Karimov') && /rahbari \[SHAXS_?…/u.test(safe), safe);
 });
 
-test('the server wires the request\'s scope into the check, its norms and AI spelling; the page sends only the person\'s words', () => {
+test('the norms request: the clause and the issue go with the names replaced before they are shortened; the corpus search gets no name', async () => {
+  const norms = require('../src/editor/norms');
+  const terms = [{ tag: 'TOMON', value: 'Baraka Savdo' }, { tag: 'SHAXS', value: 'Karimov Anvar Tohirovich' }];
+  const map = R.createMap();
+  const queries = [], sent = [];
+  const result = { version: 2, risks: [
+    // names an article: read from the corpus by its number
+    { id: 'r1', level: 'high', clause: 'Ijara haqi', excerpt: '2.4. Ijara haqi "Baraka Savdo" MChJ roziligisiz o\'zgartiriladi.', issue: 'Bir tomonlama o\'zgartirish Baraka Savdo uchun xavfli (Fuqarolik kodeksi 544-modda).', suggestion: '', cites: true },
+    // names none: looked for in the corpus by its words
+    { id: 'r2', level: 'medium', clause: 'Vakolat', excerpt: '3.1. Karimov Anvar Tohirovich shartnomani imzolaydi.', issue: 'Karimov Anvar Tohirovich vakolati tasdiqlanmagan, Baraka Savdo javobgar bo\'ladi.', suggestion: '', cites: false },
+  ], missing: [] };
+  const law = (n, text) => ({ law_name: 'Fuqarolik kodeksi', article_numbers: [n], part_number: '1', source_type: 'law_text', source_url: 'https://lex.uz/docs/180552', chunk_text: text });
+  const out = await norms.verify(result, {
+    hideText: async t => R.redact(t, map, { terms }),
+    articles: async () => [law('544', '544-modda. Ijara haqining miqdori tomonlarning kelishuvi bilan o\'zgartirilishi mumkin.')],
+    retrieve: async (q) => { queries.push(q); return { chunks: [law('132', '132-modda. Vakolat ishonchnoma bilan tasdiqlanadi.')] }; },
+    callAI: async (messages) => { sent.push(R.redact(messages[1].text, map, { terms })); return { text: JSON.stringify({ basis: [{ finding: 1, sourceId: 'S1', quote: 'tomonlarning kelishuvi bilan o\'zgartirilishi mumkin' }] }) }; },
+  });
+  assert.strictEqual(queries.length, 1);
+  assert.ok(!/Karimov|Baraka|\[[A-Z]+_\d+\]/u.test(queries[0]) && /vakolati tasdiqlanmagan/u.test(queries[0]), queries[0]);
+  assert.ok(!/Karimov|Baraka Savdo/u.test(sent[0]) && /"\[TOMON_\d+\]" MChJ roziligisiz/u.test(sent[0]) && /\[SHAXS_\d+\] vakolati/u.test(sent[0]), sent[0].slice(0, 400));
+  // the article is still read from the finding's own words (nothing in them was hidden)
+  assert.strictEqual(out.byId.r1.state, 'verified');
+  assert.strictEqual(out.byId.r1.article, '544');
+});
+
+test('the server wires the request\'s scope into the check, its norms and AI spelling', () => {
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const server = read('src/api/server.js');
-  assert.ok(/mountEditorAnalysis\([\s\S]{0,1200}scope: \(\) => usageLedger\.current\(\)/u.test(server));
+  assert.ok(/mountEditorAnalysis\([\s\S]{0,1500}scope: \(\) => usageLedger\.current\(\)/u.test(server));
   assert.ok(/mountEditorSpell\([\s\S]{0,400}scope: \(\) => usageLedger\.current\(\)/u.test(server));
+  assert.ok(/hideText: text => withRedaction\.text\(text\)/u.test(server));
   const analysis = read('src/editor/analysis.js');
   assert.ok(/shared\.redactTerms = terms/u.test(analysis) && /shared\.noDeepseek = true/u.test(analysis) && /PRIVACY_UNAVAILABLE/u.test(analysis));
   // the wrapper reads the terms of the request - the plain call, the streamed one, and a text hidden before it is shortened
   const redact = read('src/privacy/redact.js');
   assert.strictEqual(redact.split('terms: sc.terms').length - 1, 3);
-  assert.ok(/hideText: text => withRedaction\.text\(text\)/u.test(server));
+  // a migration with its way back
+  assert.ok(/ADD COLUMN IF NOT EXISTS confidential boolean NOT NULL DEFAULT false/u.test(read('migrations/20261212_052_doc_editor_confidential.sql')));
+  assert.ok(/DROP COLUMN IF EXISTS confidential/u.test(read('migrations/down/20261212_052_doc_editor_confidential.down.sql')));
+});
+
+test('page: the list stands above the price; only the person\'s words and their choice are sent; "Maxfiy hujjat" is the owner\'s', () => {
+  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const strip = t => t.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/^\s*\/\/.*$/gmu, '');
+  const ai = strip(read('public/app/editor-ai.js'));
+  // the quote and the run carry the same two things - never a list of names made in the page
+  assert.ok(/function pvBody\(\) \{ return \{ hide: hideList\(\), sendRequisites: sendReq \}; \}/u.test(ai));
+  assert.ok(/J\.api\(base \+ '\/quote', \{ method: 'POST', body: pvBody\(\) \}\)/u.test(ai) && /var body = pvBody\(\); body\.confirmed = true;/u.test(ai));
+  assert.ok(/q\.innerHTML = pvHtml\(quote\.privacy\) \+ '<div class="ed-price">/u.test(ai), 'above the price');
+  assert.ok(/'jai-ed-hide-' \+ o\.id/u.test(ai) && /data-a="req"/u.test(ai) && /data-a="conf"/u.test(ai) && /conf\.owner \? '' : ' disabled'/u.test(ai));
+  // hidden values are shown as text the alphabet converter leaves alone, never as markup
+  assert.ok(/<span class="ed-pv-i" data-noalpha>' \+ esc\(val\)/u.test(ai));
+  assert.ok(/pvDone\(a\.privacy\)/u.test(ai));
+  const ed = strip(read('public/app/editor.js'));
+  assert.ok(/\/confidential', \{ method: 'PUT', body: \{ on: !!on \} \}/u.test(ed) && /m\.type === 'confidential'\) CONF\.apply\(m\.on === true\)/u.test(ed));
+  assert.strictEqual(ed.split('conf: CONF').length - 1, 3, 'the check, the legal check and the side chat');
+  // the side chat sends nothing of a confidential document
+  const ask = strip(read('public/app/editor-ask.js'));
+  assert.ok(/if \(busy \|\| confOn\(\)\) return;/u.test(ask) && /ea-conf/u.test(ask));
+  const css = read('public/app/app.css');
+  assert.ok(/\.ed-pv-i\{[^}]*background:var\(--accent-soft\)/u.test(css), 'light blue only');
+  assert.ok(!/var\(--ink\)/u.test(css), '--ink is not defined in the app');
+  for (const [file, v] of [['app.css', 60], ['editor.js', 15], ['editor-ai.js', 9], ['editor-check.js', 4], ['editor-ask.js', 2]]) {
+    assert.ok(new RegExp(`${file.replace('.', '\\.')}\\?v=${v}"`).test(read('public/app/index.html')), file);
+  }
 });
 
 (async () => {

@@ -119,7 +119,8 @@ function mountEditorSpell(app, { pool, requireAuth, requireSameOrigin, requireSe
     const rem = staff ? null : await remaining(me(req));
     res.json({ service: 'chat', units: d.units, chars: d.chars, paragraphs: d.paras.length, perUnit: PER_UNIT(),
       fits: d.chars <= MAX_CHARS(), maxChars: MAX_CHARS(), unlimited: staff,
-      remaining: rem, remainingAfter: rem == null ? null : Math.max(0, rem - d.units), enough: rem == null || rem >= d.units });
+      remaining: rem, remainingAfter: rem == null ? null : Math.max(0, rem - d.units), enough: rem == null || rem >= d.units,
+      privacy: privacyOn(), confidential: d.row.confidential === true });
   }));
 
   app.post('/api/editor/docs/:id/spell', requireSameOrigin, requireAuth, requireServiceConfirm, guard(async (req, res) => {

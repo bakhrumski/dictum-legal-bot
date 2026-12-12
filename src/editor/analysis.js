@@ -140,11 +140,12 @@ function privacyOf(text, body = {}, { names = [], env = process.env } = {}) {
   const scan = docPrivacy.scan(text, { extra: redact ? b.hide : [], names, sendAll });
   const lines = String(text || '').split('\n');
   const held = [...scan.skip].sort((x, y) => x - y).map(i => lines[i].trim()).filter(Boolean);
+  const short = (x) => { const t = String(x || ''); return t.length > 60 ? `${t.slice(0, 60).trim()}…` : t; };
   const requisites = scan.requisites ? {
     heading: scan.requisites.heading, lines: scan.requisites.lines + scan.signLines, sent: sendAll,
     // where the withheld lines end, in the person's own words - so a block read too far is seen before sending
-    last: cut(held[held.length - 1], 90),
-  } : (scan.signLines ? { heading: '', lines: scan.signLines, sent: sendAll, last: cut(held[held.length - 1], 90) } : null);
+    last: short(held[held.length - 1]),
+  } : (scan.signLines ? { heading: '', lines: scan.signLines, sent: sendAll, last: short(held[held.length - 1]) } : null);
   const terms = redact ? scan.terms : [];
   const items = redact ? scan.items : [];
   const byKind = {};

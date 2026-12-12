@@ -22,7 +22,8 @@
       price: 'Narxini ko‘rish', cost: '{c} belgi — {u} chat birligi. Qoladi: {r}.', costUnl: '{c} belgi — {u} chat birligi.', run: 'Tekshirish', running: 'Imlo tekshirilmoqda…',
       tooBig: 'Bir martada {m} belgigacha tekshiriladi.', none: 'Imlo xatosi topilmadi.', accept: 'Qabul qilish', reject: 'Rad etish', acceptAll: 'Hammasini qabul qilish ({n})',
       gone: 'Bu xatoboshi o‘zgargan — taklif endi mos emas.', dropped: '{n} ta taklif tashlandi: raqam, sana, ism yoki qo‘shtirnoq ichini o‘zgartirgan.', failed: '{n} ta xatboshi tekshirilmadi (AI javob bermadi).',
-      verLabel: 'Imlo tuzatishidan oldin', done: 'Qabul qilindi' },
+      verLabel: 'Imlo tuzatishidan oldin', done: 'Qabul qilindi',
+      pv: 'Rekvizitlar bo‘limi yuborilmaydi; tomonlar nomi yashirib yuboriladi.', pvConf: 'Maxfiy hujjat: DeepSeek’ga yuborilmaydi.', pvHeld: 'Rekvizitlar bo‘limi tekshirilmadi: {n} ta xatboshi yuborilmadi.' },
     ru: { btn: 'Проверка', title: 'Проверка', rules: 'Технические ошибки', free: 'бесплатно', clean: 'Технических ошибок нет.', show: 'Показать', fix: 'Исправить', fixAll: 'Исправить все ({n})',
       fixed: 'Исправлено', changed: 'Текст изменился — проверено заново.', noFix: 'Автоматически не исправить — проверьте вручную.', readonly: 'Исправлять может только редактор.',
       k: { mixed_script: 'Латиница и кириллица в одном слове', alphabet_mix: 'Старый и новый алфавит вперемешку', numbering: 'Нумерация нарушена', amount_words: 'Сумма цифрами и прописью не совпадает',
@@ -37,7 +38,8 @@
       price: 'Узнать стоимость', cost: '{c} знаков — {u} ед. чата. Останется: {r}.', costUnl: '{c} знаков — {u} ед. чата.', run: 'Проверить', running: 'Идёт проверка…',
       tooBig: 'За раз проверяется до {m} знаков.', none: 'Ошибок не найдено.', accept: 'Принять', reject: 'Отклонить', acceptAll: 'Принять все ({n})',
       gone: 'Абзац изменился — предложение больше не подходит.', dropped: 'Отброшено предложений: {n} (меняли числа, даты, имена или текст в кавычках).', failed: 'Не проверено абзацев: {n} (ИИ не ответил).',
-      verLabel: 'До исправления орфографии', done: 'Принято' },
+      verLabel: 'До исправления орфографии', done: 'Принято',
+      pv: 'Раздел реквизитов не отправляется; названия сторон отправляются скрытыми.', pvConf: 'Конфиденциальный документ: не отправляется в DeepSeek.', pvHeld: 'Раздел реквизитов не проверялся: не отправлено абзацев — {n}.' },
   };
   function s(k, v) { var d = S[J.lang] || S.uz, x = d[k] !== undefined ? d[k] : S.uz[k]; if (typeof x === 'string' && v) Object.keys(v).forEach(function (n) { x = x.split('{' + n + '}').join(v[n]); }); return x; }
   J.editorCheckLabel = function () { return s('btn'); };
@@ -162,6 +164,7 @@
       }
       var left = spell.paragraphs.filter(function (p) { return !doneSpell[p.i]; });
       box.innerHTML = (spell.dropped && (spell.dropped.protected + spell.dropped.length) ? '<p class="muted ed-ai-by"></p>' : '') + (spell.failed ? '<p class="muted ed-ai-by ed-chk-fail"></p>' : '') +
+        (spell.withheld ? '<p class="muted ed-chk-held">' + esc(s('pvHeld', { n: spell.withheld })) + '</p>' : '') +
         (left.length > 1 ? '<div class="ed-ai-q"><button class="pill sm" type="button" data-a="acc-all">' + esc(s('acceptAll', { n: left.length })) + '</button></div>' : '') +
         (spell.paragraphs.length ? '' : '<p class="muted ed-ai-p">' + esc(s('none')) + '</p>') + '<div class="ed-chk-sp"></div>' +
         '<div class="ed-ai-q"><button class="pill sm ghost" type="button" data-a="again">' + esc(s('price')) + '</button></div>';
@@ -212,7 +215,9 @@
     function drawQuote(box) {
       var q = $('.ed-ai-q', box);
       if (quote.fits === false) { q.innerHTML = '<div class="note warn"></div>'; $('.note', q).textContent = s('tooBig', { m: J.fmtNum ? J.fmtNum(quote.maxChars) : quote.maxChars }); return; }
-      q.innerHTML = '<div class="card ed-ai-cost"><p></p><button class="pill sm" type="button" data-a="run">' + esc(s('run')) + ' →</button></div>';
+      // F2c: what the run keeps back, said before the button
+      var conf = !!(o.conf ? o.conf.on : quote.confidential), pv = [quote.privacy ? s('pv') : '', conf ? s('pvConf') : ''].filter(Boolean).join(' ');
+      q.innerHTML = '<div class="card ed-ai-cost"><p></p>' + (pv ? '<small class="muted ed-chk-pv">' + esc(pv) + '</small>' : '') + '<button class="pill sm" type="button" data-a="run">' + esc(s('run')) + ' →</button></div>';
       var c = J.fmtNum ? J.fmtNum(quote.chars) : quote.chars;
       $('p', q).textContent = quote.unlimited || quote.remaining == null ? s('costUnl', { c: c, u: quote.units }) : s('cost', { c: c, u: quote.units, r: quote.remainingAfter });
       $('[data-a=run]', q).onclick = runSpell;

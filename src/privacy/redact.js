@@ -55,10 +55,13 @@ const onlyDigits = s => String(s).replace(/\D/gu, '');
 const RULES = [
   { tag: 'EMAIL', re: /\b(?<v>[\w.+-]+@[\w-]+(?:\.[\w-]+)+)\b/gu },
   { tag: 'HISOB', re: /(?<![\d])(?<v>\d{20})(?![\d])/gu },
+  // the same 20 digits written in groups ("2020 8000 0000 0000 0001") - only right after the word for an account
+  // (F2c: a requisites block the person chose to send; grouped digits anywhere else may be amounts)
+  { tag: 'HISOB', re: /(?:hisob[\s-]*raqam\p{L}*|h\/r|x\/r|ҳисоб[\s-]*рақам\p{L}*|р\/с|(?:расч[её]тн\p{L}+\s+)?сч[её]т\p{L}*)[\s:№#-]*(?<v>\d(?:[ \u00a0]?\d){19})(?![ \u00a0]?\d)/giu, ok: v => onlyDigits(v).length === 20 },
   { tag: 'KARTA', re: /(?<![\d])(?<v>\d{4}[ -]?\d{4}[ -]?\d{4}[ -]?\d{4})(?![\d])/gu, ok: v => luhn(onlyDigits(v)) },
   { tag: 'JSHSHIR', re: /(?:jshshir|jshir|pinfl|пинфл|жшшир)[\s:№#-]*(?<v>\d{14})(?![\d])/giu },
   { tag: 'JSHSHIR', re: /(?<![\d])(?<v>[3-6]\d{13})(?![\d])/gu },
-  { tag: 'STIR', re: /(?:stir|inn|инн|стир)[\s:№#-]*(?<v>\d{9})(?![\d])/giu },
+  { tag: 'STIR', re: /(?:stir|inn|инн|стир)[\s:№#-]*(?<v>\d{3}[ \u00a0]?\d{3}[ \u00a0]?\d{3})(?![ \u00a0]?\d)/giu },
   { tag: 'PASPORT', re: /(?<![A-Za-z])(?<v>[A-Z]{2}\s?\d{7})(?![\d])/gu },
   { tag: 'TELEFON', re: /(?<v>\+?998[\s().-]*\d{2}[\s().-]*\d{3}[\s.-]*\d{2}[\s.-]*\d{2})(?![\d])/gu },
   { tag: 'TELEFON', re: /(?<![\d])(?<v>\(\d{2}\)[\s.-]*\d{3}[\s.-]*\d{2}[\s.-]*\d{2})(?![\d])/gu },
