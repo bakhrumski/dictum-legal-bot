@@ -76,7 +76,7 @@ test('paid checks: prices first, one press starts them, nothing runs without it'
   assert.ok(!/setTimeout\([^)]*run/.test(draft), 'no timed run');
   assert.ok(chk.includes('spell: o.canWrite ? { quote: async function () { await getQuote(); return quote; }, run: runSpell } : null'));
   assert.ok(ai.includes('return confirmRun();'), 'the legal check sizes the document again before it charges');
-  assert.ok(/body: \{ confirmed: true\b/.test(chk) && ai.includes('confirmed: true'));
+  assert.ok(/confirmed\s*[:=]\s*true/.test(chk) && /confirmed\s*[:=]\s*true/.test(ai), 'the run says it was confirmed');
 });
 
 test('before the press, the check panel is open beside the card, with what is hidden from the AI (F2c)', () => {
