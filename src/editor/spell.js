@@ -12,7 +12,8 @@
  * page shows the changed words and changes nothing until the person accepts.
  *
  * Price: chat units, one per SPELL_CHARS_PER_UNIT (4 000) characters, shown
- * first, run only on `confirmed: true`, refunded when nothing could be read.
+ * first, run only on `confirmed: true`, refunded when nothing could be read
+ * and also when part of the document was not read (as the analysis).
  * The free rule check (part A) runs in the page (public/js/doc-check.js).
  *
  * F2c (2026-12-12): the paragraphs of the requisites block and signature lines are not sent (they are not
@@ -168,9 +169,12 @@ function mountEditorSpell(app, { pool, requireAuth, requireSameOrigin, requireSe
       }
     }
     if (!read) return res.status(502).json({ error: 'SPELL_UNREADABLE', quotaRefunded: true, message: "AI javobini o'qib bo'lmadi — birlik qaytarildi. Qayta urinib ko'ring." });
+    // a document not read whole is not the service (as the analysis, src/editor/analysis.js):
+    // the fixes found are shown, the paragraphs not read are named, and the units go back
+    const refund = failed > 0 && typeof tariffModule.refundUsage === 'function' ? tariffModule.refundUsage(res, 'editor_partial_read') : {};
     // named, never dropped in silence: the paragraphs that were not sent (withheld; longer than a batch)
     const tooLong = d.paras.filter((t, i) => !held.has(i) && t.length > BATCH_CHARS).length;
-    res.json({ units: d.units, paragraphs: results.sort((a, b) => a.i - b.i), checked: read, failed, dropped, withheld: held.size, tooLong, confidential: d.row.confidential === true });
+    res.json({ units: refund.quotaRefunded ? 0 : d.units, paragraphs: results.sort((a, b) => a.i - b.i), checked: read, failed, dropped, withheld: held.size, tooLong, confidential: d.row.confidential === true, ...refund });
   }));
 }
 

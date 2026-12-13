@@ -21,7 +21,7 @@
       ai: 'AI imlo tekshiruvi', aiIntro: 'Imlo, grammatika va tinish belgilari. Raqam, sana, ism va qo‘shtirnoq ichi hech qachon o‘zgartirilmaydi. Takliflarni o‘zingiz qabul qilasiz.',
       price: 'Narxini ko‘rish', cost: '{c} belgi — {u} chat birligi. Qoladi: {r}.', costUnl: '{c} belgi — {u} chat birligi.', run: 'Tekshirish', running: 'Imlo tekshirilmoqda…',
       tooBig: 'Bir martada {m} belgigacha tekshiriladi.', none: 'Imlo xatosi topilmadi.', accept: 'Qabul qilish', reject: 'Rad etish', acceptAll: 'Hammasini qabul qilish ({n})',
-      gone: 'Bu xatoboshi o‘zgargan — taklif endi mos emas.', dropped: '{n} ta taklif tashlandi: raqam, sana, ism yoki qo‘shtirnoq ichini o‘zgartirgan.', failed: '{n} ta xatboshi tekshirilmadi (AI javob bermadi).',
+      gone: 'Bu xatoboshi o‘zgargan — taklif endi mos emas.', dropped: '{n} ta taklif tashlandi: raqam, sana, ism yoki qo‘shtirnoq ichini o‘zgartirgan.', failed: '{n} ta xatboshi tekshirilmadi (AI javob bermadi).', failedRefund: '{n} ta xatboshi tekshirilmadi (AI javob bermadi) — birlik qaytarildi.',
       verLabel: 'Imlo tuzatishidan oldin', done: 'Qabul qilindi',
       pv: 'Rekvizitlar bo‘limi yuborilmaydi; tomonlar nomi va siz qo‘shgan so‘zlar yashirib yuboriladi.', pvConf: 'Maxfiy hujjat: DeepSeek’ga yuborilmaydi.', pvHeld: 'Rekvizitlar bo‘limi tekshirilmadi: {n} ta xatboshi yuborilmadi.', tooLong: '{n} ta xatboshi 5 000 belgidan uzun — tekshirilmadi (bo‘lib yozsangiz, tekshiriladi).' },
     ru: { btn: 'Проверка', title: 'Проверка', rules: 'Технические ошибки', free: 'бесплатно', clean: 'Технических ошибок нет.', show: 'Показать', fix: 'Исправить', fixAll: 'Исправить все ({n})',
@@ -37,7 +37,7 @@
       ai: 'ИИ-проверка орфографии', aiIntro: 'Орфография, грамматика и пунктуация. Числа, даты, имена и текст в кавычках не меняются никогда. Предложения принимаете вы.',
       price: 'Узнать стоимость', cost: '{c} знаков — {u} ед. чата. Останется: {r}.', costUnl: '{c} знаков — {u} ед. чата.', run: 'Проверить', running: 'Идёт проверка…',
       tooBig: 'За раз проверяется до {m} знаков.', none: 'Ошибок не найдено.', accept: 'Принять', reject: 'Отклонить', acceptAll: 'Принять все ({n})',
-      gone: 'Абзац изменился — предложение больше не подходит.', dropped: 'Отброшено предложений: {n} (меняли числа, даты, имена или текст в кавычках).', failed: 'Не проверено абзацев: {n} (ИИ не ответил).',
+      gone: 'Абзац изменился — предложение больше не подходит.', dropped: 'Отброшено предложений: {n} (меняли числа, даты, имена или текст в кавычках).', failed: 'Не проверено абзацев: {n} (ИИ не ответил).', failedRefund: 'Не проверено абзацев: {n} (ИИ не ответил) — единица возвращена.',
       verLabel: 'До исправления орфографии', done: 'Принято',
       pv: 'Раздел реквизитов не отправляется; названия сторон и добавленные вами слова отправляются скрытыми.', pvConf: 'Конфиденциальный документ: не отправляется в DeepSeek.', pvHeld: 'Раздел реквизитов не проверялся: не отправлено абзацев — {n}.', tooLong: 'Абзацев длиннее 5 000 знаков: {n} — не проверены (разбейте абзац, и он будет проверен).' },
   };
@@ -170,7 +170,7 @@
         (spell.paragraphs.length ? '' : '<p class="muted ed-ai-p">' + esc(s('none')) + '</p>') + '<div class="ed-chk-sp"></div>' +
         '<div class="ed-ai-q"><button class="pill sm ghost" type="button" data-a="again">' + esc(s('price')) + '</button></div>';
       var dp = $('.ed-ai-by', box); if (dp && !dp.classList.contains('ed-chk-fail')) dp.textContent = s('dropped', { n: spell.dropped.protected + spell.dropped.length });
-      var fl = $('.ed-chk-fail', box); if (fl) fl.textContent = s('failed', { n: spell.failed });
+      var fl = $('.ed-chk-fail', box); if (fl) fl.textContent = s(spell.quotaRefunded ? 'failedRefund' : 'failed', { n: spell.failed });
       $('[data-a=again]', box).onclick = function () { spell = null; quote = null; getQuote(); };
       var list = $('.ed-chk-sp', box);
       spell.paragraphs.forEach(function (p) {
