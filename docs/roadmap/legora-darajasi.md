@@ -176,13 +176,14 @@ Sotuv ikki mahsulotga qaratiladi: hujjat muharriri va AI chat. Dizayn:
   belgisi bilan o'qiydi (`src/editor/legal-check.js`), dayjestsiz; 12 ta +
   "Yana N ta", o'qilmagan qism nomi bilan va birlik qaytariladi,
   "Noto'g'ri" belgisi, modda raqami "tekshirilmagan" deb belgilanadi.
-- [~] F2a (PR ochiq). Topilma ostida tekshirilgan norma (hujjat, modda,
+- [x] F2a (#604 merge). Topilma ostida tekshirilgan norma (hujjat, modda,
   iqtibos, lex.uz havolasi) va holati (amalda / o'zgargan / kuchini
   yo'qotgan); tasdiqlanmagan modda raqami norma sifatida ko'rsatilmaydi
   (`src/editor/norms.js`).
-- [ ] F2c. Rekvizit
-  yuborilmaydi, tomonlar yashiriladi, "Maxfiy hujjat". F2d. 7 kun bepul
-  qayta tekshiruv, faqat o'zgargan bo'limlar.
+- [~] F2c (PR ochiq). Rekvizitlar bo'limi yuborilmaydi, tomonlar nomi va
+  odam qo'shgan so'zlar yashirib yuboriladi, ro'yxat narxdan oldin
+  ko'rinadi, "Maxfiy hujjat" (DeepSeek'siz) (`src/privacy/doc-privacy.js`).
+- [ ] F2d. 7 kun bepul qayta tekshiruv, faqat o'zgargan bo'limlar.
 - [ ] T0. Tarjima modeli sinovi (egasi baholaydi, <= $1). F3a. Tarjima
   serveri (abzas keshi, mexanik moslik tekshiruvi). F3b. "Tarjima" tabi,
   ikki ustunli hujjat.
@@ -610,3 +611,16 @@ nima o'lchandi.
   qidiruviga almashtirildi. Tekshirilmadi: ishlab chiqarish korpusi va
   embeddinglari (lokalda qidiruv faqat matnli edi), iqtibos qo'llanishining
   huquqiy to'g'riligi.
+- 2026-12-12: #604 merge (F2a). F2c: muharrir tekshiruvi, norma so'rovi va
+  AI imlo endi rekvizitlar bo'limini yubormaydi, tomonlar nomini
+  `[TOMON_n]` / `[SHAXS_n]` qilib yuboradi va javobda joyiga qaytaradi; odam
+  narx tugmasidan oldin ro'yxatni ko'radi va so'z qo'sha oladi; "Maxfiy
+  hujjat" yoqilsa bu xizmatlar DeepSeek'ka bormaydi. Yo'lda topilgan va
+  tuzatilgan: qo'shtirnoqli nom javobga qaytarilganda JSON buzilardi (nom
+  endi qo'shtirnoq ichida yashiriladi); kontur va norma so'rovi matnni
+  qisqartirganda ism o'rtasidan kesilib, yarmi yashirilmay ketardi (endi
+  avval yashiriladi, keyin qisqartiriladi); norma qidiruvi so'rovida nom
+  embedding provayderiga ketardi. Jonli sinov (DeepSeek, sintetik ijara):
+  13 soniya, 12 topilmaning 12 tasi joyida, ~$0,012. Ochiq qoldi: "So'rash"
+  maxfiy hujjatda o'chiq - `/api/legal-chat`ga ulash egasining roziligini
+  talab qiladi.

@@ -36,9 +36,19 @@
  * the same sealed row, so a reload or another member reads it), for whoever may run the check.
  *
  *   POST /api/editor/docs/:id/analysis/:aid/norms   -> { norms, risks: [{ id, norm }], missing: [{ id, norm }] }
+ *
+ * F2c (2026-12-12, design §6 items 1-4): what does not leave for the provider (src/privacy/doc-privacy.js, no AI).
+ * The requisites block and signature lines are not sent; the parties' names read from the document, and the
+ * words the person adds (`hide`, at most 20), go as [TOMON_n] / [SHAXS_n] / [MAXFIY_n] and are put back in what
+ * comes back (the request's redaction, src/privacy/redact.js). The quote returns the list (`privacy`) so the
+ * page shows it BEFORE the price button; `sendRequisites: true` is the person's own way out when the block was
+ * read wrongly. The run stores what it hid with the result, and the norms request hides the same names.
+ * "Maxfiy hujjat" (doc_editor_documents.confidential, the owner's switch): the check and its norms do not go to
+ * DeepSeek. EDITOR_PRIVACY=off: as before F2c.
  */
 
 const privacy = require('../privacy/crypto');
+const docPrivacy = require('../privacy/doc-privacy');
 const access = require('./access');
 const { textOf } = require('./sanitize');
 
@@ -111,7 +121,45 @@ function docLang(text) {
   return /\b(?:va|bilan|uchun|shartnoma|tomonlar|bo['‘’ʻ]yicha|to['‘’ʻ]g['‘’ʻ]risida)\b/iu.test(t) ? 'uz' : null;
 }
 
-function mountEditorAnalysis(app, { pool, requireAuth, requireSameOrigin, requireServiceConfirm, tariffModule, check, norms = null }) {
+const PRIVACY_ITEMS_MAX = 60;
+const privacyOff = (env = process.env) => String(env.EDITOR_PRIVACY || '').toLowerCase() === 'off';
+const redactionOn = (env = process.env) => String(env.REDACT_AI || 'on').toLowerCase() !== 'off';
+
+/**
+ * What of this document is withheld and hidden: { skip, terms, shown, stored } or null (EDITOR_PRIVACY=off).
+ * body: { hide: [the person's own words], sendRequisites: true to send the requisites block after all };
+ * names: the account holder's own name (the standing redaction hides it). No AI.
+ *   shown  - the quote's `privacy`: the values that will be replaced (for the person who is about to send them)
+ *   stored - kept with the result: the terms (the norms request hides the same), counts by kind, what was withheld
+ */
+function privacyOf(text, body = {}, { names = [], env = process.env } = {}) {
+  if (privacyOff(env)) return null;
+  const b = body || {};
+  const redact = redactionOn(env);
+  const sendAll = b.sendRequisites === true;
+  const scan = docPrivacy.scan(text, { extra: redact ? b.hide : [], names, sendAll });
+  const lines = String(text || '').split('\n');
+  const held = [...scan.skip].sort((x, y) => x - y).map(i => lines[i].trim()).filter(Boolean);
+  const short = (x) => { const t = String(x || ''); return t.length > 60 ? `${t.slice(0, 60).trim()}…` : t; };
+  const requisites = scan.requisites ? {
+    heading: scan.requisites.heading, lines: scan.requisites.lines + scan.signLines, sent: sendAll,
+    // where the withheld lines end, in the person's own words - so a block read too far is seen before sending
+    last: short(held[held.length - 1]),
+  } : (scan.signLines ? { heading: '', lines: scan.signLines, sent: sendAll, last: short(held[held.length - 1]) } : null);
+  const terms = redact ? scan.terms : [];
+  const items = redact ? scan.items : [];
+  const byKind = {};
+  for (const it of items) byKind[it.kind] = (byKind[it.kind] || 0) + 1;
+  const extra = terms.filter(t => t.tag === 'MAXFIY').map(t => t.value);
+  return {
+    skip: sendAll ? null : scan.skip,
+    terms,
+    shown: { redaction: redact, count: items.length, items: items.slice(0, PRIVACY_ITEMS_MAX), more: Math.max(0, items.length - PRIVACY_ITEMS_MAX), byKind, requisites, extra, extraMax: docPrivacy.EXTRA_MAX },
+    stored: { redaction: redact, count: items.length, byKind, requisites, terms },
+  };
+}
+
+function mountEditorAnalysis(app, { pool, requireAuth, requireSameOrigin, requireServiceConfirm, tariffModule, check, norms = null, scope = () => null, loadName = async () => null, hideText = null }) {
   if (typeof check !== 'function') throw new TypeError('mountEditorAnalysis needs deps.check (src/editor/legal-check.js)');
   const normsOff = () => typeof norms !== 'function' || String(process.env.EDITOR_NORMS || '').toLowerCase() === 'off';
   const normsRunning = new Map(); // analysis id -> the run in flight (one at a time in this process)
@@ -127,6 +175,23 @@ function mountEditorAnalysis(app, { pool, requireAuth, requireSameOrigin, requir
     }
   };
   const notFound = res => res.status(404).json({ error: 'not_found' });
+  // F2c: what this request's calls hide, and whether they may go to DeepSeek - set in the usage-ledger request
+  // (the redaction wrapper and tryDeepSeek read it there), before the first call
+  const applyPrivacy = (terms, confidential) => {
+    const st = scope();
+    if (!st || !st.shared) return false;
+    if (Array.isArray(terms) && terms.length) st.shared.redactTerms = terms;
+    if (confidential) st.shared.noDeepseek = true;
+    return true;
+  };
+  // what a reply carries of a stored result: the counts of what was hidden - never the words themselves (the
+  // person's own words to hide are kept for the norms request, not handed to every reader of the document)
+  const pub = (result) => {
+    if (!result || !result.privacy) return result;
+    const { terms, ...rest } = result.privacy;
+    return { ...result, privacy: rest };
+  };
+  const namesOf = async (adminId) => { try { const n = await loadName(adminId); return n ? [n] : []; } catch (_) { return []; } };
   // the document's text as the server keeps it (sealed at rest)
   async function docText(id, adminId, need) {
     const row = await access.load(pool, id, adminId, need);
@@ -139,7 +204,8 @@ function mountEditorAnalysis(app, { pool, requireAuth, requireSameOrigin, requir
     const d = await docText(req.params.id, me(req), 'comment');
     if (!d) return notFound(res);
     if (!d.text.trim()) return res.status(400).json({ error: 'EMPTY_DOCUMENT', message: "Hujjat bo'sh — tahlil qilinadigan matn yo'q." });
-    res.json(await tariffModule.quoteDocument(me(req), { service: 'analysis', text: d.text }));
+    const pv = privacyOf(d.text, req.body, { names: await namesOf(me(req)) });
+    res.json({ ...(await tariffModule.quoteDocument(me(req), { service: 'analysis', text: d.text })), privacy: pv ? pv.shown : null, confidential: d.row.confidential === true });
   }));
 
   app.post('/api/editor/docs/:id/analysis', requireSameOrigin, requireAuth, requireServiceConfirm, guard(async (req, res) => {
@@ -149,7 +215,13 @@ function mountEditorAnalysis(app, { pool, requireAuth, requireSameOrigin, requir
     // sized from the whole document and reserved (tariffs v2); refunded on any 4xx / 5xx reply
     const m = await tariffModule.meterDocument(req, res, { service: 'analysis', text: d.text, endpoint: '/api/editor/analysis' });
     if (!m.allowed) return;
-    const result = await check(d.text, { adminId: me(req), langHint: docLang(d.text) });
+    const pv = privacyOf(d.text, req.body, { names: await namesOf(me(req)) });
+    // without the request's scope the names could not be hidden: nothing is sent (never a silent plain send)
+    if (!applyPrivacy(pv ? pv.terms : [], d.row.confidential === true) && ((pv && pv.terms.length) || d.row.confidential === true)) {
+      return res.status(503).json({ error: 'PRIVACY_UNAVAILABLE', message: "Maxfiylik qoidalarini qo'llab bo'lmadi — hujjat yuborilmadi, birlik qaytarildi.", quotaRefunded: true });
+    }
+    const result = await check(d.text, { adminId: me(req), langHint: docLang(d.text), skip: pv ? pv.skip : null, hidden: !!(pv && pv.shown.redaction), hideText: pv ? hideText : null });
+    if (result && pv) result.privacy = { ...pv.stored, confidential: d.row.confidential === true };
     if (!result || !result.coverage || result.coverage.read === 0) {
       return res.status(502).json({ error: 'ANALYSIS_UNREADABLE', message: "AI javobini o'qib bo'lmadi — birlik qaytarildi. Qayta urinib ko'ring.", quotaRefunded: true });
     }
@@ -162,7 +234,7 @@ function mountEditorAnalysis(app, { pool, requireAuth, requireSameOrigin, requir
       `INSERT INTO doc_editor_analyses (document_id, created_by, units, revision, result) VALUES ($1, $2, $3, $4, '') RETURNING id, created_at`,
       [d.row.id, me(req), units, d.row.revision])).rows[0];
     await pool.query('UPDATE doc_editor_analyses SET result = $2 WHERE id = $1', [id.id, privacy.seal(JSON.stringify(result), aad(id.id))]);
-    res.json({ id: id.id, createdAt: id.created_at, units, revision: d.row.revision, byMe: true, ...result, ...refund });
+    res.json({ id: id.id, createdAt: id.created_at, units, revision: d.row.revision, byMe: true, ...pub(result), ...refund });
   }));
 
   // F2a: the norms of the findings that name an article. Once per analysis; no unit; nothing of the page is trusted
@@ -181,9 +253,14 @@ function mountEditorAnalysis(app, { pool, requireAuth, requireSameOrigin, requir
     if (a.result.norms) return res.json(normsReply(a.result));
     // a result stored before F2b has no line ids and no `cites`: nothing to verify
     if (normsOff() || a.result.version !== 2) return res.json({ norms: null, risks: [], missing: [] });
+    // F2c: the findings name the parties - the same names are hidden in this request's call
+    const pvTerms = a.result.privacy && Array.isArray(a.result.privacy.terms) ? a.result.privacy.terms : [];
+    if (!applyPrivacy(pvTerms, row.confidential === true) && (pvTerms.length || row.confidential === true)) {
+      return res.status(503).json({ error: 'PRIVACY_UNAVAILABLE', message: "Normalarni tekshirib bo'lmadi. Topilmalar o'zgarmadi." });
+    }
     if (!normsRunning.has(a.id)) {
       normsRunning.set(a.id, (async () => {
-        const summary = await norms(a.result, { adminId: me(req), lang: docLang((a.result.risks || []).map(x => x.excerpt).join(' ')) || 'uz' });
+        const summary = await norms(a.result, { adminId: me(req), lang: docLang((a.result.risks || []).map(x => x.excerpt).join(' ')) || 'uz', hideText: privacyOff() ? null : hideText });
         // the result is read again before it is written: a flag or another run may have touched nothing, but the row is the truth
         const fresh = await load();
         if (!fresh) return null;
@@ -234,8 +311,8 @@ function mountEditorAnalysis(app, { pool, requireAuth, requireSameOrigin, requir
     if (!r) return res.json({ none: true });
     let result;
     try { result = JSON.parse(privacy.open(r.result, aad(r.id))); } catch (_) { return res.json({ none: true }); }
-    res.json({ id: r.id, createdAt: r.created_at, units: r.units, revision: r.revision, by: r.full_name || null, byMe: r.created_by === me(req), ...result });
+    res.json({ id: r.id, createdAt: r.created_at, units: r.units, revision: r.revision, by: r.full_name || null, byMe: r.created_by === me(req), ...pub(result) });
   }));
 }
 
-module.exports = { mountEditorAnalysis, shape, locate, fold, docLang };
+module.exports = { mountEditorAnalysis, shape, locate, fold, docLang, privacyOf };

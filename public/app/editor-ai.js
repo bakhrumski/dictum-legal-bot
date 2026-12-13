@@ -3,7 +3,11 @@
    Har bir xavf hujjatdagi so'zma-so'z joyiga bog'lanadi: topilsa — "Joyini ko'rsatish" va taklif; topilmasa — "joyi topilmadi".
    AI hech narsani o'zi o'zgartirmaydi: taklif avval eski / yangi ko'rinishda chiqadi, odam qabul qilsa kiritiladi
    (birinchi qabuldan oldin versiya saqlanadi, ↶ bilan ham qaytadi), rad etsa — yopiladi.
-   Server: src/editor/analysis.js (POST .../analysis/quote, POST .../analysis, GET .../analysis). */
+   Server: src/editor/analysis.js (POST .../analysis/quote, POST .../analysis, GET .../analysis).
+   F2c (2026-12-12, docs/design/fokus-2-mahsulot.md §6): narx tugmasidan OLDIN nima yuborilmasligi ko'rinadi -
+   yashiriladigan ma'lumotlar ro'yxati (tomonlar, shaxslar, raqamlar), odam o'z so'zini qo'sha oladi (shu brauzerda,
+   hujjat bo'yicha eslab qolinadi), rekvizitlar bo'limi yuborilmaydi (odam xohlasa yuboradi) va "Maxfiy hujjat"
+   (egasi yoqadi: DeepSeek'siz). Ro'yxatni server tuzadi (AI'siz); sahifa faqat odam qo'shgan so'zlarni yuboradi. */
 (function (G) {
   'use strict';
   var J = G.JAI, $ = J.$, $$ = J.$$, esc = J.esc;
@@ -29,7 +33,16 @@
       normArt: '{a}-modda', inForce: 'Amalda', lost: 'Kuchini yo‘qotgan', unchecked: 'Holati tekshirilmagan', checkedOn: 'lex.uz’da tekshirilgan: {d}',
       normChanged: '{a}-modda o‘zgargan: {d}', normLast: 'Hujjatning oxirgi o‘zgarishi: {d}',
       normStale: 'Bizdagi matn {d} holatida, lex.uz’da keyin o‘zgargan — havoladan tekshiring.',
-      normDiffers: 'Matnda AI boshqa modda yozgan; tekshirilgan asos — shu.', normNote: 'Iqtibos shu hujjatda borligini bildiradi; qo‘llanishi to‘g‘riligini yurist baholaydi.' },
+      normDiffers: 'Matnda AI boshqa modda yozgan; tekshirilgan asos — shu.', normNote: 'Iqtibos shu hujjatda borligini bildiradi; qo‘llanishi to‘g‘riligini yurist baholaydi.',
+      pvHead: 'Yuborishdan oldin yashiriladi: {n} ta ma’lumot', pvNone: 'Yashiriladigan nom yoki raqam topilmadi', pvShow: 'Ro‘yxat',
+      pvKinds: { TOMON: 'Tomonlar', SHAXS: 'Shaxslar', MAXFIY: 'Siz qo‘shgan', PASPORT: 'Pasport', JSHSHIR: 'JShShIR', STIR: 'STIR', TELEFON: 'Telefon', KARTA: 'Karta', HISOB: 'Hisob raqam', EMAIL: 'E-pochta', AVTO: 'Avto raqam' },
+      pvMore: 'va yana {n} ta', pvAddPh: 'Yana so‘z yoki nom…', pvAdd: 'Qo‘shish', pvDel: 'Olib tashlash', pvFull: 'Eng ko‘pi {n} ta so‘z qo‘shiladi.',
+      pvHow: 'AI bu so‘zlar o‘rnida [TOMON_1] kabi belgini ko‘radi; javobda asl so‘z joyiga qaytadi. Qoidalar tanimagan nom yashirilmaydi — ro‘yxatda bo‘lmasa, qo‘shing.',
+      pvReq: 'Yuborilmaydi: «{h}» bo‘limi — {n} qator', pvReqNo: 'Yuborilmaydi: imzo satrlari — {n} qator', pvReqLast: 'oxirgi satri: «{l}»', pvReqSend: 'Bu bo‘limni ham tekshirish',
+      pvReqSent: 'Rekvizitlar bo‘limi ham yuboriladi (undagi hisob va STIR raqamlari yashiriladi).',
+      conf: 'Maxfiy hujjat — DeepSeek’ga yuborilmaydi', confOn: 'Tekshiruv, norma va imlo boshqa provayder orqali ishlaydi (OpenAI yoki Google, AQSh). Narx o‘sha.',
+      confOwner: 'Buni faqat hujjat egasi o‘zgartiradi.', confSaved: 'Maxfiy hujjat: yoqildi', confOff: 'Maxfiy hujjat: o‘chirildi',
+      pvDone: 'Yashirildi: {n} ta ma’lumot', pvDoneReq: 'rekvizitlar bo‘limi yuborilmadi ({n} qator)', pvDoneConf: 'DeepSeek’siz' },
     ru: { btn: 'ИИ-анализ', title: 'ИИ-анализ',
       running: 'Документ проверяется… (1–2 минуты)', again: 'Проверить ещё раз',
       tooBig: 'Документ слишком большой для одного анализа ({p} стр., максимум {m}). Он не обрезается.', cannot: 'Анализ запускает владелец, редактор или комментатор.',
@@ -51,7 +64,16 @@
       normArt: 'ст. {a}', inForce: 'Действует', lost: 'Утратил силу', unchecked: 'Статус не проверен', checkedOn: 'проверено на lex.uz: {d}',
       normChanged: 'ст. {a} изменена: {d}', normLast: 'Последнее изменение акта: {d}',
       normStale: 'Наш текст от {d}, на lex.uz он изменён позже — проверьте по ссылке.',
-      normDiffers: 'В тексте ИИ указал другую статью; проверенное основание — это.', normNote: 'Цитата показывает, что эти слова есть в акте; верно ли они применены, оценивает юрист.' },
+      normDiffers: 'В тексте ИИ указал другую статью; проверенное основание — это.', normNote: 'Цитата показывает, что эти слова есть в акте; верно ли они применены, оценивает юрист.',
+      pvHead: 'Перед отправкой будет скрыто: {n}', pvNone: 'Имён и номеров для скрытия не найдено', pvShow: 'Список',
+      pvKinds: { TOMON: 'Стороны', SHAXS: 'Лица', MAXFIY: 'Добавлено вами', PASPORT: 'Паспорт', JSHSHIR: 'ПИНФЛ', STIR: 'ИНН', TELEFON: 'Телефон', KARTA: 'Карта', HISOB: 'Счёт', EMAIL: 'E-mail', AVTO: 'Номер авто' },
+      pvMore: 'и ещё {n}', pvAddPh: 'Ещё слово или имя…', pvAdd: 'Добавить', pvDel: 'Убрать', pvFull: 'Можно добавить не больше {n} слов.',
+      pvHow: 'ИИ видит на месте этих слов метку вида [TOMON_1]; в ответе слово возвращается на место. Имя, которое правила не распознали, не скрывается — если его нет в списке, добавьте.',
+      pvReq: 'Не отправляется: раздел «{h}» — строк: {n}', pvReqNo: 'Не отправляются: строки подписей — {n}', pvReqLast: 'последняя строка: «{l}»', pvReqSend: 'Проверить и этот раздел',
+      pvReqSent: 'Раздел реквизитов тоже отправляется (номера счетов и ИНН в нём скрываются).',
+      conf: 'Конфиденциальный документ — не отправляется в DeepSeek', confOn: 'Проверка, нормы и орфография идут через другого провайдера (OpenAI или Google, США). Цена та же.',
+      confOwner: 'Это меняет только владелец документа.', confSaved: 'Конфиденциальный документ: включено', confOff: 'Конфиденциальный документ: выключено',
+      pvDone: 'Скрыто: {n}', pvDoneReq: 'раздел реквизитов не отправлен (строк: {n})', pvDoneConf: 'без DeepSeek' },
   };
   function s(k, v) { var d = S[J.lang] || S.uz, x = d[k] !== undefined ? d[k] : S.uz[k]; if (typeof x === 'string' && v) Object.keys(v).forEach(function (n) { x = x.split('{' + n + '}').join(v[n]); }); return x; }
 
@@ -115,6 +137,61 @@ var data = null, quote = null, quoteErr = null, busy = false, versioned = false,
     /* F2a: the norm behind a finding that names an article, and its status - asked for once after the findings are
        on the screen (no unit; the server keeps it with the result). 'wait' while it runs, 'failed' leaves F2b's note. */
     var normState = null, normFor = null;
+    /* F2c: the person's own words to hide (this browser, this document) and whether the requisites block is sent
+       after all; the list itself comes with the quote (the server reads it from the text it keeps, no AI) */
+    var HKEY = 'jai-ed-hide-' + o.id, sendReq = false, pvOpen = false, conf = o.conf || { on: false, owner: false, subs: [], set: function () { return Promise.resolve(false); } };
+    function hideList() { try { var x = JSON.parse(localStorage.getItem(HKEY) || '[]'); return Array.isArray(x) ? x.filter(function (w) { return typeof w === 'string'; }).slice(0, 20) : []; } catch (e) { return []; } }
+    function saveHide(list) { try { localStorage.setItem(HKEY, JSON.stringify(list.slice(0, 20))); } catch (e) { /* this browser only */ } }
+    function pvBody() { return { hide: hideList(), sendRequisites: sendReq }; }
+    /** What will not leave: the list, the withheld block, the "Maxfiy hujjat" switch. Drawn above the price. */
+    function pvHtml(p) {
+      var out = '';
+      if (p && p.redaction) {
+        var groups = {}, order = [];
+        (p.items || []).forEach(function (it) { if (!groups[it.kind]) { groups[it.kind] = []; order.push(it.kind); } groups[it.kind].push(it.value); });
+        var mine = {}; (p.extra || []).forEach(function (w) { mine[w] = 1; });
+        var rows = order.map(function (k) {
+          return '<div class="ed-pv-g"><span class="muted">' + esc((s('pvKinds') || {})[k] || k) + '</span>' + groups[k].map(function (val) {
+            return '<span class="ed-pv-i" data-noalpha>' + esc(val) + (k === 'MAXFIY' ? '<button type="button" class="ed-pv-x" data-x="' + esc(val) + '" aria-label="' + esc(s('pvDel')) + '" title="' + esc(s('pvDel')) + '">×</button>' : '') + '</span>';
+          }).join('') + '</div>';
+        }).join('');
+        // a word the person added that does not stand in the text is kept, so it can be taken off
+        var idle = (p.extra || []).filter(function (w) { return !(groups.MAXFIY || []).some(function (val) { return val.toLowerCase() === w.toLowerCase(); }); });
+        if (idle.length) rows += '<div class="ed-pv-g"><span class="muted">' + esc(s('pvKinds').MAXFIY) + '</span>' + idle.map(function (w) { return '<span class="ed-pv-i off" data-noalpha>' + esc(w) + '<button type="button" class="ed-pv-x" data-x="' + esc(w) + '" aria-label="' + esc(s('pvDel')) + '">×</button></span>'; }).join('') + '</div>';
+        out += '<button type="button" class="ed-pv-h" data-a="pv" aria-expanded="' + (pvOpen ? 'true' : 'false') + '">' + J.icon('lock') + '<span>' + esc(p.count ? s('pvHead', { n: p.count }) : s('pvNone')) + '</span><span class="ed-pv-c">' + esc(s('pvShow')) + '</span></button>' +
+          '<div class="ed-pv-b"' + (pvOpen ? '' : ' hidden') + '>' + rows + (p.more ? '<p class="muted">' + esc(s('pvMore', { n: p.more })) + '</p>' : '') +
+          '<form class="ed-pv-add"><input class="inp" maxlength="80" placeholder="' + esc(s('pvAddPh')) + '" aria-label="' + esc(s('pvAddPh')) + '"><button class="pill sm ghost" type="submit">' + esc(s('pvAdd')) + '</button></form>' +
+          '<p class="muted ed-pv-how">' + esc(s('pvHow')) + '</p></div>';
+      }
+      var rq = p && p.requisites;
+      if (rq) {
+        out += '<div class="ed-pv-r"><p>' + esc(rq.sent ? s('pvReqSent') : (rq.heading ? s('pvReq', { h: rq.heading, n: rq.lines }) : s('pvReqNo', { n: rq.lines }))) +
+          (!rq.sent && rq.last ? ' <span class="muted" data-noalpha>(' + esc(s('pvReqLast', { l: rq.last })) + ')</span>' : '') + '</p>' +
+          '<label class="ed-pv-l"><input type="checkbox" data-a="req"' + (sendReq ? ' checked' : '') + '><span>' + esc(s('pvReqSend')) + '</span></label></div>';
+      }
+      out += '<div class="ed-pv-r"><label class="ed-pv-l"' + (conf.owner ? '' : ' title="' + esc(s('confOwner')) + '"') + '><input type="checkbox" data-a="conf"' + (conf.on ? ' checked' : '') + (conf.owner ? '' : ' disabled') + '><span>' + esc(s('conf')) + '</span></label>' +
+        (conf.on ? '<p class="muted">' + esc(s('confOn')) + '</p>' : '') + '</div>';
+      return '<div class="ed-pv">' + out + '</div>';
+    }
+    function bindPv(q) {
+      var h = $('[data-a=pv]', q);
+      if (h) h.onclick = function () { pvOpen = !pvOpen; h.setAttribute('aria-expanded', pvOpen ? 'true' : 'false'); $('.ed-pv-b', q).hidden = !pvOpen; };
+      var form = $('.ed-pv-add', q);
+      if (form) form.onsubmit = function (e) {
+        e.preventDefault();
+        var w = ($('input', form).value || '').replace(/\s+/g, ' ').trim(), list = hideList();
+        if (w.length < 2) { $('input', form).focus(); return; }
+        if (list.length >= ((quote && quote.privacy && quote.privacy.extraMax) || 20)) { J.toast(s('pvFull', { n: (quote && quote.privacy && quote.privacy.extraMax) || 20 })); return; }
+        if (!list.some(function (x) { return x.toLowerCase() === w.toLowerCase(); })) list.push(w);
+        saveHide(list); pvOpen = true; getQuote();
+      };
+      $$('.ed-pv-x', q).forEach(function (b) { b.onclick = function () { var w = b.getAttribute('data-x').toLowerCase(); saveHide(hideList().filter(function (x) { return x.toLowerCase() !== w; })); pvOpen = true; getQuote(); }; });
+      var rq = $('[data-a=req]', q); if (rq) rq.onchange = function () { sendReq = rq.checked; getQuote(); };
+      var cf = $('[data-a=conf]', q);
+      if (cf) cf.onchange = async function () { cf.disabled = true; var want = cf.checked; var ok = await conf.set(want); if (ok) J.toast(s(want ? 'confSaved' : 'confOff')); else { cf.checked = !want; cf.disabled = false; } };
+    }
+    // the switch changed (here, in another tab of the session, or by the owner): the box is drawn again
+    conf.subs.push(function () { if (!data && !busy && document.body.contains(side)) drawQuote(); else if (data && !busy && document.body.contains(side) && !$('.ed-again', side).hidden) drawQuote(); });
     function dmy(d) { return d ? String(d).slice(8, 10) + '.' + String(d).slice(5, 7) + '.' + String(d).slice(0, 4) : ''; }
     function lexUrl(u) { return /^https:\/\/(?:www\.)?lex\.uz\//i.test(String(u || '')) ? String(u) : ''; }
     function actName(t) { return String(t || '').replace(/^O['‘’ʻ]zbekiston Respublikasi(?:ning)?\s+/i, '').replace(/^(?:Республики Узбекистан|Ўзбекистон Республикаси(?:нинг)?)\s+/i, ''); }
@@ -151,6 +228,15 @@ var data = null, quote = null, quoteErr = null, busy = false, versioned = false,
       (a.risks || []).concat(a.missing || []).forEach(function (x) { if (by[x.id]) x.norm = by[x.id]; });
       a.norms = r.data.norms; normState = 'done'; draw();
     }
+    /** Under a result: what that run hid and withheld (the stored counts - never the values). */
+    function pvDone(p) {
+      if (!p) return '';
+      var bits = [];
+      if (p.redaction && p.count) bits.push(s('pvDone', { n: p.count }));
+      if (p.requisites && !p.requisites.sent) bits.push(s('pvDoneReq', { n: p.requisites.lines }));
+      if (p.confidential) bits.push(s('pvDoneConf'));
+      return bits.length ? '<p class="muted ed-ai-by ed-pv-done">' + J.icon('lock') + '<span>' + esc(bits.join(' · ')) + '</span></p>' : '';
+    }
     var key = function () { return 'jai-ed-ai-' + (data && data.id); };
     // where the person's cursor last stood in the text (a click on the panel takes the focus away)
     var lastPos = null;
@@ -178,16 +264,17 @@ var data = null, quote = null, quoteErr = null, busy = false, versioned = false,
       if (quoteErr) { q.innerHTML = '<p class="' + (quoteErr.empty ? 'muted' : 'err') + '"></p>'; $('p', q).textContent = quoteErr.empty ? s('empty') : quoteErr.message; return; }
       if (!quote) { q.innerHTML = '<span class="spin"></span>'; return; }
       if (quote.fits === false) { q.innerHTML = '<div class="note warn"></div>'; $('.note', q).textContent = s('tooBig', { p: quote.size && quote.size.pages, m: quote.maxPages }); return; }
-      q.innerHTML = '<div class="ed-price"><span class="muted">' + esc(s('priceW')) + '</span><b>' + esc(s('units', { u: quote.units || 1 })) + '</b>' +
+      q.innerHTML = pvHtml(quote.privacy) + '<div class="ed-price"><span class="muted">' + esc(s('priceW')) + '</span><b>' + esc(s('units', { u: quote.units || 1 })) + '</b>' +
         (quote.unlimited || quote.remainingAfter == null ? '' : '<span class="muted">· ' + esc(s('after', { r: quote.remainingAfter })) + '</span>') + '</div>' +
         (note ? '<p class="muted ed-ai-by"></p>' : '') + '<button class="pill sm ed-wide" type="button" data-a="run">' + esc(s('legal')) + '</button>';
       if (note) $('.ed-ai-by', q).textContent = note;
+      bindPv(q);
       $('[data-a=run]', q).onclick = confirmRun;
     }
     async function fetchQuote() {
       await o.flush(); // the server sizes and analyses the text it keeps
-      var r = await J.api(base + '/quote', { method: 'POST', body: {} });
-      if (r.ok) { quote = r.data; quoteErr = null; }
+      var r = await J.api(base + '/quote', { method: 'POST', body: pvBody() });
+      if (r.ok) { quote = r.data; quoteErr = null; if (typeof r.data.confidential === 'boolean' && r.data.confidential !== conf.on && conf.apply) conf.apply(r.data.confidential, true); }
       else { quote = null; quoteErr = { empty: !!(r.data && r.data.error === 'EMPTY_DOCUMENT'), message: J.errMsg(r.data) }; }
       return r.ok;
     }
@@ -204,7 +291,8 @@ var data = null, quote = null, quoteErr = null, busy = false, versioned = false,
       if (busy) return; busy = true;
       side.innerHTML = head() + legalHead() + '<div class="card ed-ai-run"><span class="spin"></span><span>' + esc(s('running')) + '</span></div>'; bindClose();
       await o.flush();
-      var r = await J.api(base, { method: 'POST', body: { confirmed: true, langHint: J.lang } });
+      var body = pvBody(); body.confirmed = true; body.langHint = J.lang;
+      var r = await J.api(base, { method: 'POST', body: body });
       busy = false; quote = null;
       J.refreshTariff && J.refreshTariff();
       if (!r.ok) { if (!(J.handleLimit && J.handleLimit(r.data))) J.toast(J.errMsg(r.data), 6000); if (data) draw(); else intro(); return; }
@@ -267,6 +355,8 @@ var data = null, quote = null, quoteErr = null, busy = false, versioned = false,
         '<p class="muted ed-ai-by ed-ai-when">' + esc(s('by', { w: who, d: J.fmtDate(a.createdAt), u: a.units == null ? '—' : a.units })) +
         (o.canRun ? ' · <button type="button" class="link" data-a="q">' + esc(s('again')) + '</button>' : '') + '</p>' +
         (o.revision && a.revision != null && o.revision() > a.revision ? '<p class="muted ed-ai-by">' + esc(s('stale')) + '</p>' : '') +
+        // F2c: what this run did not send
+        pvDone(a.privacy) +
         '<div class="ed-lbox ed-again" hidden><div class="ed-ai-q"></div></div>' +
         // F2b: a part that could not be read is named - the findings below are of the parts that were
         (normState === 'wait' && normFor === a.id ? '<p class="muted ed-ai-by ed-norm-wait"><span class="spin"></span> ' + esc(s('normWait')) + '</p>' : '') +

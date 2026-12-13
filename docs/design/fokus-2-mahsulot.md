@@ -159,7 +159,20 @@ sahifasining prompti va `/api/legal-chat` o'zgarmaydi.
   normani olib kelguncha); hujjat to'liq o'qilmasa, o'qilmagan qism nomi
   aytiladi va birlik qaytariladi. "Shartnomani to'liq tekshirish" agenti
   hozircha eski o'qish yo'lida qoldi - alohida bosqichda ko'chiriladi.
-- **F2c. Maxfiylik.** 6-bo'limdagi 1–4-bandlar.
+- **F2c. Maxfiylik.** 6-bo'limdagi 1–4-bandlar. Qurildi (2026-12-12):
+  `src/privacy/doc-privacy.js` (qoidalar, AI'siz). Muharrirning huquqiy
+  tekshiruvi, norma so'rovi va AI imlosi uchun. Dizayndan farqlar: (a) nom
+  qo'shtirnoq ichida yashiriladi (`"[TOMON_1]" MChJ`) — huquqiy shakl sir
+  emas, qo'shtirnoqli qiymat esa JSON javobni buzardi; (b) rekvizit bo'limi
+  noto'g'ri aniqlansa, odam "Bu bo'limni ham tekshirish"ni belgilaydi
+  (undagi hisob va STIR raqamlari baribir yashiriladi); (c) "Maxfiy hujjat"
+  yon paneldagi "So'rash"ni qamramaydi: u `/api/legal-chat` orqali o'tadi,
+  shuning uchun maxfiy hujjatda o'chirilgan va sababi yozilgan — ulash
+  egasining roziligini talab qiladi (4-banddagi "dayjest va javob keshi
+  saqlanmaydi, moslashuv signali yozilmaydi" ham aynan shu zanjirga
+  tegishli: muharrir tekshiruvi ularning hech birini ishlatmaydi).
+  Tanilmaydi: qo'shtirnoqsiz yozilgan firma nomi, yolg'iz familiya —
+  ro'yxat ko'rinib turadi, odam qo'shadi.
 - **F2d. Qayta tekshiruv.** Hujjat o'zgarmagan bo'lsa, saqlangan natija
   ko'rsatiladi, chaqiruv yo'q. 7 kun ichida o'zgargan hujjatni qayta
   tekshirish bepul va faqat o'zgargan bo'limlar o'qiladi. Bo'limlarning
