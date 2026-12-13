@@ -16,14 +16,14 @@
       hide: 'Yopish', ready: 'Loyiha tayyor. Endi uni tekshiring — matnga hech narsa o‘z-o‘zidan kiritilmaydi, takliflarni o‘zingiz qabul qilasiz.',
       spell: 'Imlo va grammatika', legal: 'Qonunchilikka muvofiqlik (lex.uz)', units: '{u} birlik', unitsChat: '{u} chat birligi', after: 'qoladi: {r}',
       tooBig: 'hujjat bir martaga juda katta', noQuote: 'narxini olib bo‘lmadi', checkBoth: 'Ikkalasini tekshirish', checkOne: 'Tekshirish', started: 'Tekshiruv boshlandi — natijalar o‘ngdagi «Tekshiruv»da.',
-      free: 'Texnik xatolar (bepul) allaqachon tekshirilmoqda.' },
+      free: 'Texnik xatolar (bepul) allaqachon tekshirilmoqda.', hidden: 'Yuborishdan oldin {n} ta nom va raqam yashiriladi — ro‘yxat o‘ngdagi «Tekshiruv»da.' },
     ru: { title: 'Пусть ИИ напишет документ?', lead: 'Напишите или скажите в 🎙, какой документ нужен: вид, стороны, сумма, срок. Проект появится здесь, дальше вы правите его сами.',
       ph: 'Например: договор аренды квартиры в Ташкенте на 1 год. Арендодатель — Каримов А., арендатор — Саидова Д. 5 млн сумов в месяц, до 10-го числа.',
       go: 'Написать', price: 'Цена: 1 создание документа', left: 'останется: {n}', busy: 'Проект пишется…', empty: 'Сначала опишите, какой документ нужен.',
       hide: 'Закрыть', ready: 'Проект готов. Теперь проверьте его — в текст ничего не вносится само, предложения вы принимаете сами.',
       spell: 'Орфография и грамматика', legal: 'Соответствие законодательству (lex.uz)', units: '{u} ед.', unitsChat: '{u} ед. чата', after: 'останется: {r}',
       tooBig: 'документ слишком большой за раз', noQuote: 'не удалось узнать цену', checkBoth: 'Проверить оба', checkOne: 'Проверить', started: 'Проверка запущена — результаты справа, во вкладке «Проверка».',
-      free: 'Технические ошибки (бесплатно) уже проверяются.' },
+      free: 'Технические ошибки (бесплатно) уже проверяются.', hidden: 'Перед отправкой будет скрыто имён и номеров: {n} — список справа, во вкладке «Проверка».' },
   };
   function s(k, v) { var d = S[J.lang] || S.uz, x = d[k] !== undefined ? d[k] : S.uz[k]; if (typeof x === 'string' && v) Object.keys(v).forEach(function (n) { x = x.split('{' + n + '}').join(v[n]); }); return x; }
 
@@ -97,6 +97,8 @@
       $('b', card).textContent = s('ready'); $('[data-a=x]', card).onclick = close;
       $('.ed-draft-l', card).textContent = s('free');
       await o.flush();
+      // the check panel opens beside the card: what is hidden before sending (F2c) is shown there, above its own price
+      if (o.showCheck) o.showCheck();
       var C = o.check || {}, rows = [], runs = [];
       var parts = [['spell', C.spell, 'unitsChat'], ['legal', C.legal, 'units']];
       for (var i = 0; i < parts.length; i++) {
@@ -110,6 +112,7 @@
         else if (q.fits === false) line += '<span class="muted">' + esc(s('tooBig')) + '</span>';
         else {
           line += '<b>' + esc(s(p[2], { u: q.units || 1 })) + '</b>' + (q.unlimited || q.remainingAfter == null ? '' : ' <span class="muted">· ' + esc(s('after', { r: q.remainingAfter })) + '</span>');
+          if (q.privacy && q.privacy.count) line += '<br><span class="muted">' + esc(s('hidden', { n: q.privacy.count })) + '</span>';
           runs.push(p[1]);
         }
         rows.push('<li>' + line + '</li>');

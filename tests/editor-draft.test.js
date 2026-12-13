@@ -79,6 +79,12 @@ test('paid checks: prices first, one press starts them, nothing runs without it'
   assert.ok(chk.includes("body: { confirmed: true }") && ai.includes('confirmed: true'));
 });
 
+test('before the press, the check panel is open beside the card, with what is hidden from the AI (F2c)', () => {
+  assert.ok(draft.indexOf('o.showCheck()') < draft.indexOf('await p[1].quote()'));
+  assert.ok(draft.includes('q.privacy && q.privacy.count'));
+  assert.ok(ai.includes('if (data) return null; side.hidden = false; await getQuote();'));
+});
+
 test('wired in the editor and the page', () => {
   assert.ok(ed.includes('J.editorDraft(v, ed, {'));
   assert.ok(ed.includes('check: { spell: CHK && CHK.spell, legal: AI && AI.legal }'));
