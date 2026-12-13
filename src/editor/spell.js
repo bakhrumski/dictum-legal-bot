@@ -12,14 +12,22 @@
  * page shows the changed words and changes nothing until the person accepts.
  *
  * Price: chat units, one per SPELL_CHARS_PER_UNIT (4 000) characters, shown
- * first, run only on `confirmed: true`, refunded when nothing could be read.
+ * first, run only on `confirmed: true`, refunded when nothing could be read
+ * and also when part of the document was not read (as the analysis).
  * The free rule check (part A) runs in the page (public/js/doc-check.js).
+ *
+ * F2c (2026-12-12): the paragraphs of the requisites block and signature lines are not sent (they are not
+ * spell-checked: `withheld` in the reply counts them), the parties' names read from the document and the
+ * person's own words (`hide`) go as [TOMON_n] / [SHAXS_n] / [MAXFIY_n] and come back as written (the request's
+ * redaction), a paragraph longer than a batch is not sent cut, and a "Maxfiy hujjat" is not sent
+ * to DeepSeek (src/privacy/doc-privacy.js; EDITOR_PRIVACY=off: as before).
  *
  *   POST /api/editor/docs/:id/spell/quote   { units, chars, remaining, remainingAfter, fits }
  *   POST /api/editor/docs/:id/spell { confirmed: true }  -> { paragraphs: [{ i, text, fixed, changes }], dropped, failed }
  */
 
 const privacy = require('../privacy/crypto');
+const docPrivacy = require('../privacy/doc-privacy');
 const access = require('./access');
 const check = require('../../public/js/doc-check.js');
 const cheerio = require('cheerio');
@@ -65,17 +73,22 @@ function vet(orig, fixed) {
   return { ok: true, changes };
 }
 
-function batches(paras) {
+function batches(paras, skip = null) {
   const out = []; let cur = [], n = 0;
   paras.forEach((t, i) => {
+    if (skip && skip.has(i)) return; // F2c: a withheld paragraph is not sent
+    // a paragraph longer than a batch is not sent cut: half a name at the cut is hidden by no rule, and a fix of
+    // a cut paragraph would lose its end
+    if (t.length > BATCH_CHARS) return;
     if (cur.length && n + t.length > BATCH_CHARS) { out.push(cur); cur = []; n = 0; }
-    cur.push({ i, t: t.slice(0, BATCH_CHARS) }); n += t.length;
+    cur.push({ i, t }); n += t.length;
   });
   if (cur.length) out.push(cur);
   return out;
 }
 
-function mountEditorSpell(app, { pool, requireAuth, requireSameOrigin, requireServiceConfirm, tariffModule, callCheapAI }) {
+function mountEditorSpell(app, { pool, requireAuth, requireSameOrigin, requireServiceConfirm, tariffModule, callCheapAI, scope = () => null }) {
+  const privacyOn = () => String(process.env.EDITOR_PRIVACY || '').toLowerCase() !== 'off';
   const me = req => req.session.adminId;
   const off = () => String(process.env.EDITOR || '').toLowerCase() === 'off' || String(process.env.EDITOR_SPELL || '').toLowerCase() === 'off';
   const guard = fn => async (req, res) => {
@@ -108,7 +121,8 @@ function mountEditorSpell(app, { pool, requireAuth, requireSameOrigin, requireSe
     const rem = staff ? null : await remaining(me(req));
     res.json({ service: 'chat', units: d.units, chars: d.chars, paragraphs: d.paras.length, perUnit: PER_UNIT(),
       fits: d.chars <= MAX_CHARS(), maxChars: MAX_CHARS(), unlimited: staff,
-      remaining: rem, remainingAfter: rem == null ? null : Math.max(0, rem - d.units), enough: rem == null || rem >= d.units });
+      remaining: rem, remainingAfter: rem == null ? null : Math.max(0, rem - d.units), enough: rem == null || rem >= d.units,
+      privacy: privacyOn(), confidential: d.row.confidential === true });
   }));
 
   app.post('/api/editor/docs/:id/spell', requireSameOrigin, requireAuth, requireServiceConfirm, guard(async (req, res) => {
@@ -122,9 +136,21 @@ function mountEditorSpell(app, { pool, requireAuth, requireSameOrigin, requireSe
     // chat units by size, reserved; refunded on any 4xx / 5xx reply (meterJob)
     const m = await tariffModule.meterJob(req, res, { service: 'chat', units: d.units, endpoint: '/api/editor/spell', meta: { chars: d.chars } });
     if (!m.allowed) return;
+    // F2c: what is not sent and what is hidden, set in the request's scope before the first call
+    const flat = d.paras.map(p => p.replace(/\n/gu, ' '));
+    const held = privacyOn() ? docPrivacy.withheld(flat.join('\n')).skip : new Set();
+    // the parties' names, and the words the person added to this document's list (the page sends them, as for the check)
+    const terms = privacyOn() && String(process.env.REDACT_AI || 'on').toLowerCase() !== 'off'
+      ? docPrivacy.partyTerms(flat.join('\n')).concat(docPrivacy.extraTerms(req.body && req.body.hide)) : [];
+    const st = scope();
+    if ((terms.length || d.row.confidential === true) && !(st && st.shared)) {
+      return res.status(503).json({ error: 'PRIVACY_UNAVAILABLE', quotaRefunded: true, message: "Maxfiylik qoidalarini qo'llab bo'lmadi — hujjat yuborilmadi, birlik qaytarildi." });
+    }
+    if (terms.length) st.shared.redactTerms = terms;
+    if (d.row.confidential === true) st.shared.noDeepseek = true;
     const results = [], dropped = { protected: 0, length: 0 };
     let failed = 0, read = 0;
-    for (const batch of batches(d.paras)) {
+    for (const batch of batches(d.paras, held)) {
       let rows = null;
       try {
         const r = await callCheapAI([{ role: 'system', text: PROMPT }, { role: 'user', text: JSON.stringify(batch) }],
@@ -143,7 +169,12 @@ function mountEditorSpell(app, { pool, requireAuth, requireSameOrigin, requireSe
       }
     }
     if (!read) return res.status(502).json({ error: 'SPELL_UNREADABLE', quotaRefunded: true, message: "AI javobini o'qib bo'lmadi — birlik qaytarildi. Qayta urinib ko'ring." });
-    res.json({ units: d.units, paragraphs: results.sort((a, b) => a.i - b.i), checked: read, failed, dropped });
+    // a document not read whole is not the service (as the analysis, src/editor/analysis.js):
+    // the fixes found are shown, the paragraphs not read are named, and the units go back
+    const refund = failed > 0 && typeof tariffModule.refundUsage === 'function' ? tariffModule.refundUsage(res, 'editor_partial_read') : {};
+    // named, never dropped in silence: the paragraphs that were not sent (withheld; longer than a batch)
+    const tooLong = d.paras.filter((t, i) => !held.has(i) && t.length > BATCH_CHARS).length;
+    res.json({ units: refund.quotaRefunded ? 0 : d.units, paragraphs: results.sort((a, b) => a.i - b.i), checked: read, failed, dropped, withheld: held.size, tooLong, confidential: d.row.confidential === true, ...refund });
   }));
 }
 

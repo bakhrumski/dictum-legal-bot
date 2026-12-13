@@ -16,7 +16,7 @@
  *   DELETE /api/interviews/:id/audio                    delete the audio now (the transcript stays)
  */
 
-const multer = require('multer');
+const multer = require('../utils/upload-multer');
 const store = require('./store');
 
 const off = () => String(process.env.INTERVIEWS || '').toLowerCase() === 'off';

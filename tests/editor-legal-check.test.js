@@ -234,7 +234,7 @@ const idOfLine = (marked, needle) => { const line = marked.split('\n').find(l =>
 
   await test('wiring: the route reads through legal-check; a partial reading is named and its units released; no part read is 502', () => {
     const route = read('src', 'editor', 'analysis.js'), server = read('src', 'api', 'server.js');
-    assert.ok(server.includes("check: (text, { adminId = null, langHint = null } = {}) => require('../editor/legal-check').check(text, { callAI, adminId, langHint, endpoint: '/api/editor/analysis' })"));
+    assert.ok(/check: \(text, \{[^}]*\} = \{\}\) => require\('\.\.\/editor\/legal-check'\)\.check\(text, \{ callAI, adminId, langHint, [^}]*endpoint: '\/api\/editor\/analysis' \}\)/u.test(server));
     assert.ok(!/mountEditorAnalysis\([^)]*digestLongDocument/su.test(server.slice(server.indexOf("require('../editor/analysis').mountEditorAnalysis"), server.indexOf("require('../editor/spell')"))), 'no digest in the editor\'s check');
     assert.ok(route.includes('if (!result || !result.coverage || result.coverage.read === 0) {') && route.includes("error: 'ANALYSIS_UNREADABLE'"));
     assert.ok(route.includes("const partial = result.coverage.unread.length > 0;") && route.includes("tariffModule.refundUsage(res, 'editor_partial_read')"));

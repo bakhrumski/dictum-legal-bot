@@ -69,7 +69,19 @@ function createEditorStore({ db }) {
     const row = opened(await own(id, ownerId));
     if (!row) return null;
     return { id: row.id, title: row.title, source: row.source, html: row.html, chars: row.chars, revision: row.revision,
-      importNotes: row.import_notes || null, createdAt: row.created_at, updatedAt: row.updated_at, role: row.my_role, ownerId: row.owner_id };
+      importNotes: row.import_notes || null, createdAt: row.created_at, updatedAt: row.updated_at, role: row.my_role, ownerId: row.owner_id,
+      confidential: row.confidential === true };
+  }
+
+  /**
+   * F2c: "Maxfiy hujjat" - the owner's switch (migration 052). While on, the editor's AI services for this
+   * document do not go to DeepSeek. The text and its revision do not change. -> { confidential } or null.
+   */
+  async function setConfidential(id, adminId, on) {
+    const row = await own(id, adminId, db, false, 'manage');
+    if (!row) return null;
+    await db.query('UPDATE doc_editor_documents SET confidential = $2 WHERE id = $1', [row.id, on === true]);
+    return { confidential: on === true };
   }
 
   async function addVersion(c, docId, html, { kind, label = null, by = null }) {
@@ -161,7 +173,7 @@ function createEditorStore({ db }) {
     await db.query('UPDATE doc_editor_documents SET ystate = $2 WHERE id = $1', [id, privacy.sealBytes(Buffer.from(bytes), yAad(id))]);
   }
 
-  return { list, create, get, save, versions, versionHtml, nameVersion, restore, remove, liveState, saveLiveState };
+  return { list, create, get, setConfidential, save, versions, versionHtml, nameVersion, restore, remove, liveState, saveLiveState };
 }
 
 /** Account deletion (src/services/account-deletion.js): the person's documents and their versions go. */

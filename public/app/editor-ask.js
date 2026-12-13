@@ -18,6 +18,7 @@
       noPlace: 'Joyi hujjatda topilmadi — izoh qilib bo‘lmaydi', chats: 'Suhbatlarda ochish', newQ: 'Yangi suhbat',
       wait: 'Javob tayyorlanmoqda…', cut: 'Javob uzildi — qayta yuboring.', readonly: 'Bu hujjatga faqat o‘qish huquqingiz bor: javobni matnga qo‘shib bo‘lmaydi.',
       costTitle: 'Narx', costOk: 'Tasdiqlash', costNo: 'Bekor', ask: 'Shu joy haqida so‘rash',
+      confNote: 'Bu hujjat maxfiy deb belgilangan. «So‘rash» oddiy javob zanjiridan o‘tadi (birinchi provayder — DeepSeek), shuning uchun bu hujjatda o‘chirilgan. Huquqiy tekshiruv, normalar va imlo DeepSeek’siz ishlaydi.',
       q: 'Hujjatdagi quyidagi joy haqida savol:\n«{quote}»\n\nSavol: {q}' },
     ru: { btn: 'Спросить', title: 'Спросить об этом месте', ph: 'Например: чем этот пункт рискован для меня?', send: 'Отправить',
       ctx: 'Контекст', whole: 'Весь документ', pickHint: 'Выделите пункт в тексте — вопрос будет о нём.',
@@ -26,6 +27,7 @@
       noPlace: 'Место в документе не найдено — комментарий не добавить', chats: 'Открыть в диалогах', newQ: 'Новый диалог',
       wait: 'Готовим ответ…', cut: 'Ответ прервался — отправьте ещё раз.', readonly: 'У вас доступ только для чтения: ответ нельзя вставить в текст.',
       costTitle: 'Цена', costOk: 'Подтвердить', costNo: 'Отмена', ask: 'Спросить об этом месте',
+      confNote: 'Документ помечен как конфиденциальный. «Спросить» идёт через обычную цепочку ответа (первый провайдер — DeepSeek), поэтому в этом документе отключено. Правовая проверка, нормы и орфография работают без DeepSeek.',
       q: 'Вопрос о следующем месте документа:\n«{quote}»\n\nВопрос: {q}' }
   };
   function s(k, v) { var d = S[J.lang] || S.uz, x = d[k] !== undefined ? d[k] : S.uz[k]; if (v) Object.keys(v).forEach(function (n) { x = x.split('{' + n + '}').join(v[n]); }); return x; }
@@ -43,8 +45,18 @@
     var chat = { id: null, history: [] };
     try { chat.id = localStorage.getItem(KEY) || null; } catch (e) { /* this browser only */ }
     var ctx = null, busy = false, ctrl = null;
+    /* F2c: a "Maxfiy hujjat" is not asked about here - the question goes through the ordinary answer chain
+       (/api/legal-chat, DeepSeek first), which this switch does not reach; said plainly, nothing is sent */
+    var confOn = function () { return !!(o.conf && o.conf.on); };
+    if (o.conf) o.conf.subs.push(function () { if (!side.hidden && !busy && document.body.contains(side)) draw(); });
 
     function draw() {
+      if (confOn()) {
+        side.innerHTML = '<div class="ed-sh"><b>' + esc(s('title')) + '</b><button type="button" class="ed-x" data-a="close" aria-label="×">×</button></div>' +
+          '<div class="note ea-conf">' + J.icon('lock') + '<span>' + esc(s('confNote')) + '</span></div>';
+        $('[data-a=close]', side).onclick = function () { side.hidden = true; };
+        return;
+      }
       side.innerHTML = '<div class="ed-sh"><b>' + esc(s('title')) + '</b><button type="button" class="ed-x" data-a="close" aria-label="×">×</button></div>' +
         '<div class="ea-ctx"><span class="kicker">' + esc(s('ctx')) + '</span><p class="ea-q"></p></div>' +
         '<div class="ea-thread"></div>' +
@@ -105,7 +117,7 @@
     }
 
     async function send(confirmedJob) {
-      if (busy) return;
+      if (busy || confOn()) return;
       var ta = $('textarea', side), q = (ta.value || '').trim();
       if (!q) { ta.focus(); return; }
       busy = true;

@@ -690,6 +690,43 @@ Known state of the suites (Sept 2026):
   given FK 540 by the corpus search; the norms request about 1 s and one call ($0.002). Not checked: the production
   corpus and its embeddings (locally the search was text-only), legal aptness of a quote, the GPT-6 fallback.
   The contract review agent keeps its own `law` step. `tests/editor-norms.test.js`, `tests/editor-norms.db.test.js`.
+- F2c of the focus design (2026-12-12, design §6 items 1-4): what of a contract does not leave for an AI provider
+  when the editor works on it - `src/privacy/doc-privacy.js`, rules only, no AI. (1) The requisites block (a
+  heading such as "Tomonlarning rekvizitlari" / "Адреса и реквизиты сторон" - not a clause that names requisites -
+  up to the next numbered section or annex, at most 80 lines) and loose signature lines are WITHHELD: the reader
+  (`legal-check.check(text, { skip })`) sends one mark where they stood, tells the model the section exists, and
+  still counts a finding's occurrence over the WHOLE document (the page has those lines). (2) The parties' names
+  read from the document - the name beside a legal form, short or written in full, on either side; the people who
+  sign ("direktor … nomidan", "в лице …", a sole trader) - and the person's own words (`hide`, <= 20) go as
+  `[TOMON_n]` / `[SHAXS_n]` / `[MAXFIY_n]` through the request's redaction (`usageLedger.current().shared.redactTerms`,
+  read by the wrapper of `src/privacy/redact.js`) and come back as written. A company's name is hidden INSIDE its
+  quotes (`"[TOMON_1]" MChJ`): a hidden value never holds a quote mark, a backslash or a line break (`jsonSafe`) -
+  put back into a JSON answer, a quoted name broke the JSON (found by the routes test). Two words or more: anywhere,
+  any case; one word of 6+ letters: as written (`exact`), any case between quotes; shorter: only between quotes
+  (`quoted`). A term of 5+ characters may carry an ending ("MChJning", "Valiyevga", "Комбината") that stays outside
+  the placeholder. (3) A text that is SHORTENED before it is sent (the outline's clause openings, the norms
+  request's clause and issue) has its names replaced first (`withRedaction.text`, passed as `hideText`): cut first,
+  half a name goes out and no rule hides it; the norms' corpus search (an embedding provider outside the
+  redaction) gets no name and no placeholder. (4) The quote (`POST .../analysis/quote { hide, sendRequisites }`)
+  returns `privacy` - the values that will be replaced, by kind, the withheld block with its size and last line -
+  and the page shows it ABOVE the price ("Yuborishdan oldin yashiriladi: N ta ma'lumot", the list, a box to add a
+  word - kept per document in `localStorage jai-ed-hide-<id>` - and "Bu bo'limni ham tekshirish", the person's way
+  out when the block was read wrongly; its account and tax numbers are then hidden by the standing rules, which
+  now also read them written in groups after their word). The run stores what it hid with the result
+  (`result.privacy`: counts, the block, the terms - the norms request hides the same); a request whose scope is
+  missing is refused (503 `PRIVACY_UNAVAILABLE`), never sent plain. (5) "Maxfiy hujjat" (migration 052
+  `doc_editor_documents.confidential`, `PUT /api/editor/docs/:id/confidential`, owner only, told to the live
+  session): the check, its norms and AI spelling set `shared.noDeepseek` for that request - the lane's next
+  provider answers; the side chat "So'rash" goes through `/api/legal-chat`, which this switch does not reach, so
+  for such a document it is OFF with the reason said (connecting it needs the owner's consent to change the answer
+  chain). AI spelling (`src/editor/spell.js`): requisites paragraphs not sent, the parties' names hidden, and a
+  paragraph over 5 000 characters is no longer sent cut. `EDITOR_PRIVACY=off`: as before F2c. Live (local server,
+  DeepSeek, the synthetic lease): 13 s, 12 of 12 findings placed, the ledger's calls carry TOMON / SHAXS / MAXFIY
+  counts, no finding about a token or the withheld block, no "requisites missing"; with the switch on no row went
+  to DeepSeek. Not recognised (said on the page: "the list is what is hidden"): a company written without quotes,
+  a surname alone, a name split by a sentence end across two line units. Not checked: the GPT-6 / Gemini path of a
+  confidential document with live keys, real contracts. `tests/doc-privacy.test.js`,
+  `tests/editor-privacy.db.test.js`.
 - "Hujjatlarim" (2026-10-29, owner: every uploaded document stays for later
   actions until the person deletes it; migration 029): `document_scans` is the
   person's library - a text Word/PDF read by `/api/analyze/extract` (it now

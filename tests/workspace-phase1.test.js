@@ -371,6 +371,7 @@ function transactionalPool(handler) {
       '20261110_049_matter_client_files.sql',
       '20261110_050_doc_digests.sql',
       '20261204_051_free_daily.sql',
+      '20261212_052_doc_editor_confidential.sql',
     ]);
     assert.strictEqual(stripOuterTransaction('BEGIN;\nSELECT 1;\nCOMMIT;'), 'SELECT 1;');
   });

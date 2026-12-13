@@ -53,6 +53,30 @@ async function test(name, fn) {
     assert.match(html, /&lt;b&gt;x&lt;\/b&gt;/u, 'text is text, never markup');
   });
 
+  await test('a library document opens with its tables as tables and each clause as its own paragraph', () => {
+    const text = [
+      'IJARA SHARTNOMASI',
+      '1. Taraflar',
+      'Ijarachi va ijaraga beruvchi',
+      '2. Shartnoma predmeti',
+      '- birinchi band',
+      '- ikkinchi band',
+      "⟦Jadval 1 · sarlavha⟧ № ¦ Bajariladigan ish ¦ Muddat",
+      "⟦Jadval 1 · bo'lim⟧ Sotuv jarayoni",
+      "⟦Jadval 1 · 1-qator · Sotuv jarayoni⟧ ⟨№⟩ 1 ¦ ⟨Bajariladigan ish⟩ Reja <tuzish> ¦ ⟨Muddat⟩ 2027-yil, mart",
+      "⟦Jadval 1 · 2-qator · Sotuv jarayoni⟧ ⟨№⟩ 2 ¦ ⟨Bajariladigan ish⟩ ⟨bo'sh⟩ ¦ ⟨Muddat⟩ ⟨↑ 2027-yil, mart⟩",
+      "⟦Jadval 2 · 1-qator⟧ ⟨1-ustun⟩ ⟨bo'sh⟩ ⟨qator bo'sh⟩",
+      'Imzolar',
+    ].join('\n');
+    const html = textToHtml(text);
+    assert.ok(!/Jadval|sarlavha|qator|¦|⟦|⟨/u.test(html), html);
+    assert.match(html, /^<p>IJARA SHARTNOMASI<\/p><p>1\. Taraflar<br>Ijarachi va ijaraga beruvchi<\/p><p>2\. Shartnoma predmeti<\/p><p>- birinchi band<\/p><p>- ikkinchi band<\/p>/u, html);
+    assert.match(html, /<table><tbody><tr><th>№<\/th><th>Bajariladigan ish<\/th><th>Muddat<\/th><\/tr><tr><td colspan="3"><strong>Sotuv jarayoni<\/strong><\/td><\/tr><tr><td>1<\/td><td>Reja &lt;tuzish&gt;<\/td><td>2027-yil, mart<\/td><\/tr><tr><td>2<\/td><td><\/td><td>2027-yil, mart<\/td><\/tr><\/tbody><\/table>/u, html);
+    assert.strictEqual((html.match(/<table>/gu) || []).length, 2, 'two tables stay two tables');
+    assert.match(html, /<\/table><p>Imzolar<\/p>$/u);
+    assert.strictEqual(cleanHtml(html), html, 'the editor keeps every tag it gets');
+  });
+
   await test('a Word file opens with its headings, bold, lists and tables; what it cannot keep is named; a scan or a .doc is refused', async () => {
     const src = '<h1 style="text-align: center">ТАРТИБ</h1><p style="text-align: justify">Oddiy <strong>qalin</strong> matn</p><ol><li>birinchi</li><li>ikkinchi</li></ol><table><tr><td>A</td><td>B</td></tr></table>';
     const buf = await htmlToDocx(src, { title: 'Sinov' });
