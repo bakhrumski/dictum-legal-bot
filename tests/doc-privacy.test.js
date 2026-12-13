@@ -339,8 +339,10 @@ test('page: the list stands above the price; only the person\'s words and their 
   const css = read('public/app/app.css');
   assert.ok(/\.ed-pv-i\{[^}]*background:var\(--accent-soft\)/u.test(css), 'light blue only');
   assert.ok(!/var\(--ink\)/u.test(css), '--ink is not defined in the app');
+  // the cache is busted at least this far (a later change may bump it again)
   for (const [file, v] of [['app.css', 60], ['editor.js', 15], ['editor-ai.js', 9], ['editor-check.js', 4], ['editor-ask.js', 2]]) {
-    assert.ok(new RegExp(`${file.replace('.', '\\.')}\\?v=${v}"`).test(read('public/app/index.html')), file);
+    const m = read('public/app/index.html').match(new RegExp(`/app/${file.replace('.', '\\.')}\\?v=(\\d+)"`));
+    assert.ok(m && Number(m[1]) >= v, file);
   }
 });
 
