@@ -475,6 +475,9 @@ var data = null, quote = null, quoteErr = null, busy = false, versioned = false,
       el: side,
       open: function () { side.hidden = false; if (data || busy) return; if (!loaded) loadLast(); else if (!quote) { quoteErr = null; getQuote(); } },
       hide: function () { side.hidden = true; },
+      /** M1 (editor-draft.js): the legal check's price (free to ask), then the run the person pressed for;
+          the run sizes the document again and shows the new price instead if it grew (confirmRun) */
+      legal: o.canRun ? { quote: async function () { if (data) return null; side.hidden = false; await getQuote(); return quoteErr ? null : quote; }, run: function () { side.hidden = false; return confirmRun(); } } : null,
       /** F1b: findings still open (not accepted, rejected or already in the text) */
       count: function () {
         if (!data) return 0;
