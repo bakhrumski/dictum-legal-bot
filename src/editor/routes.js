@@ -15,6 +15,7 @@
  *   GET    /api/editor/docs/:id/versions            | GET .../versions/:n  (its html)
  *   POST   /api/editor/docs/:id/versions { label }  | POST .../versions/:n/restore
  *   GET    /api/editor/docs/:id/export.docx         a real .docx (src/drafting/html-to-docx.js), open comments as Word comments
+ *   GET    /api/editor/docs/:id/export.pdf          a real .pdf (src/editor/pdf.js), A4, page numbers
  *   GET    /api/editor/docs/:id/comments            threads (D2, src/editor/comments.js)
  *   POST   /api/editor/docs/:id/comments { body, quote, parentId }  -> { id } (the page marks the words with it)
  *   PATCH  /api/editor/docs/:id/comments/:cid { body?, resolved? }
@@ -25,7 +26,7 @@
 
 const os = require('os');
 const fs = require('fs');
-const multer = require('multer');
+const multer = require('../utils/upload-multer');
 const { createEditorStore } = require('./store');
 const { createCommentStore } = require('./comments');
 const { createSharing } = require('./sharing');
@@ -41,6 +42,8 @@ const upload = multer({
     cb(ok ? null : Object.assign(new Error('Word (.docx), PDF yoki .txt fayl kerak.'), { status: 415 }), ok);
   },
 });
+
+const PDF_MAX_HTML = 400 * 1024;
 
 const IMPORT_ERRORS = {
   scanned: "Bu faylda matn qatlami yo'q (skan). Avval «Hujjatlarim»da OCR qiling, keyin muharrirda oching.",
@@ -111,6 +114,16 @@ function mountEditorRoutes(app, { pool, requireAuth, requireSameOrigin, extractF
     // a one-person save while others are live: they reload from it (no hidden overwrite either way)
     if (!isLive && typeof b.html === 'string' && hub() && hub().people(req.params.id)) await hub().close(req.params.id, { code: 4000 });
     if (typeof b.title === 'string' && hub()) hub().broadcast(req.params.id, { type: 'title', title: String(b.title).slice(0, 200) });
+    res.json(out);
+  }));
+
+  // F2c: "Maxfiy hujjat" - the owner's switch; the people in a live session see it change
+  app.put('/api/editor/docs/:id/confidential', requireSameOrigin, requireAuth, guard(async (req, res) => {
+    if (typeof (req.body && req.body.on) !== 'boolean') return res.status(400).json({ error: 'on', message: 'on: true yoki false.' });
+    const out = await store.setConfidential(req.params.id, me(req), req.body.on);
+    if (!out) return notFound(res);
+    logAudit(req, out.confidential ? 'editor.confidential_on' : 'editor.confidential_off', 'editor_document', null);
+    if (hub()) hub().broadcast(req.params.id, { type: 'confidential', on: out.confidential });
     res.json(out);
   }));
 
@@ -199,6 +212,27 @@ function mountEditorRoutes(app, { pool, requireAuth, requireSameOrigin, extractF
     const file = `${d.title.replace(/[\\/:*?"<>|]+/gu, ' ').trim().slice(0, 120) || 'hujjat'}.docx`;
     res.set('Content-Type', DOCX_MIME);
     res.set('Content-Disposition', `attachment; filename="hujjat.docx"; filename*=UTF-8''${encodeURIComponent(file)}`);
+    res.send(buf);
+  }));
+
+  // M2: a real PDF file (src/editor/pdf.js), the same everywhere, in place of the browser's print dialog.
+  // It is laid out in this process, so a very long document (about 100 pages and more) and a third build at
+  // the same time are refused; the page then opens the print dialog as before.
+  let pdfBuilds = 0;
+  app.get('/api/editor/docs/:id/export.pdf', requireAuth, guard(async (req, res) => {
+    const d = await store.get(req.params.id, me(req));
+    if (!d) return notFound(res);
+    if (String(d.html || '').length > PDF_MAX_HTML) return res.status(413).json({ error: 'TOO_LARGE', message: "Hujjat PDF uchun juda katta. Word (.docx) sifatida yuklab oling yoki chop etish oynasidan saqlang." });
+    if (pdfBuilds >= 2) return res.status(503).json({ error: 'BUSY', message: "Hozir PDF tayyorlanmoqda, birozdan keyin qayta urinib ko'ring." });
+    const { htmlToPdf, PDF_MIME } = require('./pdf');
+    pdfBuilds++;
+    let buf;
+    try {
+      buf = await htmlToPdf(d.html, { title: d.title, pageNumbers: true, lang: /[Ѐ-ӿ]/u.test(d.html) && !/[A-Za-z]{4}/u.test(d.html.replace(/<[^>]+>/gu, '')) ? 'ru' : 'uz' });
+    } finally { pdfBuilds--; }
+    const file = `${d.title.replace(/[\\/:*?"<>|]+/gu, ' ').trim().slice(0, 120) || 'hujjat'}.pdf`;
+    res.set('Content-Type', PDF_MIME);
+    res.set('Content-Disposition', `attachment; filename="hujjat.pdf"; filename*=UTF-8''${encodeURIComponent(file)}`);
     res.send(buf);
   }));
 }

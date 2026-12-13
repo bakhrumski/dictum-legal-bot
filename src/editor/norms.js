@@ -126,9 +126,19 @@ function candidates(result) {
  *     | { state: 'unverified', why: 'no_source' | 'not_supported' }
  * `differs`: the verified article is not one the finding itself names (it came from the search).
  */
-async function verify(result, { callAI, articles, retrieve = null, citator = null, lang = 'uz', adminId = null, endpoint = '/api/editor/analysis/norms' } = {}) {
+async function verify(result, { callAI, articles, retrieve = null, citator = null, lang = 'uz', adminId = null, endpoint = '/api/editor/analysis/norms', hideText = null } = {}) {
   if (typeof callAI !== 'function' || typeof articles !== 'function') throw new TypeError('norms.verify needs callAI and articles');
-  const all = candidates(result);
+  // F2c: a finding names the parties. What leaves here is shortened (the clause, the issue, the search words), and
+  // a text cut before its names are replaced would send half a name - so each is replaced first (hideText: the
+  // request's own redaction), cut after. The corpus search gets no name at all: a placeholder is no search word,
+  // and its words go to an embedding provider outside the redaction.
+  const hide = async t => (typeof hideText === 'function' ? hideText(String(t || '')) : String(t || ''));
+  const all = [];
+  for (const c of candidates(result)) {
+    const [text, line] = await Promise.all([hide(c.text), hide(c.line)]);
+    // the act and the article are read from the finding's own words (nothing in them is ever hidden)
+    all.push({ ...c, own: c.text, text, line, query: text.replace(/\[[A-Z]+_\d+\]/gu, ' ').replace(/\s+/gu, ' ').trim() });
+  }
   const list = all.slice(0, LIMITS.findings);
   const byId = {};
   const summary = { state: 'done', checked: list.length, verified: 0, unverified: 0, left: all.slice(LIMITS.findings).filter(f => f.cites).length, byId };
@@ -138,8 +148,8 @@ async function verify(result, { callAI, articles, retrieve = null, citator = nul
   const sources = [];
   let fallbacks = 0;
   for (const [i, f] of list.entries()) {
-    const named = namedArticles(f.text);
-    const hint = detectLawHint(f.text);
+    const named = namedArticles(f.own);
+    const hint = detectLawHint(f.own);
     let found = [], via = 'named';
     if (hint && named.length) {
       // the article the finding names, whole (its parts joined in order)
@@ -150,7 +160,7 @@ async function verify(result, { callAI, articles, retrieve = null, citator = nul
     if (!found.length && typeof retrieve === 'function' && fallbacks < LIMITS.fallback) {
       fallbacks += 1; via = 'search';
       let rows = [];
-      try { const res = await retrieve(cut(f.text, 220)); rows = (res && res.chunks) || []; } catch (_) { rows = []; }
+      try { const res = await retrieve(cut(f.query, 220)); rows = (res && res.chunks) || []; } catch (_) { rows = []; }
       const seen = new Set();
       for (const ch of rows) {
         const text = cut(ch.chunk_text, LIMITS.sourceChars);

@@ -23,7 +23,7 @@ const OCR_TIMEOUT_MS = Number(process.env.OCR_TIMEOUT_MS) || 90000;
  *                                  riskItems, missingClauses, complianceIssues, strengths }
  */
 
-const multer = require('multer');
+const multer = require('../utils/upload-multer');
 const voicelab = require('../ai/voicelab');
 const scanLimits = require('./scan-limits');
 const scanStore = require('./scan-store');

@@ -1,6 +1,6 @@
 'use strict';
 
-const multer = require('multer');
+const multer = require('../utils/upload-multer');
 const os = require('os');
 const fs = require('fs');
 const { initTemplatesTable, dbListTemplates, dbListTemplatesAll, dbGetTemplate, dbGetTemplateAny,

@@ -86,22 +86,77 @@ function textOf(html) {
 
 const esc = s => String(s).replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;');
 
-/** Plain text (a library document, a text PDF) -> paragraphs; page and table marks of our readers removed. */
+// One table row of our DOCX reader (src/ocr/docx-text.js):
+//   ⟦Jadval 2 · sarlavha⟧ № ¦ Ish ¦ Muddat            (header rows joined by ⟨/⟩)
+//   ⟦Jadval 2 · bo'lim⟧ Sotuv jarayoni                  (a section across the table)
+//   ⟦Jadval 2 · 4-qator · Sotuv⟧ ⟨№⟩ 5 ¦ ⟨Ish⟩ … ¦ ⟨Muddat⟩ ⟨↑ mart⟩
+const TABLE_LINE = /^⟦Jadval (\d+) · ([^⟧\n]*)⟧ ?(.*)$/u;
+const EMPTY_CELL = /^⟨(bo'sh|bo‘sh)⟩$/u;
+
+/** A cell's value without the reader's label, merge and empty marks. */
+function cellValue(raw) {
+  let v = String(raw || '').trim().replace(/^⟨[^⟩\n]*⟩ ?/u, '');
+  if (EMPTY_CELL.test(v)) return '';
+  const merged = /^⟨↑ ?([^⟩\n]*)⟩$/u.exec(v);
+  if (merged) v = merged[1];
+  return v.replace(/[⟦⟧⟨⟩]/gu, '').trim();
+}
+
+/** The table rows of one ⟦Jadval N⟧ run -> a <table> (header cells as <th>). */
+function tableHtml(rows) {
+  const parsed = rows.map(({ kind, rest }) => {
+    if (/^sarlavha$/u.test(kind)) return rest.split(' ⟨/⟩ ').map(r => ({ head: true, cells: r.split(' ¦ ').map(cellValue) }));
+    if (/^bo['‘]lim$/u.test(kind)) return [{ section: cellValue(rest) }];
+    const cells = rest.replace(/ ?⟨qator bo['‘]sh⟩$/u, '').split(' ¦ ').map(cellValue);
+    return [{ cells }];
+  }).flat();
+  const cols = Math.max(1, ...parsed.map(r => (r.cells ? r.cells.length : 1)));
+  const trs = parsed.map(r => {
+    if (r.section != null) return `<tr><td colspan="${Math.min(cols, 99)}"><strong>${esc(r.section)}</strong></td></tr>`;
+    const tag = r.head ? 'th' : 'td';
+    const cells = r.cells.concat(Array(cols - r.cells.length).fill(''));
+    return `<tr>${cells.map(c => `<${tag}>${c ? esc(c) : ''}</${tag}>`).join('')}</tr>`;
+  });
+  return `<table><tbody>${trs.join('')}</tbody></table>`;
+}
+
+// a line that starts a clause of its own: "1.", "2.3.", "1)", "а)", "a)", "-", "•", "§ 4", "5-modda"
+const NEW_CLAUSE = /^(\d{1,3}(\.\d{1,3})*[.)]\s|[\p{Ll}]\)\s|[-–—•▪·]\s|§\s?\d|\d{1,3}-(modda|band|bob|bo['‘]lim)\b|(\d{1,3}-)?(MODDA|BOB)\b|Статья\s\d|Глава\s\d)/u;
+// a heading in capitals ("IJARA SHARTNOMASI", "ДОГОВОР АРЕНДЫ"): at least two capital letters, no small ones
+const CAPS_LINE = t => /\p{Lu}.*\p{Lu}/u.test(t) && !/\p{Ll}/u.test(t) && t.length <= 160;
+
+/**
+ * Plain text (a library document, a text PDF) -> paragraphs; page marks of
+ * our readers removed, and the tables of our DOCX reader turned back into
+ * tables (they used to show as "Jadval 1 · sarlavha № ¦ ..." text). A
+ * numbered clause, a dash item or a heading in capitals starts its own
+ * paragraph instead of joining the one above with a line break.
+ */
 function textToHtml(text) {
   const lines = String(text || '').replace(/\r\n?/gu, '\n')
     .replace(/^\s*=== PAGE \d+ ===\s*$/gmu, '')
     .replace(/\[Sahifa \d+\]/gu, '')
     .split('\n');
-  const out = [];
-  let para = [];
+  const out = []; let para = []; let table = null;
   const flush = () => { if (para.length) { out.push(`<p>${para.map(esc).join('<br>')}</p>`); para = []; } };
+  const endTable = () => { if (table) { out.push(tableHtml(table.rows)); table = null; } };
   for (const l of lines) {
-    const t = l.replace(/[⟦⟧⟨⟩]/gu, '').trim();
+    const row = TABLE_LINE.exec(l.trim());
+    if (row) {
+      flush();
+      if (table && table.n !== row[1]) endTable();
+      if (!table) table = { n: row[1], rows: [] };
+      table.rows.push({ kind: row[2].replace(/ · .*$/u, '').trim(), rest: row[3] || '' });
+      continue;
+    }
+    endTable();
+    const t = l.replace(/⟦[^⟧\n]*⟧ ?/gu, '').replace(/[⟦⟧⟨⟩]/gu, '').trim();
     if (!t) { flush(); continue; }
+    if (NEW_CLAUSE.test(t) || CAPS_LINE(t)) flush();
     para.push(t);
-    if (/[.;:!?»"]$/u.test(t)) flush();
+    if (/[.;:!?»"]$/u.test(t) || CAPS_LINE(t)) flush();
   }
-  flush();
+  flush(); endTable();
   return out.join('') || '<p></p>';
 }
 

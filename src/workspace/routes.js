@@ -2,7 +2,7 @@
 
 const crypto = require('crypto');
 const express = require('express');
-const multer = require('multer');
+const multer = require('../utils/upload-multer');
 const { extractUploadText } = require('./extract-text');
 const documentJob = require('../rag/document-job');
 const { WorkspaceError, sendWorkspaceError } = require('./errors');

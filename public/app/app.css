@@ -869,7 +869,7 @@ textarea.inp{height:auto;min-height:96px;padding:10px 13px;resize:vertical;line-
 .ed-more{align-self:flex-start;font-size:13px;margin:2px 0 10px;padding:4px 0}
 .ed-ai-part{font-size:13px;line-height:1.45;margin:0 0 10px}
 .ed-flag{font-size:12.5px;color:var(--muted)}
-.ed-flag:hover{color:var(--ink)}
+.ed-flag:hover{color:var(--fg)}
 .ed-flagged{font-size:12.5px}
 .ed-ai-unv{font-size:12.5px;line-height:1.4;margin:4px 0 0}
 /* F2a: the verified norm under a finding - the act and article as a lex.uz link, its status, the act's own words */
@@ -880,7 +880,7 @@ textarea.inp{height:auto;min-height:96px;padding:10px 13px;resize:vertical;line-
 .ed-norm-st{color:var(--muted);white-space:nowrap}
 .ed-norm-st.ok{color:var(--ok)}
 .ed-norm-st.w,.ed-norm-w{color:var(--warn);font-weight:500}
-.ed-norm-q{margin:5px 0 0;padding:6px 8px;border-radius:8px;background:var(--accent-soft);color:var(--ink)}
+.ed-norm-q{margin:5px 0 0;padding:6px 8px;border-radius:8px;background:var(--accent-soft);color:var(--fg)}
 .ed-norm-m,.ed-norm-w{margin:4px 0 0}
 .ed-norm-n{margin-bottom:4px}
 .ed-norm-wait{display:flex;align-items:center;gap:8px}
@@ -892,6 +892,38 @@ textarea.inp{height:auto;min-height:96px;padding:10px 13px;resize:vertical;line-
 .ed-price{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:0 0 10px;font-size:13px}
 .ed-price b{font-weight:600;font-size:14px}
 .ed-wide{width:100%}
+/* F2c: what does not leave for the AI - shown above the price (editor-ai.js). Hidden values on light blue only. */
+.ed-pv{margin:0 0 12px;padding:0 0 10px;border-bottom:1px solid var(--line);font-size:13px;line-height:1.45}
+.ed-pv-h{display:flex;align-items:center;gap:8px;width:100%;padding:0;border:0;background:none;font:inherit;color:var(--fg);text-align:left;cursor:pointer}
+.ed-pv-h svg{width:15px;height:15px;flex:none;color:var(--muted)}
+.ed-pv-h > span:first-of-type{flex:1;font-weight:500}
+.ed-pv-c{color:var(--cta);font-size:12.5px;white-space:nowrap}
+.ed-pv-h[aria-expanded=true] .ed-pv-c{color:var(--muted)}
+.ed-pv-b{margin:8px 0 0}
+.ed-pv-g{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 6px;margin:0 0 6px}
+.ed-pv-g > .muted{flex:none;min-width:76px;font-size:12.5px}
+.ed-pv-i{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:1px 7px;border-radius:7px;background:var(--accent-soft);color:var(--fg);overflow-wrap:anywhere}
+.ed-pv-i.off{background:none;border:1px dashed var(--line);color:var(--muted)}
+.ed-pv-x{border:0;background:none;padding:0 0 0 2px;font:inherit;font-size:15px;line-height:1;color:var(--muted);cursor:pointer}
+.ed-pv-x:hover{color:var(--fg)}
+.ed-pv-add{display:flex;gap:6px;margin:8px 0 6px}
+.ed-pv-add .inp{flex:1;min-width:0;padding:6px 9px;font-size:13px}
+.ed-pv-how{margin:0;font-size:12.5px}
+.ed-pv-r{margin:8px 0 0}
+.ed-pv-r p{margin:0 0 4px}
+.ed-pv-l{display:flex;align-items:flex-start;gap:7px;cursor:pointer}
+.ed-pv-l input{margin:3px 0 0;flex:none}
+.ed-pv-l input:disabled + span{color:var(--muted)}
+.ed-pv-done{display:flex;align-items:center;gap:6px}
+.ed-pv-done svg{width:13px;height:13px;flex:none}
+.ed-conf{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;color:var(--muted);white-space:nowrap}
+.ed-conf[hidden]{display:none}
+.ed-conf svg{width:13px;height:13px}
+.ed-chk-pv{display:block;margin:0 0 8px;line-height:1.4}
+.ed-chk-held{margin:0 0 8px;font-size:12.5px}
+.ea-conf{display:flex;gap:8px;align-items:flex-start;margin:12px;line-height:1.5;font-size:13.5px}
+.ea-conf svg{width:16px;height:16px;flex:none;margin-top:2px}
+@media (max-width:900px){.ed-conf span{display:none}}
 .ed-ai-when .link{background:none;border:0;padding:0;font:inherit;color:var(--cta);cursor:pointer}
 .ed-ca .ed-sp{flex:1}
 .ed-ai-ch.ed-ai-mh{flex-wrap:nowrap;align-items:flex-start}

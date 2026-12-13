@@ -12,7 +12,8 @@
       blank: 'Bo‘sh hujjat', open: 'Word / PDF ochish', openHint: 'Word (.docx) formatlash bilan ochiladi; PDF — matn sifatida.',
       inEditor: 'Muharrirda ochish', untitled: 'Nomsiz hujjat', saving: 'Saqlanmoqda…', saved: 'Saqlandi', unsaved: 'Saqlanmadi — qayta urinilmoqda',
       stale: 'Bu hujjat boshqa oynada o‘zgartirilgan. Yo‘qotmaslik uchun saqlash to‘xtatildi.', reload: 'Qayta yuklash',
-      download: 'Yuklab olish', word: 'Word (.docx)', pdf: 'PDF (chop etish oynasi)', versions: 'Versiyalar', saveVer: 'Versiyani saqlash', verLabel: 'Versiya nomi (ixtiyoriy)',
+      conf: 'Maxfiy', confTip: 'Maxfiy hujjat: AI xizmatlari DeepSeek’ga yuborilmaydi (Tekshiruv bo‘limida o‘zgartiriladi)',
+      download: 'Yuklab olish', word: 'Word (.docx)', pdf: 'PDF', pdfFail: 'PDF faylni tayyorlab bo‘lmadi — chop etish oynasi ochildi.', versions: 'Versiyalar', saveVer: 'Versiyani saqlash', verLabel: 'Versiya nomi (ixtiyoriy)',
       restore: 'Tiklash', view: 'Ko‘rish', restoreQ: 'Shu versiya tiklansinmi? Hozirgi matn ham versiya bo‘lib saqlanadi.', restored: 'Versiya tiklandi',
       cm: { title: 'Izohlar', add: 'Izoh qo‘shish', open: 'Ochiq', done: 'Hal qilingan', ph: 'Izoh yozing…', save: 'Saqlash', cancel: 'Bekor', reply: 'Javob', replyPh: 'Javob yozing…',
         resolve: 'Hal qilindi', reopen: 'Qayta ochish', del: 'O‘chirish', edit: 'Tahrirlash', delQ: 'Izoh (javoblari bilan) o‘chirilsinmi?', pick: 'Avval izoh qilinadigan so‘zlarni belgilang.',
@@ -39,7 +40,8 @@
       blank: 'Пустой документ', open: 'Открыть Word / PDF', openHint: 'Word (.docx) открывается с форматированием; PDF — как текст.',
       inEditor: 'Открыть в редакторе', untitled: 'Документ без названия', saving: 'Сохранение…', saved: 'Сохранено', unsaved: 'Не сохранено — повторяем',
       stale: 'Документ изменён в другой вкладке. Сохранение остановлено, чтобы ничего не потерять.', reload: 'Обновить',
-      download: 'Скачать', word: 'Word (.docx)', pdf: 'PDF (окно печати)', versions: 'Версии', saveVer: 'Сохранить версию', verLabel: 'Название версии (необязательно)',
+      conf: 'Конфиденциально', confTip: 'Конфиденциальный документ: ИИ-сервисы не отправляют его в DeepSeek (меняется во вкладке «Проверка»)',
+      download: 'Скачать', word: 'Word (.docx)', pdf: 'PDF', pdfFail: 'Не удалось подготовить PDF — открыто окно печати.', versions: 'Версии', saveVer: 'Сохранить версию', verLabel: 'Название версии (необязательно)',
       restore: 'Восстановить', view: 'Просмотр', restoreQ: 'Восстановить эту версию? Текущий текст тоже сохранится как версия.', restored: 'Версия восстановлена',
       cm: { title: 'Комментарии', add: 'Добавить комментарий', open: 'Открытые', done: 'Решённые', ph: 'Напишите комментарий…', save: 'Сохранить', cancel: 'Отмена', reply: 'Ответить', replyPh: 'Напишите ответ…',
         resolve: 'Решено', reopen: 'Открыть снова', del: 'Удалить', edit: 'Изменить', delQ: 'Удалить комментарий (с ответами)?', pick: 'Сначала выделите слова для комментария.',
@@ -154,7 +156,7 @@
   J.viewEditor = async function (id) {
     J.setTitle(s('title'));
     var v = J.mount('<div class="ed-wrap"><div class="ed-top"><a class="ed-back" href="#/hujjatlarim?muharrir">' + J.icon('back') + '<span>' + esc(s('back')) + '</span></a>' +
-      '<input class="ed-title" maxlength="200" aria-label="' + esc(s('title')) + '"><span class="ed-st muted"></span><span class="ed-ppl"></span><span class="ed-sp"></span>' +
+      '<input class="ed-title" maxlength="200" aria-label="' + esc(s('title')) + '"><span class="ed-st muted"></span><span class="ed-conf" hidden>' + J.icon('lock') + '<span></span></span><span class="ed-ppl"></span><span class="ed-sp"></span>' +
       '<button class="pill sm ghost" type="button" data-a="share">' + J.icon('team') + '<span class="ed-shn">' + esc(s('sh').share) + '</span></button>' +
       // F1b: the panels' own buttons moved into the right panel's tab strip; this one brings the panel back when it is closed
       '<button class="pill sm ghost" type="button" data-a="dock" hidden>' + J.icon('check') + '<span class="ed-dockn">' + esc(J.editorCheckLabel ? J.editorCheckLabel() : s('cm').title) + '</span></button>' +
@@ -197,6 +199,17 @@
     }
     if (!document.body.contains(v)) { if (live) live.destroy(); return; }
     if (!live && doc.role !== 'owner' && doc.role) { /* a member never edits outside the live session: two copies would part */ canWrite = false; }
+    /* F2c: "Maxfiy hujjat" - the owner's switch (PUT .../confidential); the panels that send text to AI read it here
+       and are told when it changes (in this tab, or by the owner in another - the live session says so) */
+    var confTag = $('.ed-conf', v);
+    var CONF = { on: doc.confidential === true, owner: role === 'owner', subs: [],
+      apply: function (on) { CONF.on = !!on; confTag.hidden = !CONF.on; CONF.subs.forEach(function (fn) { try { fn(); } catch (e) { /* a panel that is gone */ } }); },
+      set: async function (on) {
+        var r = await J.api('/api/editor/docs/' + encodeURIComponent(id) + '/confidential', { method: 'PUT', body: { on: !!on } });
+        if (!r.ok) { J.toast(J.errMsg(r.data)); return false; }
+        CONF.apply(r.data.confidential); return true;
+      } };
+    $('span', confTag).textContent = s('conf'); confTag.title = s('confTip'); confTag.hidden = !CONF.on;
     var me = (J.S.user && (J.S.user.adminId || J.S.user.id)) || 0;
     var COLORS = ['#3D6BF2', '#1F9D63', '#C98A12', '#D9434A', '#7C4DDB', '#0E8F9C', '#C2410C'];
     var user = { name: (J.S.user && J.S.user.fullName) || 'JuristAI', color: COLORS[me % COLORS.length] };
@@ -228,6 +241,7 @@
       if (m.type === 'comments' && CM) CM.reload();
       else if (m.type === 'seed') seedIfEmpty();
       else if (m.type === 'title' && document.activeElement !== titleIn) titleIn.value = m.title;
+      else if (m.type === 'confidential') CONF.apply(m.on === true);
       else if (m.type === 'closed') { J.toast(m.code === 4003 ? SH.removed : SH.reload, 4000); J.viewEditor(id); }
     }
     if (staticView) {
@@ -381,7 +395,22 @@
     $('[data-a=dl]', v).onclick = function (e) { e.stopPropagation(); menu.hidden = !menu.hidden; };
     document.addEventListener('click', function () { menu.hidden = true; });
     $('[data-a=docx]', v).onclick = async function () { await flush(); location.href = '/api/editor/docs/' + encodeURIComponent(id) + '/export.docx'; };
-    $('[data-a=pdf]', v).onclick = async function () { await flush(); document.title = titleIn.value || 'Hujjat'; G.print(); };
+    // M2: a real PDF file from the server; if it cannot be made, the print dialog as before
+    $('[data-a=pdf]', v).onclick = async function () {
+      await flush();
+      try {
+        var r = await fetch('/api/editor/docs/' + encodeURIComponent(id) + '/export.pdf', { credentials: 'same-origin' });
+        if (!r.ok) throw new Error('pdf ' + r.status);
+        var url = URL.createObjectURL(await r.blob());
+        var a = document.createElement('a');
+        a.href = url; a.download = ((titleIn.value || '').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 120) || 'hujjat') + '.pdf';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+      } catch (e) {
+        J.toast(s('pdfFail'), 6000);
+        document.title = titleIn.value || 'Hujjat'; G.print();
+      }
+    };
     $('[data-a=del]', v).onclick = async function () {
       if (!(await J.confirm(s('delQ'), s('del')))) return;
       stopped = true; dirty = false; titleDirty = false;
@@ -434,12 +463,12 @@
     /* D4: the AI analysis panel (editor-ai.js) - one side panel at a time */
     var dockChanged = function () {}; // set by the dock below: a panel's findings changed (tab count, marks)
     if (J.editorAi) {
-      var AI = J.editorAi(v, ed, { id: id, canWrite: canWrite, canRun: canComment, flush: function () { return canWrite ? flush() : Promise.resolve(); },
+      var AI = J.editorAi(v, ed, { id: id, canWrite: canWrite, canRun: canComment, conf: CONF, flush: function () { return canWrite ? flush() : Promise.resolve(); },
         changed: function () { if (canWrite) { dirty = true; status('saving'); schedule(); } }, revision: function () { return rev; },
         onChange: function () { dockChanged(); } });
     }
     /* D5: the check panel (editor-check.js): free rules at once, AI spelling as proposals */
-    var CHK = J.editorCheck ? J.editorCheck(v, ed, { id: id, canWrite: canWrite, flush: function () { return canWrite ? flush() : Promise.resolve(); },
+    var CHK = J.editorCheck ? J.editorCheck(v, ed, { id: id, canWrite: canWrite, conf: CONF, flush: function () { return canWrite ? flush() : Promise.resolve(); },
       changed: function () { if (canWrite) { dirty = true; status('saving'); schedule(); } }, onRun: function () { dockChanged(); } }) : null;
     /* K2b: the firm's clauses (firm-kb.js): find one, put it where the cursor is */
     var KB = J.editorKb ? J.editorKb(v, ed, { id: id, canWrite: canWrite, flush: function () { return canWrite ? flush() : Promise.resolve(); },
@@ -459,7 +488,7 @@
     G.addEventListener('hashchange', function offk() { G.removeEventListener('hashchange', offk); document.removeEventListener('keydown', onKeys); });
     /* one side panel at a time: comments, AI analysis, check, firm clauses */
     /* U5b: "Shu joy haqida so'rash" (editor-ask.js): the ordinary chat chain about the selected place, 1 chat unit a question */
-    var ASK = J.editorAsk ? J.editorAsk(v, ed, { id: id, title: function () { return titleIn.value || doc.title; }, canWrite: canWrite, canComment: canComment,
+    var ASK = J.editorAsk ? J.editorAsk(v, ed, { id: id, title: function () { return titleIn.value || doc.title; }, canWrite: canWrite, canComment: canComment, conf: CONF,
       flush: function () { return canWrite ? flush() : Promise.resolve(); },
       changed: function () { if (canWrite) { dirty = true; status('saving'); schedule(); } },
       addComment: function (range, quote, body) { return CM.addFrom(range, quote, body); } }) : null;

@@ -71,10 +71,11 @@ const DOC = 'IJARA SHARTNOMASI\n1. Ijara haqi oyiga 5 000 000 so‘m.\n2. Ijarac
     assert.ok(server.includes("require('../editor/analysis').mountEditorAnalysis(app"));
     // F2b: the editor's own check reads through src/editor/legal-check.js (tests/editor-legal-check.test.js);
     // the excerpt-copying prompt stays only where analyzeDocumentText is still called
-    assert.ok(server.includes("require('../editor/legal-check').check(text, { callAI, adminId, langHint, endpoint: '/api/editor/analysis' })"));
+    assert.ok(/require\('\.\.\/editor\/legal-check'\)\.check\(text, \{ callAI, adminId, langHint, [^}]*endpoint: '\/api\/editor\/analysis' \}\)/u.test(server));
     assert.ok(/forEditor: true, endpoint: '\/api\/agent\/contract-review'/.test(server));
     const page = fs.readFileSync(path.join(__dirname, '../public/app/editor-ai.js'), 'utf8');
-    assert.ok(page.includes("body: { confirmed: true, langHint: J.lang }"), 'runs only after the price card');
+    // F2c: the run carries the person's own words to hide and their choice about the requisites block, and `confirmed`
+    assert.ok(page.includes('var body = pvBody(); body.confirmed = true; body.langHint = J.lang;'), 'runs only after the price card');
     assert.ok(page.includes('await keepVersion();'), 'a version is kept before the first accepted proposal');
     assert.ok(/insertContentAt\(y, \{ type: 'text', text: r\.replacement \}\)/.test(page), 'the replacement goes in as plain text');
     const mig = fs.readFileSync(path.join(__dirname, '../migrations/20261103_039_doc_editor_analyses.sql'), 'utf8');
