@@ -25,7 +25,7 @@
 
 const os = require('os');
 const fs = require('fs');
-const multer = require('multer');
+const multer = require('../utils/upload-multer');
 const { createEditorStore } = require('./store');
 const { createCommentStore } = require('./comments');
 const { createSharing } = require('./sharing');

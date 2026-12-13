@@ -16,7 +16,7 @@ const cors = require('cors');
 const session = require('express-session');
 const pgSession = require('connect-pg-simple')(session);
 const bcrypt = require('bcryptjs');
-const multer = require('multer');
+const multer = require('../utils/upload-multer');
 const os = require('os');
 const fs = require('fs');
 const { pool } = require('../database/db');
@@ -10619,23 +10619,14 @@ app.get('/auth/google/callback', async (req, res) => {
 
 // ========== ACCOUNT RECOVERY VIA BOT ==========
 
-app.post('/api/recover/init', async (req, res) => {
-  const { username } = req.body;
-  if (!username) return res.status(400).json({ error: 'Username kerak' });
-  try {
-    const row = (await pool.query('SELECT id, telegram_user_id FROM admins WHERE username = $1 OR email = $1', [username.replace(/^@/, '')])).rows[0];
-    if (!row || !row.telegram_user_id) return res.json({ sent: false, reason: 'not_found' });
-    const token = crypto.randomBytes(16).toString('hex');
-    verificationTokens.set('recover_' + token, { adminId: row.id, expiresAt: Date.now() + 10 * 60 * 1000 });
-    const regBot = getRegBot();
-    if (!regBot) return res.status(503).json({ sent: false, reason: 'otp_bot_not_configured' });
-    const recoverLink = `${process.env.APP_URL || 'https://' + process.env.RENDER_EXTERNAL_HOSTNAME}/login.html?recover=${token}`;
-    await regBot.sendMessage(row.telegram_user_id, `🔑 Hisobni tiklash havolasi:\n${recoverLink}\n\nHavola 10 daqiqa amal qiladi.`);
-    res.json({ sent: true });
-  } catch (err) {
-    console.error('[Recover]', err);
-    res.json({ sent: false, reason: 'error' });
-  }
+// /api/recover/init (recovery by username) was removed on 2026-12-12: no page
+// called it, the link it sent over Telegram (recover_ token) was never
+// accepted by the reset routes (they take recovery_ / pwreset_ only), and
+// its "not_found" answer told anyone whether an account existed (audit S13).
+// Recovery is /api/recover/bot-init below. The route answers 410 so an old
+// client gets a clear reply instead of the app's HTML.
+app.post('/api/recover/init', (req, res) => {
+  res.status(410).json({ sent: false, reason: 'gone', message: "Parolni tiklash: kirish sahifasida «Telegram orqali» tugmasini bosing." });
 });
 
 // POST /api/recover/bot-init — anonymous Telegram recovery (no username needed)
