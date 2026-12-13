@@ -461,7 +461,7 @@ function mountPortalRoutes(app, { pool, requireAuth, requireSameOrigin, notify =
   app.delete('/api/matters/:id/portal/files/:fileId', ...W, guard(req => F.lawyerRemove(req.params.id, req.params.fileId, me(req))));
 
   // the client's side
-  const upload = require('multer')({ storage: require('multer').memoryStorage(), limits: { fileSize: require('./portal-files').FILE_MAX_BYTES(), files: 1 } }).single('file');
+  const upload = require('../utils/upload-multer')({ storage: require('../utils/upload-multer').memoryStorage(), limits: { fileSize: require('./portal-files').FILE_MAX_BYTES(), files: 1 } }).single('file');
   const oneFile = (req, res, next) => upload(req, res, err => {
     if (!err) return next();
     res.set('Cache-Control', 'no-store');
@@ -470,8 +470,8 @@ function mountPortalRoutes(app, { pool, requireAuth, requireSameOrigin, notify =
   });
   app.get('/api/portal/:matterId/files', requireAuth, guard(req => F.clientList(req.params.matterId, me(req))));
   app.post('/api/portal/:matterId/files', ...W, oneFile, guard(async (req, res) => {
-    // multer reads a multipart name as latin1; the browser sent UTF-8
-    const name = req.file ? Buffer.from(String(req.file.originalname || ''), 'latin1').toString('utf8') : '';
+    // the UTF-8 name the browser sent (src/utils/upload-multer.js)
+    const name = req.file ? String(req.file.originalname || '') : '';
     res.status(201).json(await F.upload(req.params.matterId, me(req), { buffer: req.file && req.file.buffer, name, requestId: b(req).requestId || null }));
   }));
   app.get('/api/portal/:matterId/files/:fileId/content', requireAuth, guard(async (req, res) => { sendFile(res, await F.clientDownload(req.params.matterId, req.params.fileId, me(req))); }));
