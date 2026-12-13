@@ -35,6 +35,13 @@ async function test(name, fn) {
     assert.ok(/s\.used = true;\s*store\.delete\(String\(token\)\)/.test(tc));
   });
 
+  await test('S13: /api/recover/init tells nobody whether an account exists and sends no Telegram message (the recover_ link it sent never worked)', () => {
+    const route = between("app.post('/api/recover/init'", "\n});");
+    assert.ok(/res\.status\(410\)/.test(route), route);
+    assert.ok(!/pool\.query|sendMessage|verificationTokens|not_found/.test(route), 'no lookup, no message, no token');
+    assert.ok(!/fetch\(['"]\/api\/recover\/init/.test(fs.readFileSync(path.join(__dirname, '..', 'public', 'login.html'), 'utf8')), 'the login page does not call it');
+  });
+
   await test('S4: Google OAuth state is random, stored in the session, single use and compared in constant time', () => {
     const start = between("app.get('/auth/google', ", "\n});");
     assert.ok(/crypto\.randomBytes\(24\)\.toString\('hex'\)/.test(start));
