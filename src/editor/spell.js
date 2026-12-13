@@ -12,7 +12,8 @@
  * page shows the changed words and changes nothing until the person accepts.
  *
  * Price: chat units, one per SPELL_CHARS_PER_UNIT (4 000) characters, shown
- * first, run only on `confirmed: true`, refunded when nothing could be read.
+ * first, run only on `confirmed: true`, refunded when nothing could be read
+ * and also when part of the document was not read (as the analysis).
  * The free rule check (part A) runs in the page (public/js/doc-check.js).
  *
  *   POST /api/editor/docs/:id/spell/quote   { units, chars, remaining, remainingAfter, fits }
@@ -143,7 +144,10 @@ function mountEditorSpell(app, { pool, requireAuth, requireSameOrigin, requireSe
       }
     }
     if (!read) return res.status(502).json({ error: 'SPELL_UNREADABLE', quotaRefunded: true, message: "AI javobini o'qib bo'lmadi — birlik qaytarildi. Qayta urinib ko'ring." });
-    res.json({ units: d.units, paragraphs: results.sort((a, b) => a.i - b.i), checked: read, failed, dropped });
+    // a document not read whole is not the service (as the analysis, src/editor/analysis.js):
+    // the fixes found are shown, the paragraphs not read are named, and the units go back
+    const refund = failed > 0 && typeof tariffModule.refundUsage === 'function' ? tariffModule.refundUsage(res, 'editor_partial_read') : {};
+    res.json({ units: refund.quotaRefunded ? 0 : d.units, paragraphs: results.sort((a, b) => a.i - b.i), checked: read, failed, dropped, ...refund });
   }));
 }
 

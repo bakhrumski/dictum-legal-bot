@@ -21,7 +21,7 @@
       ai: 'AI imlo tekshiruvi', aiIntro: 'Imlo, grammatika va tinish belgilari. Raqam, sana, ism va qo‘shtirnoq ichi hech qachon o‘zgartirilmaydi. Takliflarni o‘zingiz qabul qilasiz.',
       price: 'Narxini ko‘rish', cost: '{c} belgi — {u} chat birligi. Qoladi: {r}.', costUnl: '{c} belgi — {u} chat birligi.', run: 'Tekshirish', running: 'Imlo tekshirilmoqda…',
       tooBig: 'Bir martada {m} belgigacha tekshiriladi.', none: 'Imlo xatosi topilmadi.', accept: 'Qabul qilish', reject: 'Rad etish', acceptAll: 'Hammasini qabul qilish ({n})',
-      gone: 'Bu xatoboshi o‘zgargan — taklif endi mos emas.', dropped: '{n} ta taklif tashlandi: raqam, sana, ism yoki qo‘shtirnoq ichini o‘zgartirgan.', failed: '{n} ta xatboshi tekshirilmadi (AI javob bermadi).',
+      gone: 'Bu xatoboshi o‘zgargan — taklif endi mos emas.', dropped: '{n} ta taklif tashlandi: raqam, sana, ism yoki qo‘shtirnoq ichini o‘zgartirgan.', failed: '{n} ta xatboshi tekshirilmadi (AI javob bermadi).', failedRefund: '{n} ta xatboshi tekshirilmadi (AI javob bermadi) — birlik qaytarildi.',
       verLabel: 'Imlo tuzatishidan oldin', done: 'Qabul qilindi' },
     ru: { btn: 'Проверка', title: 'Проверка', rules: 'Технические ошибки', free: 'бесплатно', clean: 'Технических ошибок нет.', show: 'Показать', fix: 'Исправить', fixAll: 'Исправить все ({n})',
       fixed: 'Исправлено', changed: 'Текст изменился — проверено заново.', noFix: 'Автоматически не исправить — проверьте вручную.', readonly: 'Исправлять может только редактор.',
@@ -36,7 +36,7 @@
       ai: 'ИИ-проверка орфографии', aiIntro: 'Орфография, грамматика и пунктуация. Числа, даты, имена и текст в кавычках не меняются никогда. Предложения принимаете вы.',
       price: 'Узнать стоимость', cost: '{c} знаков — {u} ед. чата. Останется: {r}.', costUnl: '{c} знаков — {u} ед. чата.', run: 'Проверить', running: 'Идёт проверка…',
       tooBig: 'За раз проверяется до {m} знаков.', none: 'Ошибок не найдено.', accept: 'Принять', reject: 'Отклонить', acceptAll: 'Принять все ({n})',
-      gone: 'Абзац изменился — предложение больше не подходит.', dropped: 'Отброшено предложений: {n} (меняли числа, даты, имена или текст в кавычках).', failed: 'Не проверено абзацев: {n} (ИИ не ответил).',
+      gone: 'Абзац изменился — предложение больше не подходит.', dropped: 'Отброшено предложений: {n} (меняли числа, даты, имена или текст в кавычках).', failed: 'Не проверено абзацев: {n} (ИИ не ответил).', failedRefund: 'Не проверено абзацев: {n} (ИИ не ответил) — единица возвращена.',
       verLabel: 'До исправления орфографии', done: 'Принято' },
   };
   function s(k, v) { var d = S[J.lang] || S.uz, x = d[k] !== undefined ? d[k] : S.uz[k]; if (typeof x === 'string' && v) Object.keys(v).forEach(function (n) { x = x.split('{' + n + '}').join(v[n]); }); return x; }
@@ -166,7 +166,7 @@
         (spell.paragraphs.length ? '' : '<p class="muted ed-ai-p">' + esc(s('none')) + '</p>') + '<div class="ed-chk-sp"></div>' +
         '<div class="ed-ai-q"><button class="pill sm ghost" type="button" data-a="again">' + esc(s('price')) + '</button></div>';
       var dp = $('.ed-ai-by', box); if (dp && !dp.classList.contains('ed-chk-fail')) dp.textContent = s('dropped', { n: spell.dropped.protected + spell.dropped.length });
-      var fl = $('.ed-chk-fail', box); if (fl) fl.textContent = s('failed', { n: spell.failed });
+      var fl = $('.ed-chk-fail', box); if (fl) fl.textContent = s(spell.quotaRefunded ? 'failedRefund' : 'failed', { n: spell.failed });
       $('[data-a=again]', box).onclick = function () { spell = null; quote = null; getQuote(); };
       var list = $('.ed-chk-sp', box);
       spell.paragraphs.forEach(function (p) {
