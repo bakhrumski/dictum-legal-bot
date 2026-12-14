@@ -150,6 +150,20 @@ const idOfLine = (marked, needle) => { const line = marked.split('\n').find(l =>
     assert.strictEqual(r.counts.proposals, 1);
   });
 
+  await test('a proposal too long to send whole is not offered cut (audit 2026-12-14, item 5): the issue stays, the text does not', async () => {
+    const long = 'Uzun band. '.repeat(Math.ceil((L.REPLACEMENT_MAX + 50) / 11));
+    const fits = 'Q'.repeat(L.REPLACEMENT_MAX);
+    const { callAI } = stub({ onPart: (ids, marked, n) => n !== 1 ? { risks: [] } : { risks: [
+      { sid: ids[5], level: 'high', issue: 'uzun', suggestion: 'qisqartiring', replacement: long },
+      { sid: ids[6], level: 'high', issue: 'chegarada', replacement: fits },
+    ] } });
+    const r = await L.check(DOC.text, { callAI });
+    const a = r.risks.find(x => x.issue === 'uzun'), b = r.risks.find(x => x.issue === 'chegarada');
+    assert.ok(a && a.replacement === '' && a.suggestion === 'qisqartiring', 'no cut text to accept, the advice is still shown');
+    assert.strictEqual(b.replacement, fits, 'exactly at the limit is kept whole');
+    assert.ok(!/slice\(0, 2000\)|cut\([^)]*replacement[^)]*2000\)/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'editor', 'legal-check.js'), 'utf8')));
+  });
+
   await test('a key without its opening quote is repaired; any other damage is asked once more', async () => {
     assert.deepStrictEqual(L.parseAnswer('{"risks":[]}'), { json: { risks: [] }, repaired: false });
     const broken = '{"risks":[{"sid":"S1·ab12","level":"high","clause":"Bekor qilish (A)",issue":"matn, level\\": shunday"}]}';
