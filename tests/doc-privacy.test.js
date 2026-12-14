@@ -72,6 +72,24 @@ test('a heading with nothing under it withholds nothing; a block never runs past
   assert.deepStrictEqual([...mid.skip], [0, 1]);
 });
 
+test('the block ends where the contract goes on: a numbered clause, an article, a Roman chapter, a long sentence (audit 2026-12-14, item 7)', () => {
+  const ends = [
+    '6. TOMONLARNING REKVIZITLARI\nH/r: 1\n7.1. Shartnoma ikki nusxada tuzildi.\n7.2. Nizolar sudda hal qilinadi.',
+    'Tomonlarning rekvizitlari\nH/r: 1\n7-modda. Yakuniy qoidalar\nShartnoma ikki nusxada tuzildi.',
+    'Tomonlarning rekvizitlari\nH/r: 1\nVII. YAKUNIY QOIDALAR\nShartnoma ikki nusxada tuzildi.',
+    'Адреса и реквизиты сторон\nИНН 123\nСтатья 8. Прочие условия\nТекст.',
+  ];
+  for (const d of ends) assert.deepStrictEqual([...P.withheld(d).skip], [0, 1], d.split('\n')[2]);
+  const prose = 'Ijarachining yuridik manzili\n' + 'Ijarachi o‘z manzili o‘zgarganda uch kun ichida Ijaraga beruvchini yozma ravishda xabardor qilishi shart, aks holda barcha xatlar eski manzilga yuborilgan hisoblanadi va yetkazilgan deb topiladi, bu haqda tomonlar alohida kelishgan.';
+  assert.strictEqual(P.withheld(prose).skip.size, 0, 'a clause of contract text is not a requisites line');
+  // a real block with no section after it is still withheld whole: every line is short
+  const real = '8. TOMONLARNING REKVIZITLARI\nIjaraga beruvchi: "Baraka Savdo" MChJ\nManzil: Toshkent sh., Chilonzor tumani, Bunyodkor ko‘chasi, 12-uy\nSTIR: 123456789\nH/r: 20208000900123456001\nBank: "Kapitalbank" ATB, MFO: 00974\nDirektor ____________ A. Valiyev\nIjarachi: YaTT Dilnoza Karimova\nManzil: Toshkent sh., Yunusobod tumani, 4-kvartal, 7-uy, 15-xonadon\n(imzo)';
+  assert.strictEqual(P.withheld(real).skip.size, real.split('\n').length);
+  // one long line per party, with its account and tax numbers, is still a requisites line
+  const oneLine = 'Адреса и реквизиты сторон\n' + 'Поставщик: ООО «Пример Импорт». Адрес: город Самарканд, улица Образцовая, дом 1, офис 12, почтовый индекс 140100. Расч. счёт 20208000900123456001 в АКБ «Пример Банк», МФО 00974, ИНН 123456789, ОКЭД 46690, телефон для связи по всем вопросам исполнения договора.';
+  assert.strictEqual(P.withheld(oneLine).skip.size, 2);
+});
+
 test('signature lines outside the block are withheld too', () => {
   const w = P.withheld('1.1. Matn.\nDirektor ____________ A. Valiyev\nM.O\'.\n(imzo)\nМ.П.\n1.2. Direktor qaror qabul qiladi.');
   assert.deepStrictEqual([...w.skip].sort(), [1, 2, 3, 4]);
