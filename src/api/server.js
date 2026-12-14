@@ -399,7 +399,15 @@ const credentialLimiter = rateLimit({
   skip: (req) => req.method === 'GET', // status polls; every write is counted
   message: { error: "Juda ko'p urinish — 15 daqiqadan so'ng qayta urinib ko'ring" },
 });
-app.use(['/api/account/credentials', '/api/admin/test-users', '/api/recover', '/api/password-recovery'], credentialLimiter);
+app.use(['/api/account/credentials', '/api/admin/test-users', '/api/recover', '/api/password-recovery', '/api/workspace-account/email/verify'], credentialLimiter);
+// asking for a new code: a person needs one or two, a script that sends mail
+// to strangers or collects tokens needs many (per IP, every request)
+const codeSendLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, limit: 10,
+  standardHeaders: true, legacyHeaders: false,
+  message: { error: "Juda ko'p kod so'raldi — 15 daqiqadan so'ng qayta urinib ko'ring" },
+});
+app.use(['/api/send-email-code', '/api/send-verification-code'], codeSendLimiter);
 app.use(['/api/legal-chat', '/api/analyze', '/api/draft', '/api/ai-chat', '/api/voice/transcribe', '/api/voice/analyze', '/api/voice/dictate', '/api/agent'], aiLimiter);
 
 // Public assets do not need a database-backed session. Serving them before the
@@ -10258,7 +10266,7 @@ app.post('/api/send-verification-code', async (req, res) => {
     const code = require('../auth/otp').digitCode(4);
     const token = crypto.randomBytes(8).toString('hex');
 
-    verificationTokens.set(token, { code, expiresAt: Date.now() + 5 * 60 * 1000 });
+    verificationTokens.set(token, { code, expiresAt: Date.now() + 5 * 60 * 1000, channel: 'telegram' });
 
     console.log('[VERIFY] Code generated');
 
@@ -10650,7 +10658,7 @@ app.get('/api/recover/status/:token', (req, res) => {
 
 // ========== COMMON USER REGISTRATION (auto-approval, no master needed) ==========
 
-// POST /api/send-email-code — generate 4-digit code and (stub-)email it
+// POST /api/send-email-code — generate 6-digit code and (stub-)email it
 app.post('/api/send-email-code', async (req, res) => {
   try {
     const { email } = req.body || {};

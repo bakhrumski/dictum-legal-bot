@@ -37,11 +37,13 @@ function getTransporter() {
 }
 
 function genCode() {
-  return require('./otp').digitCode(4);
+  // six digits: an email code is typed, never shown in Telegram, and four
+  // digits were too few for a code that proves a mailbox
+  return require('./otp').digitCode(6);
 }
 
 /**
- * Send a 4-digit verification code to an email address.
+ * Send a 6-digit verification code to an email address.
  * Returns { token } — pass back to client; client submits { token, code } to register.
  */
 async function sendEmailCode(email) {
