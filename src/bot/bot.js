@@ -1684,8 +1684,9 @@ bot.onText(/\/start(.*)/, async (msg, match) => {
   // Deep link: /start verify_TOKEN — deliver verification code
   if (param.startsWith('verify_')) {
     const deepToken = param.replace('verify_', '');
-    const pending = verificationTokens.get(deepToken);
-    if (pending && Date.now() < pending.expiresAt) {
+    // only a code made for this Telegram flow, never an email code
+    const pending = require('../auth/verify-code').deepLinkCode(verificationTokens, deepToken);
+    if (pending) {
       // Save chat_id so we can notify this user on approve/reject
       pending.chatId = chatId;
       bot.sendMessage(chatId, `🔐 Dictum Dashboard tasdiqlash kodi: ${pending.code}\n\nUshbu kod 5 daqiqa amal qiladi.\nKodni ro'yxatdan o'tish formasiga kiriting.`);

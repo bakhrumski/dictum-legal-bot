@@ -364,9 +364,10 @@ function mountWorkspaceRoutes(app, options) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       throw new WorkspaceError(400, 'invalid_email', 'Email manzili noto‘g‘ri');
     }
-    const pending = verificationTokens.get(token);
-    if (!pending || pending.channel !== 'email' || pending.email !== email
-        || pending.code !== code || Date.now() > pending.expiresAt) {
+    // checkCode counts wrong codes and drops the token after a few, so the
+    // code cannot be guessed (2026-12-14 audit, item 1)
+    const pending = require('../auth/verify-code').checkCode(verificationTokens, token, code);
+    if (!pending || pending.channel !== 'email' || pending.email !== email) {
       throw new WorkspaceError(400, 'email_code_invalid', 'Email tasdiqlash kodi noto‘g‘ri yoki muddati o‘tgan');
     }
     const account = await withWorkspaceTransaction(pool, userId, async (db) => {
