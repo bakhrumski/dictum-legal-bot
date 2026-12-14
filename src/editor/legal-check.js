@@ -47,6 +47,12 @@ const WITHHELD_NOTE = `Note: ${WITHHELD_MARK} marks a place where lines of the d
 const HIDDEN_NOTE = 'Note: names of the parties and of people, and identifiers, are replaced by tokens in square brackets such as [TOMON_n], [SHAXS_n], [MAXFIY_n], [STIR_n] (n is a number). Each token stands for a real value written in the document: never report a token as a blank, a placeholder or missing data, and write it unchanged wherever your wording needs it.';
 const OUTLINE_WITHHELD_NOTE = "Note: the document's section with the parties' addresses, bank requisites and signatures exists but is withheld from you for privacy - never report requisites, addresses, bank details or signatures as missing.";
 const cut = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+// Text that goes into the document on "Accept" is never cut: a proposal longer than its limit is not offered at
+// all (the issue and suggestion still are), because a cut one would put half a clause into the contract
+// (2026-12-14 audit, item 5).
+const REPLACEMENT_MAX = 2000;
+const MISSING_TEXT_MAX = 3000;
+const whole = (v, n) => { const t = String(v == null ? '' : v).trim(); return t.length > n ? '' : t; };
 const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
 
 /** Text for comparing: one space, no case, one apostrophe and one quote form (the editor's own folding). */
@@ -413,7 +419,7 @@ async function check(text, { callAI, langHint = null, adminId = null, endpoint =
       const issue = cut(x && x.issue, 1200);
       if (!issue) continue;
       // the wording is ours to clean, never to write: no id of ours inside it, and nothing when it changes nothing
-      const rep = cut(String((x && x.replacement) || '').replace(/\[S\d+·[0-9a-f]{4}\]\s*/gu, ''), 2000);
+      const rep = whole(String((x && x.replacement) || '').replace(/\[S\d+·[0-9a-f]{4}\]\s*/gu, ''), REPLACEMENT_MAX);
       const level = Object.prototype.hasOwnProperty.call(LEVELS, String(x && x.level).toLowerCase()) ? String(x.level).toLowerCase() : 'low';
       found.push({
         level, clause: cut(x && x.clause, 160), excerpt: src.text, order: src.order, unit: src, part: r.part.index,
@@ -436,7 +442,7 @@ async function check(text, { callAI, langHint = null, adminId = null, endpoint =
       clause: cut(m && m.clause, 160),
       importance: String(m && m.importance).toLowerCase() === 'high' ? 'high' : 'medium',
       description: cut(m && m.description, 1200),
-      text: cut(m && m.text, 3000),
+      text: whole(m && m.text, MISSING_TEXT_MAX),
     })).filter(m => m.clause || m.description).map(m => ({ ...m, cites: citesArticle(m.description) }));
   }
 
@@ -452,5 +458,5 @@ async function check(text, { callAI, langHint = null, adminId = null, endpoint =
 
 module.exports = {
   check, splitParts, unitsOfLine, markParts, outlineOf, isHeading, parseAnswer, repairKeys, fold, citesArticle,
-  SYSTEM, OUTLINE_SYSTEM, WITHHELD_MARK, WITHHELD_NOTE, HIDDEN_NOTE, VERSION, PART_MAX, UNIT_MAX, PART_RISKS, RISKS_MAX, MISSING_MAX, PART_MAX_TOKENS, OUTLINE_MAX_TOKENS, CONCURRENCY,
+  SYSTEM, OUTLINE_SYSTEM, REPLACEMENT_MAX, MISSING_TEXT_MAX, WITHHELD_MARK, WITHHELD_NOTE, HIDDEN_NOTE, VERSION, PART_MAX, UNIT_MAX, PART_RISKS, RISKS_MAX, MISSING_MAX, PART_MAX_TOKENS, OUTLINE_MAX_TOKENS, CONCURRENCY,
 };
