@@ -46,6 +46,10 @@ Rules:
 
 function paragraphsOf(html) {
   const $ = cheerio.load(`<div id="__r">${String(html || '')}</div>`, { decodeEntities: true });
+  // a line break inside a paragraph is one '\n', as the editor counts it (editor-check.js blocksOf): without it the
+  // two lines were sent glued together, so no fix of that paragraph could be put back, though it was paid for
+  // (2026-12-14 audit, item 6)
+  $('#__r br').replaceWith('\n');
   const out = [];
   $('#__r').find('p, h1, h2, h3, h4, li').each((_, el) => {
     if ($(el).find('p, li').length) return; // the innermost block only
@@ -70,6 +74,8 @@ function vet(orig, fixed) {
   if (!check.keepsProtected(orig, fixed)) return { ok: false, why: 'protected' };
   const changes = check.diffWords(orig, fixed);
   if (!changes.length) return { ok: false, why: 'same' };
+  // a line break is the paragraph's own shape, not a spelling matter: a fix that moves, adds or removes one is dropped
+  if (changes.some(c => /\n/u.test(c.text) || /\n/u.test(orig.slice(c.from, c.to)))) return { ok: false, why: 'protected' };
   return { ok: true, changes };
 }
 

@@ -39,8 +39,19 @@ const isNextSection = (line) => {
   const t = String(line || '').trim();
   if (!t || isReqHeading(t)) return false;
   if (/^(?:\d+\s*-\s*)?(?:ilova|илова)\b|^(?:ilova|илова|приложение)\s*(?:№|n|#)?\s*\d*/iu.test(t) && t.length <= 140) return true;
-  return /^\d{1,2}\.\s+\p{Lu}/u.test(t) && t.length <= 110 && !/[.;!?]$/u.test(t);
+  if (/^\d{1,2}\.\s+\p{Lu}/u.test(t) && t.length <= 110 && !/[.;!?]$/u.test(t)) return true;
+  // The block also ends where the contract plainly goes on (2026-12-14 audit, item 7: a block that ran on swallowed
+  // ordinary clauses, which were then neither checked nor sent): a numbered clause ("7.1. ..."), an article or
+  // chapter ("7-modda", "Статья 7", "VII. YAKUNIY QOIDALAR"), or a long sentence of contract text - a requisites
+  // line is short: a name, an address, a number.
+  if (/^\d{1,2}\.\d{1,2}\.?(?:\d{1,2}\.?)?\s/u.test(t)) return true;
+  if (/^(?:\d{1,3}\s*-\s*(?:modda|bob|bo['‘’ʻ]lim|модда|боб|бўлим)|(?:статья|глава|раздел)\s+\d{1,3})(?![\p{L}])/iu.test(t)) return true;
+  if (/^[IVXLC]{1,6}\.\s+\p{Lu}/u.test(t) && t.length <= 110) return true;
+  // A party's requisites may also be written as one long line ("Поставщик: ООО «...». Адрес: ... Расч. счёт ..."):
+  // a line with an account, a tax or bank code, a passport or a long number is never read as contract text.
+  return t.length >= 220 && /[.;]$/u.test(t) && t.split(/\s+/u).length >= 25 && !REQ_MARK.test(t);
 };
+const REQ_MARK = /\d{5,}|(?<![\p{L}])(?:stir|inn|инн|стир|mfo|мфо|okonx|оконх|h\/r|x\/r|р\/с|ҳ\/р|х\/р|bank|банк|pasport|паспорт|tel|тел)(?![\p{L}])|hisob\s*raqam|ҳисоб\s*рақам|расч|сч[её]т|swift|iban/iu;
 // a signature line standing outside the block: "Direktor ________ A. Valiyev", "M.O'.", "(imzo)"
 const SIGN_LINE = /^(?:\s*(?:direktor|rahbar|bosh\s+hisobchi|директор|руководитель|главный\s+бухгалтер|раҳбар|бош\s+ҳисобчи)\b[^\n]{0,80}_{3,}[^\n]{0,80}|\s*(?:m\.\s?o['‘’ʻ]?\.?|м\.\s?п\.?|м\.\s?ў\.?|\(imzo\)|\(подпись\)|\(имзо\))\s*)$/iu;
 

@@ -95,6 +95,12 @@ test('AI spelling guard: digits, capitals and quotes stay, else the fix is dropp
   assert.strictEqual(spell.vet('164-moddaga ko‘ra', '165-moddaga ko‘ra').why, 'protected');
   assert.strictEqual(spell.vet('«Ucell» kompaniyasi', '«Ucel» kompaniyasi').why, 'protected');
   assert.strictEqual(spell.vet('qisqa matn bu yerda', 'qisqa matn bu yerda va yana juda uzun qo‘shimcha jumla qo‘shildi').why, 'length');
+  // a line break (<br>) is one '\n', as the editor counts it, so a fix there can be put back (audit 2026-12-14, item 6)
+  assert.deepStrictEqual(spell.paragraphsOf('<p>Birinchi qator<br>ikkinchi qatr bor</p>'), ['Birinchi qator\nikkinchi qatr bor']);
+  const brFix = spell.vet('Birinchi qator\nikkinchi qatr bor', 'Birinchi qator\nikkinchi qator bor');
+  assert.ok(brFix.ok && brFix.changes.length === 1 && brFix.changes[0].from === 24, 'the offset counts the break as one character');
+  assert.strictEqual(spell.vet('Birinchi qator\nikkinchi qatr bor', 'Birinchi qator ikkinchi qator bor').why, 'protected', 'a fix that joins lines is dropped');
+  assert.strictEqual(spell.vet('Birinchi qator\nikkinchi qatr bor', 'Birinchi qator\n\nikkinchi qator bor').why, 'protected', 'a fix that adds a break is dropped');
   assert.deepStrictEqual(spell.parseJsonArray('```json\n[{"i":0,"t":"x"}]\n```'), [{ i: 0, t: 'x' }]);
   assert.strictEqual(spell.parseJsonArray('no json'), null);
 });

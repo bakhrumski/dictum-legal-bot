@@ -16,14 +16,20 @@
       hide: 'Yopish', ready: 'Loyiha tayyor. Endi uni tekshiring — matnga hech narsa o‘z-o‘zidan kiritilmaydi, takliflarni o‘zingiz qabul qilasiz.',
       spell: 'Imlo va grammatika', legal: 'Qonunchilikka muvofiqlik (lex.uz)', units: '{u} birlik', unitsChat: '{u} chat birligi', after: 'qoladi: {r}',
       tooBig: 'hujjat bir martaga juda katta', noQuote: 'narxini olib bo‘lmadi', checkBoth: 'Ikkalasini tekshirish', checkOne: 'Tekshirish', started: 'Tekshiruv boshlandi — natijalar o‘ngdagi «Tekshiruv»da.',
-      free: 'Texnik xatolar (bepul) allaqachon tekshirilmoqda.', hidden: 'Yuborishdan oldin {n} ta nom va raqam yashiriladi — ro‘yxat o‘ngdagi «Tekshiruv»da.' },
+      free: 'Texnik xatolar (bepul) allaqachon tekshirilmoqda.', hidden: 'Yuborishdan oldin {n} ta nom va raqam yashiriladi — ro‘yxat o‘ngdagi «Tekshiruv»da.',
+      inserted: 'Loyiha hujjatga yozildi. Tekshiruvni o‘ngdagi «Tekshiruv»dan boshlashingiz mumkin.',
+      rescued: 'Loyiha tayyor, lekin hujjat yopilgan edi. Bo‘sh hujjat oching — loyihani o‘sha yerga qo‘yish taklif qilinadi.',
+      rescue: 'Oldin yozilgan loyiha bor: «{t}».', put: 'Qo‘yish' },
     ru: { title: 'Пусть ИИ напишет документ?', lead: 'Напишите или скажите в 🎙, какой документ нужен: вид, стороны, сумма, срок. Проект появится здесь, дальше вы правите его сами.',
       ph: 'Например: договор аренды квартиры в Ташкенте на 1 год. Арендодатель — Каримов А., арендатор — Саидова Д. 5 млн сумов в месяц, до 10-го числа.',
       go: 'Написать', price: 'Цена: 1 создание документа', left: 'останется: {n}', busy: 'Проект пишется…', empty: 'Сначала опишите, какой документ нужен.',
       hide: 'Закрыть', ready: 'Проект готов. Теперь проверьте его — в текст ничего не вносится само, предложения вы принимаете сами.',
       spell: 'Орфография и грамматика', legal: 'Соответствие законодательству (lex.uz)', units: '{u} ед.', unitsChat: '{u} ед. чата', after: 'останется: {r}',
       tooBig: 'документ слишком большой за раз', noQuote: 'не удалось узнать цену', checkBoth: 'Проверить оба', checkOne: 'Проверить', started: 'Проверка запущена — результаты справа, во вкладке «Проверка».',
-      free: 'Технические ошибки (бесплатно) уже проверяются.', hidden: 'Перед отправкой будет скрыто имён и номеров: {n} — список справа, во вкладке «Проверка».' },
+      free: 'Технические ошибки (бесплатно) уже проверяются.', hidden: 'Перед отправкой будет скрыто имён и номеров: {n} — список справа, во вкладке «Проверка».',
+      inserted: 'Проект вписан в документ. Проверку можно запустить справа, во вкладке «Проверка».',
+      rescued: 'Проект готов, но документ уже закрыт. Откройте пустой документ — там будет предложено вставить проект.',
+      rescue: 'Есть ранее написанный проект: «{t}».', put: 'Вставить' },
   };
   function s(k, v) { var d = S[J.lang] || S.uz, x = d[k] !== undefined ? d[k] : S.uz[k]; if (typeof x === 'string' && v) Object.keys(v).forEach(function (n) { x = x.split('{' + n + '}').join(v[n]); }); return x; }
 
@@ -36,6 +42,16 @@
   }
   J.editorDraftSplit = split;
 
+  /* A paid draft is never thrown away (2026-12-14 audit, item 4): if the card is closed while the draft is written,
+     the draft still goes into the document; if the document itself was closed, it waits in this tab for the next
+     empty document. */
+  var RKEY = 'jai.editorDraftRescue', RTTL = 24 * 3600 * 1000;
+  function rescueGet() {
+    try { var x = JSON.parse(G.sessionStorage.getItem(RKEY) || 'null'); return x && x.html && Date.now() - x.at < RTTL ? x : null; } catch (e) { return null; }
+  }
+  function rescueSet(x) { try { if (x) G.sessionStorage.setItem(RKEY, JSON.stringify(x)); else G.sessionStorage.removeItem(RKEY); } catch (e) { /* private mode */ } }
+  J.editorDraftRescue = { get: rescueGet, set: rescueSet };
+
   /**
    * The card above an empty document. o: { canWrite, flush, title(), setTitle(t), untitled, check: { spell, legal }, showCheck() }
    * check.spell / check.legal: { quote() -> Promise<quote|null>, run() } from editor-check.js / editor-ai.js.
@@ -44,7 +60,7 @@
     if (!o.canWrite || !J.hasService || !J.hasService('draft')) return null;
     var scroller = $('.ed-scroll', v), paper = $('.ed-paper', v);
     if (!scroller || !paper) return null;
-    var card = J.h('<div class="ed-draft card" data-print="no"></div>'), busy = false, phase = 'ask', closed = false;
+    var card = J.h('<div class="ed-draft card" data-print="no"></div>'), busy = false, phase = 'ask', closed = false, dismissed = false;
     scroller.insertBefore(card, paper);
 
     function priceLine() {
@@ -61,8 +77,30 @@
       $('[data-a=go]', card).onclick = go;
       $('[data-a=x]', card).onclick = close;
       ta.onkeydown = function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); go(); } };
+      var rs = rescueGet();
+      if (rs) {
+        var row = J.h('<div class="ed-draft-f"><span class="muted"></span><button class="pill sm" type="button" data-a="put"></button></div>');
+        $('span', row).textContent = s('rescue', { t: rs.docType || '' }); $('button', row).textContent = s('put');
+        $('button', row).onclick = function () { if (busy) return; rescueSet(null); put(rs.html, rs.docType, true); };
+        card.insertBefore(row, $('textarea', card));
+      }
     }
-    function close() { closed = true; card.remove(); }
+    // closed while the draft is written: the card goes, the paid draft still comes into the document
+    function close() { closed = true; if (busy) dismissed = true; card.remove(); }
+
+    /** The draft into the document as an ordinary edit (saved, shared live, undone with ↶); then the check offer. */
+    function put(raw, docType, offer) {
+      var html = J.cleanHtml ? J.cleanHtml(raw) : raw;
+      phase = 'check'; // before the edit: the edit's own update must not close the card
+      // Text typed meanwhile stays; the draft goes after it.
+      if (ed.isEmpty) ed.chain().focus('start').setContent(html, { emitUpdate: true }).run();
+      else ed.chain().focus('end').insertContentAt(ed.state.doc.content.size, html).run();
+      var cur = (o.title() || '').trim();
+      if (docType && (!cur || cur === o.untitled)) o.setTitle(docType);
+      if (!offer) return;
+      if (o.showCheck) o.showCheck();
+      offerCheck();
+    }
 
     async function go() {
       if (busy) return;
@@ -73,21 +111,16 @@
       var r = await J.api('/api/draft/ai-generate', { method: 'POST', body: { docType: req.docType, details: req.details } });
       busy = false;
       J.refreshTariff && J.refreshTariff();
-      if (!document.body.contains(card)) return;
+      var shown = document.body.contains(card), alive = !ed.isDestroyed;
       if (!r.ok || !r.data || !r.data.html) {
-        btn.disabled = false; btn.textContent = s('go') + ' →'; ta.readOnly = false;
+        if (shown) { btn.disabled = false; btn.textContent = s('go') + ' →'; ta.readOnly = false; }
         if (!(J.handleLimit && J.handleLimit(r.data))) J.toast(J.errMsg(r.data), 6000);
         return;
       }
-      var html = J.cleanHtml ? J.cleanHtml(r.data.html) : r.data.html;
-      phase = 'check'; // before the edit: the edit's own update must not close the card
-      // an ordinary edit: saved, shared live, undone with ↶. Text typed meanwhile stays; the draft goes after it.
-      if (ed.isEmpty) ed.chain().focus('start').setContent(html, { emitUpdate: true }).run();
-      else ed.chain().focus('end').insertContentAt(ed.state.doc.content.size, html).run();
-      var cur = (o.title() || '').trim();
-      if (!cur || cur === o.untitled) o.setTitle(req.docType);
-      if (o.showCheck) o.showCheck();
-      offerCheck();
+      // the document was closed meanwhile: keep the paid draft for the next empty document in this tab
+      if (!alive || (!shown && !dismissed)) { rescueSet({ html: r.data.html, docType: req.docType, at: Date.now() }); J.toast(s('rescued'), 8000); return; }
+      if (!shown || dismissed) { put(r.data.html, req.docType, false); J.toast(s('inserted'), 6000); return; }
+      put(r.data.html, req.docType, true);
     }
 
     /* the paid checks: both prices first (nothing is charged for a price), then one press starts both */

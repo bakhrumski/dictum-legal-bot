@@ -64,8 +64,31 @@ test('voice: the request field is an ordinary textarea, so dictate.js puts its m
 test('the draft is an ordinary edit (saved, live, undoable); typed text is never replaced', () => {
   assert.ok(draft.includes("if (ed.isEmpty) ed.chain().focus('start').setContent(html, { emitUpdate: true }).run();"));
   assert.ok(draft.includes('insertContentAt(ed.state.doc.content.size, html)'));
-  assert.ok(draft.includes('J.cleanHtml(r.data.html)'));
+  assert.ok(draft.includes('J.cleanHtml(raw)'));
   assert.ok(draft.indexOf("phase = 'check'") < draft.indexOf('setContent(html'), 'the edit does not close its own card');
+});
+
+test('a paid draft is never lost (audit 2026-12-14, item 4): × while writing still puts it in; a closed document keeps it for the next', () => {
+  const close = draft.slice(draft.indexOf('function close()'), draft.indexOf('function close()') + 120);
+  assert.ok(/if \(busy\) dismissed = true/.test(close), '× while busy marks the card dismissed, not the draft');
+  assert.ok(!/if \(!document\.body\.contains\(card\)\) return;/.test(draft), 'no silent return once the card is gone');
+  assert.ok(draft.includes("if (!shown || dismissed) { put(r.data.html, req.docType, false); J.toast(s('inserted')"), 'dismissed: inserted, no paid check offered');
+  assert.ok(draft.includes('if (!alive || (!shown && !dismissed)) { rescueSet('), 'document gone: kept for later');
+  assert.ok(draft.includes('ed.isDestroyed'));
+  for (const k of ['inserted', 'rescued', 'rescue', 'put']) assert.ok((draft.match(new RegExp('\\b' + k + ": '", 'g')) || []).length >= 2, k + ' in uz and ru');
+  // the kept draft: one per tab, a day at most, taken once
+  const store = {};
+  const ss = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
+  const J2 = { $: () => null, esc: x => String(x), lang: 'ru' };
+  vm.runInNewContext(draft, { window: { JAI: J2, sessionStorage: ss }, Date, JSON });
+  assert.strictEqual(J2.editorDraftRescue.get(), null);
+  J2.editorDraftRescue.set({ html: '<p>x</p>', docType: 'Договор', at: Date.now() });
+  assert.strictEqual(J2.editorDraftRescue.get().docType, 'Договор');
+  J2.editorDraftRescue.set({ html: '<p>x</p>', docType: 'old', at: Date.now() - 25 * 3600 * 1000 });
+  assert.strictEqual(J2.editorDraftRescue.get(), null, 'older than a day is not offered');
+  J2.editorDraftRescue.set(null);
+  assert.ok(!Object.keys(store).length);
+  assert.ok(draft.includes('rescueSet(null); put(rs.html, rs.docType, true)'), 'taken once, then the usual check offer');
 });
 
 test('paid checks: prices first, one press starts them, nothing runs without it', () => {

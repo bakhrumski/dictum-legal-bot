@@ -31,4 +31,19 @@ function checkCode(store, token, code, { now = Date.now(), maxTries = MAX_TRIES 
   return null;
 }
 
-module.exports = { checkCode, MAX_TRIES };
+/**
+ * The bot's /start verify_TOKEN link hands a code to whoever opens it. Only a
+ * code made for that Telegram flow (/api/send-verification-code) may go out
+ * that way. An email code lives in the same store, and its token is returned
+ * to the browser that asked for it, so handing it out here let anyone mark an
+ * email they cannot read as verified (2026-12-14 audit, item 1).
+ */
+function deepLinkCode(store, token, { now = Date.now() } = {}) {
+  if (typeof token !== 'string' || !token) return null;
+  const entry = store.get(token);
+  if (!entry || entry.channel !== 'telegram') return null;
+  if (now > entry.expiresAt) { store.delete(token); return null; }
+  return entry;
+}
+
+module.exports = { checkCode, deepLinkCode, MAX_TRIES };
