@@ -10417,6 +10417,10 @@ require('../editor/analysis').mountEditorAnalysis(app, { pool, requireAuth, requ
       return { chunks: rows };
     },
     citator: a => require('../citator/answer').citatorFor(pool, a) }) });
+// F2c for "So'rash": the document, the question and the earlier turns as they may leave (requisites withheld,
+// names and identifiers as tokens), asked by the page before /api/legal-chat, which is unchanged (src/editor/ask-privacy.js)
+require('../editor/ask-privacy').mountEditorAskPrivacy(app, { pool, requireAuth, requireSameOrigin: require('../auth/same-origin').requireSameOrigin,
+  loadName: async (uid) => { const r = await pool.query('SELECT full_name FROM admins WHERE id = $1', [uid]); return r.rows[0] ? r.rows[0].full_name : null; } });
 // D5 part B: AI spelling fixes as proposals, paid in chat units (src/editor/spell.js); part A runs in the page
 require('../editor/spell').mountEditorSpell(app, { pool, requireAuth, requireSameOrigin: require('../auth/same-origin').requireSameOrigin,
   requireServiceConfirm: require('../ai/ai-trigger').requireServiceConfirm, tariffModule, callCheapAI, scope: () => usageLedger.current() });
