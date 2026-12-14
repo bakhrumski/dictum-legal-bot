@@ -38,6 +38,14 @@
    * The panel. o: { id, title(), canWrite, canComment, flush(), changed(), addComment(range, text) }.
    * Returns { el, open(context?), hide }. context: { quote, range } - the place asked about.
    */
+  /** [TOMON_1] -> the real words, from the pairs the prepare step returned (this person's own document). */
+  function restoreTokens(text, pairs) {
+    var t = String(text || ''); if (!Array.isArray(pairs) || !pairs.length) return t;
+    var m = {}; pairs.forEach(function (p) { if (p && typeof p[0] === 'string') m[p[0]] = String(p[1]); });
+    return t.replace(/\[(?:PASPORT|JSHSHIR|STIR|TELEFON|KARTA|HISOB|EMAIL|AVTO|SHAXS|TOMON|MAXFIY)_\d+\]/g, function (x) { return Object.prototype.hasOwnProperty.call(m, x) ? m[x] : x; });
+  }
+  J.editorAskRestore = restoreTokens;
+
   J.editorAsk = function (v, ed, o) {
     var side = J.h('<aside class="ed-side ed-ask" hidden></aside>');
     $('.ed-main', v).appendChild(side);
@@ -122,15 +130,24 @@
       if (!q) { ta.focus(); return; }
       busy = true;
       await o.flush();
-      var docText = ed.getText({ blockSeparator: '\n' }).slice(0, 200000);
       var place = ctx && ctx.quote ? { quote: ctx.quote } : null;
       var msg = place ? s('q', { quote: place.quote.slice(0, 1500), q: q }) : q;
       var th = $('.ea-thread', side);
       th.appendChild(userEl(q));
       var a = J.h('<div class="ea-a ea-wait"><span class="spin"></span><span>' + esc(s('wait')) + '</span></div>'); th.appendChild(a); th.scrollTop = th.scrollHeight;
       ta.value = '';
-      var body = { message: msg, history: chat.history.map(function (m) { return { role: m.role, text: m.text }; }), databases: ['lex.uz'], topic: null, topics: null, autoDetect: true,
-        documentText: docText || null, docTicket: null, scanIds: null, confirmedJob: isJob(confirmedJob) ? confirmedJob : null, stream: true };
+      /* F2c (2026-12-14 audit, item 3): the document, the question and the earlier turns as they may leave - the
+         requisites withheld, names and identifiers as tokens (src/editor/ask-privacy.js) - and the real words put
+         back in the answer here. If that step fails, nothing is sent. */
+      var hide = []; try { hide = JSON.parse(localStorage.getItem('jai-ed-hide-' + o.id) || '[]'); } catch (e) { hide = []; }
+      var prep = await J.api('/api/editor/docs/' + encodeURIComponent(o.id) + '/ask/prepare', { method: 'POST',
+        body: { message: msg, history: chat.history.map(function (m) { return m.text; }), hide: Array.isArray(hide) ? hide.slice(0, 20) : [] } });
+      if (!prep.ok || !prep.data || typeof prep.data.documentText !== 'string') {
+        busy = false; a.className = 'ea-a'; a.innerHTML = '<p class="err"></p>'; $('.err', a).textContent = J.errMsg(prep.data); ta.value = q; return;
+      }
+      var P = prep.data, back = function (t) { return restoreTokens(t, P.restore); };
+      var body = { message: P.message, history: chat.history.map(function (m, i) { return { role: m.role, text: P.history[i] != null ? P.history[i] : '' }; }), databases: ['lex.uz'], topic: null, topics: null, autoDetect: true,
+        documentText: P.documentText || null, docTicket: null, scanIds: null, confirmedJob: isJob(confirmedJob) ? confirmedJob : null, stream: true };
       ctrl = new AbortController();
       var done = null, err = null, res;
       try { res = await fetch('/api/legal-chat', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal }); }
@@ -158,7 +175,7 @@
       busy = false; ctrl = null;
       J.refreshTariff && J.refreshTariff();
       if (!done) { a.className = 'ea-a'; a.innerHTML = '<p class="err"></p>'; $('.err', a).textContent = (err && (err.error || err.message)) || s('cut'); ta.value = q; return; }
-      var reply = done.reply || '';
+      var reply = back(done.reply || '');
       chat.history.push({ role: 'user', text: msg, shown: q, place: place });
       chat.history.push({ role: 'model', text: reply });
       a.replaceWith(answerEl(reply, place));

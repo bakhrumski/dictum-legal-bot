@@ -30,7 +30,7 @@ const ed = read('public', 'app', 'editor.js');
 
 test('the ordinary chain: /api/legal-chat streamed, the document as documentText, the place in the question', () => {
   assert.ok(ask.includes("fetch('/api/legal-chat', { method: 'POST', credentials: 'same-origin'"));
-  assert.ok(ask.includes('documentText: docText || null'));
+  assert.ok(ask.includes('documentText: P.documentText || null'), 'the document as the privacy step returned it');
   assert.ok(ask.includes("var msg = place ? s('q', { quote: place.quote.slice(0, 1500), q: q }) : q;"));
   assert.ok(ask.includes('stream: true'));
   assert.ok(!/\/api\/legal-chat[^']*\?/.test(ask), 'no special mode of the answer pipeline');
