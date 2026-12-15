@@ -761,8 +761,16 @@ function agentActionKeyboard(agentResult) {
 // blocks every user; masters are told, at most once an hour) or 'closed'.
 const CHANNEL_GATE_ON_ERROR = String(process.env.TELEGRAM_CHANNEL_GATE_ON_ERROR || 'open').trim().toLowerCase() === 'closed' ? 'closed' : 'open';
 const CHANNEL_ALERT_MS = 60 * 60 * 1000;
-const channelGate = { lastError: null, lastAlertAt: 0 };
+const channelGate = { lastError: null, lastAlertAt: 0, unknownUsers: { count: 0, lastAt: null } };
 const scrubTelegramError = (m) => String(m || '').replace(/bot\d+:[A-Za-z0-9_-]+/g, 'bot<token>').slice(0, 300);
+// 2026-12-15 (owner): masters got "Kanal a'zoligini tekshirib bo'lmadi ...
+// PARTICIPANT_ID_INVALID" while /kanal showed the setting was right. Telegram
+// gives this answer (and USER_ID_INVALID / "user not found") about ONE user
+// this bot cannot look up - usually someone who signed up through the
+// registration bot or the site and never pressed /start here. The channel
+// setting is fine, so it is not a master alert; the user is treated as
+// "could not check" exactly as before (TELEGRAM_CHANNEL_GATE_ON_ERROR).
+const isUnknownUserError = (m) => /PARTICIPANT_ID_INVALID|USER_ID_INVALID|user not found|member not found/i.test(String(m || ''));
 
 async function alertMastersChannelGate(message) {
   if (Date.now() - channelGate.lastAlertAt < CHANNEL_ALERT_MS) return;
@@ -787,6 +795,11 @@ async function checkChannelMembership(userId) {
     return { member: false, status: status || 'unknown' }; // 'left' or 'kicked'
   } catch (error) {
     const message = scrubTelegramError(error && error.message);
+    if (isUnknownUserError(message)) {
+      channelGate.unknownUsers = { count: channelGate.unknownUsers.count + 1, lastAt: new Date() };
+      console.warn(`[Channel gate] ${REQUIRED_CHANNEL}: Telegram does not know this user for the bot (never pressed /start here). ${message}`);
+      return { member: null, status: 'unknown_user', error: message };
+    }
     channelGate.lastError = { at: new Date(), message };
     console.error(`[Channel gate] Could not check membership for ${REQUIRED_CHANNEL}. ` +
       `Make sure the bot is an ADMINISTRATOR of the channel. Error: ${message}`);
@@ -952,6 +965,7 @@ bot.onText(/^\/kanal(?:@\w+)?\s*$/i, async (msg) => {
       lines.push(`Sizning a'zoligingiz: ${own.member === null ? `tekshirib bo'lmadi (${own.error})` : own.status}`);
     }
     if (channelGate.lastError) lines.push(`Oxirgi xato: ${channelGate.lastError.at.toLocaleString('ru-RU', { timeZone: 'Asia/Tashkent' })} — ${channelGate.lastError.message}`);
+    if (channelGate.unknownUsers.count) lines.push(`Bot tanimaydigan foydalanuvchilar (asosiy botda /start bosmagan): ${channelGate.unknownUsers.count} marta, oxirgisi ${channelGate.unknownUsers.lastAt.toLocaleString('ru-RU', { timeZone: 'Asia/Tashkent' })}. Bu sozlama xatosi emas, ular ${CHANNEL_GATE_ON_ERROR === 'open' ? 'tekshiruvsiz o\'tkaziladi' : 'to\'xtatiladi'}.`);
     if (advice.length) lines.push('', 'Nima qilish kerak:', ...advice.map(a => '• ' + a));
     else if (REQUIRED_CHANNEL) lines.push('', '✅ Sozlama to\'g\'ri: bot a\'zolikni tekshira oladi.');
     bot.sendMessage(chatId, lines.join('\n'));
