@@ -18,6 +18,7 @@ const JSZip = require('jszip');
 const { cleanHtml, textOf, textToHtml } = require('../src/editor/sanitize');
 const { importFile, docxNotes } = require('../src/editor/import');
 const { htmlToDocx } = require('../src/drafting/html-to-docx');
+const { downloadName } = require('../src/editor/routes');
 
 let passed = 0, failed = 0;
 async function test(name, fn) {
@@ -44,6 +45,18 @@ async function test(name, fn) {
     const evil = cleanHtml('<p><a href="https://a.uz/x&quot; onclick=&quot;alert(1)">x</a><a href=\'https://a.uz/" onclick="alert(1)\'>y</a><span style=\'font-family: x&quot; onmouseover &quot;\'>z</span></p>');
     assert.strictEqual(evil, '<p><a>x</a><a>y</a><span>z</span></p>', 'a quote or space in an href or a font name drops it - attributes are written raw');
     assert.strictEqual(textOf('<h1>ТАРТИБ</h1><p>1. Ijara</p><ul><li>a</li><li>b</li></ul>'), 'ТАРТИБ\n1. Ijara\na\nb');
+  });
+
+  await test('a Word or PDF download keeps the document\'s name, an apostrophe or brackets included', () => {
+    const star = (h) => decodeURIComponent(/filename\*=UTF-8''(.+)$/u.exec(h)[1]);
+    for (const [title, want] of [["Oldi-sotdi shartnoma'si", "Oldi-sotdi shartnoma'si.docx"], ['Ijara (2-son)', 'Ijara (2-son).docx'], ['Oʻzbekiston', 'Oʻzbekiston.docx'], ['Договор', 'Договор.docx'], ['', 'hujjat.docx']]) {
+      const h = downloadName(title, 'docx');
+      assert.ok(!/filename\*=UTF-8''[^;]*['()*]/u.test(h), `RFC 5987 forbids ' ( ) * there: ${h}`);
+      assert.strictEqual(star(h), want, h);
+      assert.match(h, /^attachment; filename="[\x20-\x7e]+"; /u, 'the plain name is ASCII for old clients');
+    }
+    const evil = downloadName('A\r\nSet-Cookie: x"; y', 'pdf');
+    assert.ok(!/[\r\n]/u.test(evil) && !/filename="[^"]*"[^;]/u.test(evil), evil);
   });
 
   await test('a comment, <!...>, <?...?> or CDATA is dropped, so no markup hides inside one and comes back live', () => {
