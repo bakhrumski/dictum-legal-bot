@@ -71,7 +71,7 @@ test('the page restores the answer and never sends without the step', () => {
   assert.ok(!/ed\.getText/u.test(send), 'the page no longer sends its own unhidden copy');
   assert.ok(send.includes('message: P.message') && send.includes('P.history[i]') && send.includes('documentText: P.documentText'));
   assert.ok(send.includes("var reply = back(done.reply || '');"));
-  assert.ok(/editor-ask\.js\?v=3"/u.test(read('public', 'app', 'index.html')));
+  assert.ok(Number((read('public', 'app', 'index.html').match(/editor-ask\.js\?v=(\d+)"/u) || [])[1]) >= 3);
 });
 
 test('the route: same origin, signed in, read access, mounted; /api/legal-chat itself untouched', () => {

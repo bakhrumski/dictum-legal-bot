@@ -5,8 +5,8 @@
    (birinchi qabuldan oldin versiya saqlanadi, ↶ bilan ham qaytadi), rad etsa — yopiladi.
    Server: src/editor/analysis.js (POST .../analysis/quote, POST .../analysis, GET .../analysis).
    F2c (2026-12-12, docs/design/fokus-2-mahsulot.md §6): narx tugmasidan OLDIN nima yuborilmasligi ko'rinadi -
-   yashiriladigan ma'lumotlar ro'yxati (tomonlar, shaxslar, raqamlar), odam o'z so'zini qo'sha oladi (shu brauzerda,
-   hujjat bo'yicha eslab qolinadi), rekvizitlar bo'limi yuborilmaydi (odam xohlasa yuboradi) va "Maxfiy hujjat"
+   yashiriladigan ma'lumotlar ro'yxati (tomonlar, shaxslar, raqamlar), odam o'z so'zini qo'sha oladi (hujjat bilan
+   serverda saqlanadi - soavtor va boshqa qurilma ham shu ro'yxat bilan yuboradi; olib tashlash egasiniki), rekvizitlar bo'limi yuborilmaydi (odam xohlasa yuboradi) va "Maxfiy hujjat"
    (egasi yoqadi: DeepSeek'siz). Ro'yxatni server tuzadi (AI'siz); sahifa faqat odam qo'shgan so'zlarni yuboradi. */
 (function (G) {
   'use strict';
@@ -36,7 +36,7 @@
       normDiffers: 'Matnda AI boshqa modda yozgan; tekshirilgan asos — shu.', normNote: 'Iqtibos shu hujjatda borligini bildiradi; qo‘llanishi to‘g‘riligini yurist baholaydi.',
       pvHead: 'Yuborishdan oldin yashiriladi: {n} ta ma’lumot', pvNone: 'Yashiriladigan nom yoki raqam topilmadi', pvShow: 'Ro‘yxat',
       pvKinds: { TOMON: 'Tomonlar', SHAXS: 'Shaxslar', MAXFIY: 'Siz qo‘shgan', PASPORT: 'Pasport', JSHSHIR: 'JShShIR', STIR: 'STIR', TELEFON: 'Telefon', KARTA: 'Karta', HISOB: 'Hisob raqam', EMAIL: 'E-pochta', AVTO: 'Avto raqam' },
-      pvMore: 'va yana {n} ta', pvAddPh: 'Yana so‘z yoki nom…', pvAdd: 'Qo‘shish', pvDel: 'Olib tashlash', pvFull: 'Eng ko‘pi {n} ta so‘z qo‘shiladi.',
+      pvMore: 'va yana {n} ta', pvAddPh: 'Yana so‘z yoki nom…', pvAdd: 'Qo‘shish', pvDel: 'Olib tashlash', pvDelOwner: 'So‘zni faqat hujjat egasi olib tashlaydi.', pvFull: 'Eng ko‘pi {n} ta so‘z qo‘shiladi.',
       pvHow: 'AI bu so‘zlar o‘rnida [TOMON_1] kabi belgini ko‘radi; javobda asl so‘z joyiga qaytadi. Qoidalar tanimagan nom yashirilmaydi — ro‘yxatda bo‘lmasa, qo‘shing.',
       pvReq: 'Yuborilmaydi: «{h}» bo‘limi — {n} qator', pvReqNo: 'Yuborilmaydi: imzo satrlari — {n} qator', pvReqLast: 'oxirgi satri: «{l}»', pvReqSend: 'Bu bo‘limni ham tekshirish',
       pvReqSent: 'Rekvizitlar bo‘limi ham yuboriladi (undagi hisob va STIR raqamlari yashiriladi).',
@@ -67,7 +67,7 @@
       normDiffers: 'В тексте ИИ указал другую статью; проверенное основание — это.', normNote: 'Цитата показывает, что эти слова есть в акте; верно ли они применены, оценивает юрист.',
       pvHead: 'Перед отправкой будет скрыто: {n}', pvNone: 'Имён и номеров для скрытия не найдено', pvShow: 'Список',
       pvKinds: { TOMON: 'Стороны', SHAXS: 'Лица', MAXFIY: 'Добавлено вами', PASPORT: 'Паспорт', JSHSHIR: 'ПИНФЛ', STIR: 'ИНН', TELEFON: 'Телефон', KARTA: 'Карта', HISOB: 'Счёт', EMAIL: 'E-mail', AVTO: 'Номер авто' },
-      pvMore: 'и ещё {n}', pvAddPh: 'Ещё слово или имя…', pvAdd: 'Добавить', pvDel: 'Убрать', pvFull: 'Можно добавить не больше {n} слов.',
+      pvMore: 'и ещё {n}', pvAddPh: 'Ещё слово или имя…', pvAdd: 'Добавить', pvDel: 'Убрать', pvDelOwner: 'Убрать слово может только владелец документа.', pvFull: 'Можно добавить не больше {n} слов.',
       pvHow: 'ИИ видит на месте этих слов метку вида [TOMON_1]; в ответе слово возвращается на место. Имя, которое правила не распознали, не скрывается — если его нет в списке, добавьте.',
       pvReq: 'Не отправляется: раздел «{h}» — строк: {n}', pvReqNo: 'Не отправляются: строки подписей — {n}', pvReqLast: 'последняя строка: «{l}»', pvReqSend: 'Проверить и этот раздел',
       pvReqSent: 'Раздел реквизитов тоже отправляется (номера счетов и ИНН в нём скрываются).',
@@ -139,9 +139,10 @@ var data = null, quote = null, quoteErr = null, busy = false, versioned = false,
     var normState = null, normFor = null;
     /* F2c: the person's own words to hide (this browser, this document) and whether the requisites block is sent
        after all; the list itself comes with the quote (the server reads it from the text it keeps, no AI) */
-    var HKEY = 'jai-ed-hide-' + o.id, sendReq = false, pvOpen = false, conf = o.conf || { on: false, owner: false, subs: [], set: function () { return Promise.resolve(false); } };
-    function hideList() { try { var x = JSON.parse(localStorage.getItem(HKEY) || '[]'); return Array.isArray(x) ? x.filter(function (w) { return typeof w === 'string'; }).slice(0, 20) : []; } catch (e) { return []; } }
-    function saveHide(list) { try { localStorage.setItem(HKEY, JSON.stringify(list.slice(0, 20))); } catch (e) { /* this browser only */ } }
+    var sendReq = false, pvOpen = false, conf = o.conf || { on: false, owner: false, subs: [], set: function () { return Promise.resolve(false); } };
+    // audit item 8: the words are the document's, kept on the server (editor.js HIDE); a co-author adds, the owner also takes off
+    var hide = o.hide || { list: [], owner: false, subs: [], change: function () { return Promise.resolve(false); } };
+    function hideList() { return hide.list.slice(0, 20); }
     function pvBody() { return { hide: hideList(), sendRequisites: sendReq }; }
     /** What will not leave: the list, the withheld block, the "Maxfiy hujjat" switch. Drawn above the price. */
     function pvHtml(p) {
@@ -152,16 +153,16 @@ var data = null, quote = null, quoteErr = null, busy = false, versioned = false,
         var mine = {}; (p.extra || []).forEach(function (w) { mine[w] = 1; });
         var rows = order.map(function (k) {
           return '<div class="ed-pv-g"><span class="muted">' + esc((s('pvKinds') || {})[k] || k) + '</span>' + groups[k].map(function (val) {
-            return '<span class="ed-pv-i" data-noalpha>' + esc(val) + (k === 'MAXFIY' ? '<button type="button" class="ed-pv-x" data-x="' + esc(val) + '" aria-label="' + esc(s('pvDel')) + '" title="' + esc(s('pvDel')) + '">×</button>' : '') + '</span>';
+            return '<span class="ed-pv-i" data-noalpha>' + esc(val) + (k === 'MAXFIY' && hide.owner ? '<button type="button" class="ed-pv-x" data-x="' + esc(val) + '" aria-label="' + esc(s('pvDel')) + '" title="' + esc(s('pvDel')) + '">×</button>' : '') + '</span>';
           }).join('') + '</div>';
         }).join('');
         // a word the person added that does not stand in the text is kept, so it can be taken off
         var idle = (p.extra || []).filter(function (w) { return !(groups.MAXFIY || []).some(function (val) { return val.toLowerCase() === w.toLowerCase(); }); });
-        if (idle.length) rows += '<div class="ed-pv-g"><span class="muted">' + esc(s('pvKinds').MAXFIY) + '</span>' + idle.map(function (w) { return '<span class="ed-pv-i off" data-noalpha>' + esc(w) + '<button type="button" class="ed-pv-x" data-x="' + esc(w) + '" aria-label="' + esc(s('pvDel')) + '">×</button></span>'; }).join('') + '</div>';
+        if (idle.length) rows += '<div class="ed-pv-g"><span class="muted">' + esc(s('pvKinds').MAXFIY) + '</span>' + idle.map(function (w) { return '<span class="ed-pv-i off" data-noalpha>' + esc(w) + (hide.owner ? '<button type="button" class="ed-pv-x" data-x="' + esc(w) + '" aria-label="' + esc(s('pvDel')) + '">×</button>' : '') + '</span>'; }).join('') + '</div>';
         out += '<button type="button" class="ed-pv-h" data-a="pv" aria-expanded="' + (pvOpen ? 'true' : 'false') + '">' + J.icon('lock') + '<span>' + esc(p.count ? s('pvHead', { n: p.count }) : s('pvNone')) + '</span><span class="ed-pv-c">' + esc(s('pvShow')) + '</span></button>' +
           '<div class="ed-pv-b"' + (pvOpen ? '' : ' hidden') + '>' + rows + (p.more ? '<p class="muted">' + esc(s('pvMore', { n: p.more })) + '</p>' : '') +
           '<form class="ed-pv-add"><input class="inp" maxlength="80" placeholder="' + esc(s('pvAddPh')) + '" aria-label="' + esc(s('pvAddPh')) + '"><button class="pill sm ghost" type="submit">' + esc(s('pvAdd')) + '</button></form>' +
-          '<p class="muted ed-pv-how">' + esc(s('pvHow')) + '</p></div>';
+          '<p class="muted ed-pv-how">' + esc(s('pvHow')) + (hide.owner ? '' : ' ' + esc(s('pvDelOwner'))) + '</p></div>';
       }
       var rq = p && p.requisites;
       if (rq) {
@@ -177,15 +178,16 @@ var data = null, quote = null, quoteErr = null, busy = false, versioned = false,
       var h = $('[data-a=pv]', q);
       if (h) h.onclick = function () { pvOpen = !pvOpen; h.setAttribute('aria-expanded', pvOpen ? 'true' : 'false'); $('.ed-pv-b', q).hidden = !pvOpen; };
       var form = $('.ed-pv-add', q);
-      if (form) form.onsubmit = function (e) {
+      if (form) form.onsubmit = async function (e) {
         e.preventDefault();
         var w = ($('input', form).value || '').replace(/\s+/g, ' ').trim(), list = hideList();
         if (w.length < 2) { $('input', form).focus(); return; }
         if (list.length >= ((quote && quote.privacy && quote.privacy.extraMax) || 20)) { J.toast(s('pvFull', { n: (quote && quote.privacy && quote.privacy.extraMax) || 20 })); return; }
-        if (!list.some(function (x) { return x.toLowerCase() === w.toLowerCase(); })) list.push(w);
-        saveHide(list); pvOpen = true; getQuote();
+        $('button', form).disabled = true;
+        if (!list.some(function (x) { return x.toLowerCase() === w.toLowerCase(); }) && !(await hide.change({ add: w }))) { $('button', form).disabled = false; return; }
+        pvOpen = true; getQuote();
       };
-      $$('.ed-pv-x', q).forEach(function (b) { b.onclick = function () { var w = b.getAttribute('data-x').toLowerCase(); saveHide(hideList().filter(function (x) { return x.toLowerCase() !== w; })); pvOpen = true; getQuote(); }; });
+      $$('.ed-pv-x', q).forEach(function (b) { b.onclick = async function () { b.disabled = true; if (await hide.change({ remove: b.getAttribute('data-x') })) { pvOpen = true; getQuote(); } else b.disabled = false; }; });
       var rq = $('[data-a=req]', q); if (rq) rq.onchange = function () { sendReq = rq.checked; getQuote(); };
       var cf = $('[data-a=conf]', q);
       if (cf) cf.onchange = async function () { cf.disabled = true; var want = cf.checked; var ok = await conf.set(want); if (ok) J.toast(s(want ? 'confSaved' : 'confOff')); else { cf.checked = !want; cf.disabled = false; } };

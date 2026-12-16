@@ -15,6 +15,7 @@
 const privacy = require('../privacy/crypto');
 const { cleanHtml, textOf } = require('./sanitize');
 const access = require('./access');
+const hideList = require('./hide-list');
 
 const ID_RE = /^[0-9a-f-]{36}$/iu;
 const MAX_HTML = 2 * 1024 * 1024;
@@ -70,7 +71,16 @@ function createEditorStore({ db }) {
     if (!row) return null;
     return { id: row.id, title: row.title, source: row.source, html: row.html, chars: row.chars, revision: row.revision,
       importNotes: row.import_notes || null, createdAt: row.created_at, updatedAt: row.updated_at, role: row.my_role, ownerId: row.owner_id,
-      confidential: row.confidential === true };
+      confidential: row.confidential === true, hide: hideList.listOf(row) };
+  }
+
+  /** The document's "hide from AI" words (audit item 8): { add, remove } -> { hide } or null; see src/editor/hide-list.js. */
+  async function changeHide(id, adminId, ops) {
+    return tx(async (c) => {
+      const row = await own(id, adminId, c, true, 'comment');
+      if (!row) return null;
+      return { hide: await hideList.change(c, row, ops) };
+    });
   }
 
   /**
@@ -173,7 +183,7 @@ function createEditorStore({ db }) {
     await db.query('UPDATE doc_editor_documents SET ystate = $2 WHERE id = $1', [id, privacy.sealBytes(Buffer.from(bytes), yAad(id))]);
   }
 
-  return { list, create, get, setConfidential, save, versions, versionHtml, nameVersion, restore, remove, liveState, saveLiveState };
+  return { list, create, get, setConfidential, changeHide, save, versions, versionHtml, nameVersion, restore, remove, liveState, saveLiveState };
 }
 
 /** Account deletion (src/services/account-deletion.js): the person's documents and their versions go. */

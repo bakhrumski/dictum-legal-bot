@@ -130,6 +130,19 @@ test('a role is not a name: "rahbarini tayinlaydi", "direktor Ustav asosida", a 
   assert.deepStrictEqual(t, [{ tag: 'SHAXS', value: 'Valiyev Anvar Karimovich' }]);
 });
 
+test('the hide list is the document\'s (audit item 8): one list in the page, saved on the server, moved once from this browser', () => {
+  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const ed = read('public/app/editor.js');
+  const ai = read('public/app/editor-ai.js');
+  assert.strictEqual(ed.split('conf: CONF, hide: HIDE,').length - 1, 3, 'the check, AI spelling and the side chat read one list');
+  assert.ok(/'\/hide', \{ method: 'POST', body: op \}/u.test(ed) && /m\.type === 'hide'\) HIDE\.apply\(m\.words\)/u.test(ed));
+  assert.ok(/body: \{ add: old \}/u.test(ed) && /localStorage\.removeItem\(k\)/u.test(ed), 'the old browser list goes to the server, then is forgotten');
+  assert.ok(/hide\.change\(\{ add: w \}\)/u.test(ai) && /hide\.change\(\{ remove: /u.test(ai));
+  assert.ok(/k === 'MAXFIY' && hide\.owner \?/u.test(ai), 'only the owner sees the remove button');
+  assert.ok(!/jai-ed-hide/u.test(read('public/app/editor-ask.js')) && !/jai-ed-hide/u.test(read('public/app/editor-check.js')));
+  for (const f of ['analysis.js', 'spell.js', 'ask-privacy.js']) assert.ok(/hideList\.merged\(/u.test(read(`src/editor/${f}`)), f);
+});
+
 test('a one-word name: as written wherever it stands, in any case between quote marks; in another case it is the common word', () => {
   const t = P.partyTerms('"Baraka" MChJ bilan.');
   assert.deepStrictEqual(t, [{ tag: 'TOMON', value: 'Baraka', quoted: true }, { tag: 'TOMON', value: 'Baraka', exact: true }]);
@@ -342,7 +355,8 @@ test('page: the list stands above the price; only the person\'s words and their 
   assert.ok(/function pvBody\(\) \{ return \{ hide: hideList\(\), sendRequisites: sendReq \}; \}/u.test(ai));
   assert.ok(/J\.api\(base \+ '\/quote', \{ method: 'POST', body: pvBody\(\) \}\)/u.test(ai) && /var body = pvBody\(\); body\.confirmed = true;/u.test(ai));
   assert.ok(/q\.innerHTML = pvHtml\(quote\.privacy\) \+ '<div class="ed-price">/u.test(ai), 'above the price');
-  assert.ok(/'jai-ed-hide-' \+ o\.id/u.test(ai) && /data-a="req"/u.test(ai) && /data-a="conf"/u.test(ai) && /conf\.owner \? '' : ' disabled'/u.test(ai));
+  // the words are the document's, kept on the server (audit item 8): the panel reads editor.js HIDE, never this browser
+  assert.ok(!/jai-ed-hide/u.test(ai) && /var hide = o\.hide \|\|/u.test(ai) && /data-a="req"/u.test(ai) && /data-a="conf"/u.test(ai) && /conf\.owner \? '' : ' disabled'/u.test(ai));
   // hidden values are shown as text the alphabet converter leaves alone, never as markup
   assert.ok(/<span class="ed-pv-i" data-noalpha>' \+ esc\(val\)/u.test(ai));
   assert.ok(/pvDone\(a\.privacy\)/u.test(ai));
@@ -350,7 +364,7 @@ test('page: the list stands above the price; only the person\'s words and their 
   assert.ok(/\/confidential', \{ method: 'PUT', body: \{ on: !!on \} \}/u.test(ed) && /m\.type === 'confidential'\) CONF\.apply\(m\.on === true\)/u.test(ed));
   assert.strictEqual(ed.split('conf: CONF').length - 1, 3, 'the check, the legal check and the side chat');
   // AI spelling hides the same list of the person's words
-  assert.ok(/localStorage\.getItem\('jai-ed-hide-' \+ o\.id\)/u.test(strip(read('public/app/editor-check.js'))));
+  assert.ok(/var hide = o\.hide \? o\.hide\.list\.slice\(0, 20\) : \[\];/u.test(strip(read('public/app/editor-check.js'))));
   // the side chat sends nothing of a confidential document
   const ask = strip(read('public/app/editor-ask.js'));
   assert.ok(/if \(busy \|\| confOn\(\)\) return;/u.test(ask) && /ea-conf/u.test(ask));

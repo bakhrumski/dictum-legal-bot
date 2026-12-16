@@ -151,6 +151,8 @@ jobs:
         run: TEST_DATABASE_URL="$DATABASE_URL" PGSSL=disable node tests/editor-norms.db.test.js
       - name: Document editor F2c - requisites withheld, names hidden, "Maxfiy hujjat" on real Postgres
         run: TEST_DATABASE_URL="$DATABASE_URL" PGSSL=disable node tests/editor-privacy.db.test.js
+      - name: Editor hide list kept with the document, for co-authors and other devices (audit item 8, db)
+        run: TEST_DATABASE_URL="$DATABASE_URL" PGSSL=disable node tests/editor-hide-list.db.test.js
 
   audit:
     name: npm audit (report only)

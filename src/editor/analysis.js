@@ -50,6 +50,7 @@
 const privacy = require('../privacy/crypto');
 const docPrivacy = require('../privacy/doc-privacy');
 const access = require('./access');
+const hideList = require('./hide-list');
 const { textOf } = require('./sanitize');
 
 const aad = id => `doc_editor_analyses.result:${id}`;
@@ -191,6 +192,8 @@ function mountEditorAnalysis(app, { pool, requireAuth, requireSameOrigin, requir
     const { terms, ...rest } = result.privacy;
     return { ...result, privacy: rest };
   };
+  // the document's own words to hide (audit item 8) and the ones this page sent: the same list for everyone
+  const withHide = (row, body) => ({ ...(body || {}), hide: hideList.merged(row, body && body.hide) });
   const namesOf = async (adminId) => { try { const n = await loadName(adminId); return n ? [n] : []; } catch (_) { return []; } };
   // the document's text as the server keeps it (sealed at rest)
   async function docText(id, adminId, need) {
@@ -204,7 +207,7 @@ function mountEditorAnalysis(app, { pool, requireAuth, requireSameOrigin, requir
     const d = await docText(req.params.id, me(req), 'comment');
     if (!d) return notFound(res);
     if (!d.text.trim()) return res.status(400).json({ error: 'EMPTY_DOCUMENT', message: "Hujjat bo'sh — tahlil qilinadigan matn yo'q." });
-    const pv = privacyOf(d.text, req.body, { names: await namesOf(me(req)) });
+    const pv = privacyOf(d.text, withHide(d.row, req.body), { names: await namesOf(me(req)) });
     res.json({ ...(await tariffModule.quoteDocument(me(req), { service: 'analysis', text: d.text })), privacy: pv ? pv.shown : null, confidential: d.row.confidential === true });
   }));
 
@@ -215,7 +218,7 @@ function mountEditorAnalysis(app, { pool, requireAuth, requireSameOrigin, requir
     // sized from the whole document and reserved (tariffs v2); refunded on any 4xx / 5xx reply
     const m = await tariffModule.meterDocument(req, res, { service: 'analysis', text: d.text, endpoint: '/api/editor/analysis' });
     if (!m.allowed) return;
-    const pv = privacyOf(d.text, req.body, { names: await namesOf(me(req)) });
+    const pv = privacyOf(d.text, withHide(d.row, req.body), { names: await namesOf(me(req)) });
     // without the request's scope the names could not be hidden: nothing is sent (never a silent plain send)
     if (!applyPrivacy(pv ? pv.terms : [], d.row.confidential === true) && ((pv && pv.terms.length) || d.row.confidential === true)) {
       return res.status(503).json({ error: 'PRIVACY_UNAVAILABLE', message: "Maxfiylik qoidalarini qo'llab bo'lmadi — hujjat yuborilmadi, birlik qaytarildi.", quotaRefunded: true });

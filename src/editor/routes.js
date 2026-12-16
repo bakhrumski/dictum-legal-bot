@@ -139,6 +139,20 @@ function mountEditorRoutes(app, { pool, requireAuth, requireSameOrigin, extractF
     res.json(out);
   }));
 
+  // audit item 8: the document's own "hide from AI" words - a commenter and up adds one, the owner takes one off;
+  // the people in a live session get the new list (the words are the document's: they read its text already)
+  app.post('/api/editor/docs/:id/hide', requireSameOrigin, requireAuth, guard(async (req, res) => {
+    const b = req.body || {};
+    const add = Array.isArray(b.add) ? b.add.slice(0, 40) : (typeof b.add === 'string' ? [b.add] : []);
+    const remove = typeof b.remove === 'string' ? b.remove : null;
+    if (!add.length && remove == null) return res.status(400).json({ error: 'add', message: "add yoki remove kerak." });
+    const out = await store.changeHide(req.params.id, me(req), { add, remove });
+    if (!out) return notFound(res);
+    logAudit(req, 'editor.hide_list', 'editor_document', null);
+    if (hub()) hub().broadcast(req.params.id, { type: 'hide', words: out.hide });
+    res.json(out);
+  }));
+
   app.delete('/api/editor/docs/:id', requireSameOrigin, requireAuth, guard(async (req, res) => {
     const ok = await store.remove(req.params.id, me(req));
     if (ok) logAudit(req, 'editor.delete', 'editor_document', null);
