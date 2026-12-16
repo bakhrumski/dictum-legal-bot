@@ -250,6 +250,19 @@ const REQUISITES = ['20208000900123456001', '301234567', 'Bog\'ishamol', '______
     } finally { delete process.env.EDITOR_PRIVACY; }
   });
 
+  await test('PDF download: built in the worker thread; a second build by the same person at the same time waits its turn (BUSY)', async () => {
+    const get = () => fetch(`${doc}/export.pdf`, { headers: { 'x-user': String(a) } });
+    const r = await get();
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.headers.get('content-type'), 'application/pdf');
+    assert.strictEqual(Buffer.from(await r.arrayBuffer()).slice(0, 5).toString(), '%PDF-');
+    const both = await Promise.all([get(), get(), get()]);
+    const st = both.map(x => x.status);
+    assert.ok(st.includes(200) && st.every(x => x === 200 || x === 503), String(st));
+    for (const x of both) if (x.status === 503) assert.strictEqual((await x.json()).error, 'BUSY');
+    assert.strictEqual((await get()).status, 200, 'free again afterwards');
+  });
+
   await pool.query('DELETE FROM doc_editor_documents WHERE id = $1', [docId]);
   await pool.query('DELETE FROM admins WHERE id = ANY($1)', [[a, b, m]]);
   server.close();
