@@ -45,6 +45,18 @@ const upload = multer({
 
 const PDF_MAX_HTML = 400 * 1024;
 
+// A download's name from the document's title. RFC 5987 does not allow ' ( ) * in filename*, so
+// encodeURIComponent alone left an apostrophe ("Oldi-sotdi shartnoma'si", o'zbek) and the browser fell back to
+// "hujjat.docx". Those four are encoded too; the plain filename= is an ASCII copy for old clients.
+function downloadName(title, ext) {
+  const base = String(title || '').replace(/[\\/:*?"<>|\u0000-\u001f\u007f]+/gu, ' ').replace(/\s+/gu, ' ').trim().slice(0, 120) || 'hujjat';
+  const file = `${base}.${ext}`;
+  const ascii = base.normalize('NFKD').replace(/[\u0300-\u036f]/gu, '').replace(/[^\w .,()-]+/gu, '_').replace(/_+/gu, '_').replace(/^[_ .]+|[_ .]+$/gu, '');
+  const fallback = /[A-Za-z0-9]/u.test(ascii) ? `${ascii}.${ext}` : `hujjat.${ext}`;
+  const star = encodeURIComponent(file).replace(/['()*]/gu, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `attachment; filename="${fallback}"; filename*=UTF-8''${star}`;
+}
+
 const IMPORT_ERRORS = {
   scanned: "Bu faylda matn qatlami yo'q (skan). Avval «Hujjatlarim»da OCR qiling, keyin muharrirda oching.",
   corrupt: "Faylni o'qib bo'lmadi — u buzilgan bo'lishi mumkin.",
@@ -209,9 +221,8 @@ function mountEditorRoutes(app, { pool, requireAuth, requireSameOrigin, extractF
     const open = await comments.forExport(d.id, me(req));
     // U5a: page numbers in the footer
     const buf = await htmlToDocx(d.html, { title: d.title, comments: open, pageNumbers: true, lang: /[Ѐ-ӿ]/u.test(d.html) && !/[A-Za-z]{4}/u.test(d.html.replace(/<[^>]+>/gu, '')) ? 'ru' : 'uz' });
-    const file = `${d.title.replace(/[\\/:*?"<>|]+/gu, ' ').trim().slice(0, 120) || 'hujjat'}.docx`;
     res.set('Content-Type', DOCX_MIME);
-    res.set('Content-Disposition', `attachment; filename="hujjat.docx"; filename*=UTF-8''${encodeURIComponent(file)}`);
+    res.set('Content-Disposition', downloadName(d.title, 'docx'));
     res.send(buf);
   }));
 
@@ -230,11 +241,10 @@ function mountEditorRoutes(app, { pool, requireAuth, requireSameOrigin, extractF
     try {
       buf = await htmlToPdf(d.html, { title: d.title, pageNumbers: true, lang: /[Ѐ-ӿ]/u.test(d.html) && !/[A-Za-z]{4}/u.test(d.html.replace(/<[^>]+>/gu, '')) ? 'ru' : 'uz' });
     } finally { pdfBuilds--; }
-    const file = `${d.title.replace(/[\\/:*?"<>|]+/gu, ' ').trim().slice(0, 120) || 'hujjat'}.pdf`;
     res.set('Content-Type', PDF_MIME);
-    res.set('Content-Disposition', `attachment; filename="hujjat.pdf"; filename*=UTF-8''${encodeURIComponent(file)}`);
+    res.set('Content-Disposition', downloadName(d.title, 'pdf'));
     res.send(buf);
   }));
 }
 
-module.exports = { mountEditorRoutes, IMPORT_ERRORS };
+module.exports = { mountEditorRoutes, IMPORT_ERRORS, downloadName };
