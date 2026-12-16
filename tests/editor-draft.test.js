@@ -62,7 +62,9 @@ test('the document\'s title is its kind, not the people, sums or addresses in th
 });
 
 test('the same draft service and billing as the drafting page; shown only to an editor with the service', () => {
-  assert.ok(draft.includes("J.api('/api/draft/ai-generate', { method: 'POST', body: { docType: req.docType, details: req.details } })"));
+  // the request's two fields, plus what stays here (audit item 9: tests/draft-privacy.test.js)
+  assert.ok(draft.includes("var body = { docType: req.docType, details: req.details, hide: o.hide ? o.hide() : [] };"));
+  assert.ok(draft.includes("J.api('/api/draft/ai-generate', { method: 'POST', body: body })"));
   assert.ok(draft.includes("if (!o.canWrite || !J.hasService || !J.hasService('draft')) return null;"));
   assert.ok(draft.includes("s('price')"), 'the price is shown before the button');
   assert.ok(draft.includes('J.handleLimit'), 'a limit opens the usual tariff offer');

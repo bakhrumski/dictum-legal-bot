@@ -130,6 +130,17 @@ test('a role is not a name: "rahbarini tayinlaydi", "direktor Ustav asosida", a 
   assert.deepStrictEqual(t, [{ tag: 'SHAXS', value: 'Valiyev Anvar Karimovich' }]);
 });
 
+test('a party named by its role and a dash or colon (audit item 9): Uzbek Latin and Cyrillic, Russian', () => {
+  const v = (x) => P.partyTerms(x).map(t => t.value).sort();
+  assert.deepStrictEqual(v('Ijaraga beruvchi — Karimov Aziz Botirovich, ijarachi — Saidova D. Kafil: A. B. Valiyev'), ['A. B. Valiyev', 'Karimov Aziz Botirovich', 'Saidova D.']);
+  assert.deepStrictEqual(v('Арендодатель: Иванов И. И., арендатор - Петров Пётр. Даъвогар — Рустамов Бобур'), ['Иванов И. И.', 'Петров Пётр', 'Рустамов Бобур']);
+  assert.deepStrictEqual(v('Xaridor: ________ A. B. Valiyev'), ['A. B. Valiyev']);
+});
+
+test('a role without the mark, or with the name on the next line, is not a name', () => {
+  assert.deepStrictEqual(P.partyTerms('Sotuvchi Toshkent Shahrida joylashgan. Ijrochi: Shartnoma bo‘yicha. Sotuvchi:\nToshkent Chilonzor'), []);
+});
+
 test('a one-word name: as written wherever it stands, in any case between quote marks; in another case it is the common word', () => {
   const t = P.partyTerms('"Baraka" MChJ bilan.');
   assert.deepStrictEqual(t, [{ tag: 'TOMON', value: 'Baraka', quoted: true }, { tag: 'TOMON', value: 'Baraka', exact: true }]);
@@ -348,7 +359,7 @@ test('page: the list stands above the price; only the person\'s words and their 
   assert.ok(/pvDone\(a\.privacy\)/u.test(ai));
   const ed = strip(read('public/app/editor.js'));
   assert.ok(/\/confidential', \{ method: 'PUT', body: \{ on: !!on \} \}/u.test(ed) && /m\.type === 'confidential'\) CONF\.apply\(m\.on === true\)/u.test(ed));
-  assert.strictEqual(ed.split('conf: CONF').length - 1, 3, 'the check, the legal check and the side chat');
+  assert.strictEqual(ed.split('conf: CONF').length - 1, 4, 'the check, the legal check, the side chat and the draft card (audit item 9)');
   // AI spelling hides the same list of the person's words
   assert.ok(/localStorage\.getItem\('jai-ed-hide-' \+ o\.id\)/u.test(strip(read('public/app/editor-check.js'))));
   // the side chat sends nothing of a confidential document
