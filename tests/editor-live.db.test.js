@@ -51,6 +51,13 @@ async function test(name, fn) {
 const rnd = () => Math.floor(Math.random() * 1e9);
 const user = async (name) => (await pool.query(`INSERT INTO admins (username, password, full_name, role) VALUES ($1, 'x', $2, 'user') RETURNING id`, [`lv_${Date.now()}_${rnd()}`, name])).rows[0].id;
 const wait = ms => new Promise(r => setTimeout(r, ms));
+// Wait for what the next assertion needs, not a fixed time: on a busy CI runner a new room's load from the
+// database and its sync can take longer than a few hundred ms. A wait for something that must NOT happen
+// stays a fixed wait.
+async function until(cond, ms = 5000) {
+  const end = Date.now() + ms;
+  for (;;) { if (await cond()) return true; if (Date.now() > end) return false; await wait(25); }
+}
 
 /** A minimal live client: the page's protocol (public/vendor/editor/entry.js LiveDoc) in Node. */
 function client(port, docId, adminId, { origin = `http://127.0.0.1:${port}` } = {}) {
@@ -141,28 +148,29 @@ function client(port, docId, adminId, { origin = `http://127.0.0.1:${port}` } = 
 
   await test('live: two editors see each other, a viewer\'s changes are dropped, the first editor seeds, the state is sealed and saved', async () => {
     const a = client(port, id, owner), b = client(port, id, ed), v = client(port, id, view);
-    await wait(500);
+    await until(() => a.synced && b.synced && v.synced);
     assert.ok(a.synced && b.synced && v.synced, 'all synced');
     const initA = a.controls.find(m => m.type === 'init'), initB = b.controls.find(m => m.type === 'init'), initV = v.controls.find(m => m.type === 'init');
     assert.deepStrictEqual([initA.role, initA.seed, initB.seed, initV.role, initV.seed], ['owner', true, false, 'viewer', false], 'one seeder');
     a.type('Salom ');
-    await wait(200);
+    await until(() => b.text() === 'Salom ');
     b.type('dunyo');
-    await wait(300);
+    await until(() => [a, b, v].every(c => c.text() === 'Salom dunyo'));
     assert.strictEqual(a.text(), 'Salom dunyo'); assert.strictEqual(b.text(), 'Salom dunyo'); assert.strictEqual(v.text(), 'Salom dunyo');
     v.type(' (o‘quvchi)');
     await wait(300);
     assert.strictEqual(a.text(), 'Salom dunyo', "a viewer's change never reaches the others");
     assert.ok(hub.isLiveEditor(id, ed) && !hub.isLiveEditor(id, view));
     hub.broadcast(id, { type: 'comments' });
-    await wait(100);
+    await until(() => b.controls.some(m => m.type === 'comments'));
     assert.ok(b.controls.some(m => m.type === 'comments'));
     for (const c of [a, b, v]) c.ws.close();
-    await wait(400);
+    await until(() => hub.people(id) === 0);
+    await until(async () => (await pool.query('SELECT ystate FROM doc_editor_documents WHERE id = $1', [id])).rows[0].ystate);
     const raw = (await pool.query('SELECT ystate FROM doc_editor_documents WHERE id = $1', [id])).rows[0].ystate;
     assert.ok(raw && !raw.toString('latin1').includes('Salom'), 'saved and sealed');
     const again = client(port, id, ed);
-    await wait(400);
+    await until(() => again.text() === 'Salom dunyo');
     assert.strictEqual(again.text(), 'Salom dunyo', 'the next session starts from the saved state');
     assert.strictEqual(again.controls.find(m => m.type === 'init').seed, false);
     again.ws.close(); await wait(200);
@@ -172,19 +180,19 @@ function client(port, docId, adminId, { origin = `http://127.0.0.1:${port}` } = 
     const bad = client(port, id, owner, { origin: 'https://evil.example' });
     const noSess = client(port, id, 0);
     const stranger = client(port, id, out);
-    await wait(300);
+    await until(() => bad.refused && noSess.refused && stranger.refused);
     assert.deepStrictEqual([bad.refused, noSess.refused, stranger.refused], [403, 401, 404]);
     const b = client(port, id, ed), c = client(port, id, com);
-    await wait(300);
+    await until(() => b.synced && c.synced);
     await sharing.removeMember(id, owner, com);
     await hub.close(id, { adminId: com, code: 4003 });
-    await wait(200);
+    await until(() => c.closedCode != null);
     assert.strictEqual(c.closedCode, 4003);
     await store.nameVersion(id, owner, 'v');
     const n = (await store.versions(id, owner))[0].number;
     await store.restore(id, owner, n);
     await hub.close(id, { code: 4000 });
-    await wait(300);
+    await until(() => b.closedCode != null);
     assert.strictEqual(b.closedCode, 4000);
     assert.strictEqual((await pool.query('SELECT ystate FROM doc_editor_documents WHERE id = $1', [id])).rows[0].ystate, null, 'the next session starts from the restored html');
   });
