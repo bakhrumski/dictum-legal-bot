@@ -91,7 +91,17 @@ function createHub({ store, log = console }) {
 
   /** A socket for this account on this document (role already checked). */
   async function join(ws, docId, adminId, role, name) {
-    const r = await room(docId);
+    // The page sends its first sync message the moment the socket opens, while the room may still be loading
+    // its saved state from the database. A message with no listener is lost, and then the page never gets the
+    // document's text: it opens empty. So messages are held from the start and handled once the room is ready.
+    const early = [];
+    const hold = (data, isBinary) => early.push([data, isBinary]);
+    ws.on('message', hold);
+    let r = await room(docId);
+    // the room was closed (its last person left, or a restore) while it was being opened: take the current one
+    while (rooms.get(docId) !== r) r = await room(docId);
+    ws.off('message', hold);
+    if (ws.readyState !== 1) return; // gone while the room loaded: never counted as present
     if (r.conns.size >= MAX_PEOPLE) { ws.close(4029, 'full'); return; }
     const conn = { ws, adminId, role, name, clients: new Set() };
     r.conns.set(ws, conn);
@@ -106,7 +116,7 @@ function createHub({ store, log = console }) {
       const a = encoding.createEncoder(); encoding.writeVarUint(a, MSG_AWARENESS);
       encoding.writeVarUint8Array(a, awarenessProtocol.encodeAwarenessUpdate(r.awareness, states)); sendBin(ws, encoding.toUint8Array(a));
     }
-    ws.on('message', (data, isBinary) => {
+    const onMessage = (data, isBinary) => {
       if (!isBinary) return; // control is server -> page only
       try {
         const d = decoding.createDecoder(new Uint8Array(data));
@@ -125,8 +135,10 @@ function createHub({ store, log = console }) {
           awarenessProtocol.applyAwarenessUpdate(r.awareness, decoding.readVarUint8Array(d), conn);
         }
       } catch (e) { log.warn('[EDITOR-LIVE] bad frame:', e.message); ws.close(1003, 'bad frame'); }
-    });
+    };
+    ws.on('message', onMessage);
     ws.on('close', () => leave(r, ws));
+    for (const [data, isBinary] of early) onMessage(data, isBinary);
   }
 
   async function leave(r, ws) {

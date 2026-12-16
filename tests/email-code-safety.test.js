@@ -16,7 +16,7 @@ const fs = require('fs');
 const path = require('path');
 const { checkCode, deepLinkCode, MAX_TRIES } = require('../src/auth/verify-code');
 const { verificationTokens } = require('../src/verification-store');
-const { sendEmailCode } = require('../src/auth/email-code');
+const { sendEmailCode, maskEmail, maskEmails } = require('../src/auth/email-code');
 
 let passed = 0, failed = 0;
 async function test(name, fn) {
@@ -82,6 +82,15 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
     const limiterAt = server.indexOf('codeSendLimiter);');
     assert.ok(limiterAt > 0 && limiterAt < server.indexOf("app.post('/api/send-email-code'"), 'the limiter is mounted before the route');
     assert.ok(limiterAt < server.indexOf("app.post('/api/send-verification-code'"));
+  });
+
+  await test('a person\'s email address never goes into the server log whole (audit item 25)', () => {
+    assert.strictEqual(maskEmail('ali.valiyev@gmail.com'), 'a***@gmail.com');
+    assert.strictEqual(maskEmail('not an address'), '***');
+    assert.strictEqual(maskEmails('550 <ali@mail.uz>: rejected; bob@x.org'), '550 <a***@mail.uz>: rejected; b***@x.org');
+    const src = read('src/auth/email-code.js');
+    assert.ok(!/console\.(log|warn|error)\([^\n]*\$\{email\}(?![^\n]*NODE_ENV)/u.test(src.replace(/.*EMAIL_DEV_LOG_CODES.*NODE_ENV.*\n/u, '')), 'only the local developer log, off in production, prints it');
+    assert.ok(src.includes("process.env.EMAIL_DEV_LOG_CODES === 'true' && process.env.NODE_ENV !== 'production'"));
   });
 
   console.log(`\n${passed} passed, ${failed} failed\n`);

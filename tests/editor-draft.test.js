@@ -48,6 +48,19 @@ test('the request becomes the draft endpoint\'s fields: the first sentence names
   assert.strictEqual(J.editorDraftSplit('Qarz shartnomasi 10.000 dollar. Muddat 1 yil.').docType, 'Qarz shartnomasi 10.000 dollar');
 });
 
+test('the document\'s title is its kind, not the people, sums or addresses in the request (audit item 14)', () => {
+  // an initial or an address abbreviation does not end the first sentence
+  assert.strictEqual(J.editorDraftSplit('A. Valiyev bilan ijara shartnomasi. Oyiga 5 mln.').docType, 'A. Valiyev bilan ijara shartnomasi');
+  assert.strictEqual(J.editorDraftSplit('Договор займа с Ивановым И. И. на 1 млн. руб. Срок год.').docType, 'Договор займа с Ивановым И. И. на 1 млн. руб');
+  assert.strictEqual(J.editorDraftSplit("Qarz 5 mln. so'm. Muddat 1 yil.").docType, "Qarz 5 mln. so'm");
+  // the title comes from the draft's own heading
+  assert.strictEqual(J.editorDraftTitle('<h1>IJARA SHARTNOMASI</h1><p>Karimov B.</p>', 'Ijara shartnomasi, ijarachi Karimov B'), 'IJARA SHARTNOMASI');
+  assert.strictEqual(J.editorDraftTitle('<p style="text-align: center"><strong>QARZ SHARTNOMASI</strong></p><p>x</p>', 'x'), 'QARZ SHARTNOMASI');
+  // no heading: the kind up to the first comma
+  assert.strictEqual(J.editorDraftTitle('<p>Toshkent sh., 2026</p>', 'Ijara shartnomasi, ijarachi Karimov B'), 'Ijara shartnomasi');
+  assert.ok(draft.includes('var title = titleFor(html, docType);'), 'the title is set from titleFor, not the raw first sentence');
+});
+
 test('the same draft service and billing as the drafting page; shown only to an editor with the service', () => {
   assert.ok(draft.includes("J.api('/api/draft/ai-generate', { method: 'POST', body: { docType: req.docType, details: req.details } })"));
   assert.ok(draft.includes("if (!o.canWrite || !J.hasService || !J.hasService('draft')) return null;"));

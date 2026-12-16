@@ -45,11 +45,27 @@ function cleanStyle(style, tag) {
   return out.join('; ');
 }
 
+const CONTENT_TYPES = new Set(['text', 'tag', 'script', 'style']);
+
+function stripNonContent(node) {
+  if (!node || !Array.isArray(node.children)) return;
+  node.children = node.children.filter((c) => CONTENT_TYPES.has(c.type));
+  node.children.forEach((c, i, all) => {
+    c.prev = all[i - 1] || null;
+    c.next = all[i + 1] || null;
+    stripNonContent(c);
+  });
+}
+
 function cleanHtml(html, { maxChars = 2000000 } = {}) {
   const src = String(html || '').slice(0, maxChars);
   // decodeEntities off: letters stay letters (not &#x...;) and escaped text stays escaped - never turned into markup
   const $ = cheerio.load(`<div id="__r">${src}</div>`, { decodeEntities: false });
   const root = $('#__r');
+  // A comment, <!...>, <?...?> or CDATA is kept raw by the parser and written back as is; a browser reads
+  // some of them differently (`<!-->` closes at once), so `<!--><img onerror=...>-->` would come back as live
+  // markup. A document never needs them: they go before the tags are checked.
+  stripNonContent(root[0]);
   root.find('*').each((_, el) => {
     // a <script> / <style> is its own node type in the parser, not 'tag'
     if (el.type !== 'tag' && el.type !== 'script' && el.type !== 'style') return;
