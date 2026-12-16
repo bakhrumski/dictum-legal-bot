@@ -137,8 +137,18 @@ function jobFits(plan, size) {
 // A signed ticket carries that page count with the text's hash, so the
 // client cannot send a smaller page count - without a valid ticket the
 // standard paging of the characters is used.
+// With none of the three keys set, a key written in this file would let anyone who reads the code sign a
+// ticket (a smaller page count, a cheaper scan quote). A random key for this process is used instead: a ticket
+// then lives until the next restart, and the document is priced by its characters as without a ticket.
+let processTicketKey = null;
 function ticketSecret() {
-  return process.env.DOC_TICKET_SECRET || process.env.SESSION_SECRET || process.env.JWT_SECRET || 'juristai-dev-doc-ticket';
+  const k = process.env.DOC_TICKET_SECRET || process.env.SESSION_SECRET || process.env.JWT_SECRET;
+  if (k) return k;
+  if (!processTicketKey) {
+    processTicketKey = crypto.randomBytes(32).toString('hex');
+    if (process.env.NODE_ENV === 'production') console.warn('[TARIFF] DOC_TICKET_SECRET / SESSION_SECRET / JWT_SECRET not set: document tickets use a key for this process only');
+  }
+  return processTicketKey;
 }
 function textHash(text = '') {
   return crypto.createHash('sha256').update(String(text || '').trim()).digest('hex');
