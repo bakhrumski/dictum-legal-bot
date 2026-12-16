@@ -70,18 +70,27 @@ async function sendEmailCode(email) {
         text: `Sizning JuristAI tasdiqlash kodingiz: ${code}\n\nKod 5 daqiqa amal qiladi.`,
         html: `<p>Sizning <b>JuristAI</b> tasdiqlash kodingiz:</p><h2 style="letter-spacing:6px">${code}</h2><p>Kod 5 daqiqa amal qiladi.</p>`,
       });
-      console.log(`[EMAIL] code sent to ${email}`);
+      console.log(`[EMAIL] code sent to ${maskEmail(email)}`);
     } catch (err) {
-      console.error('[EMAIL] send failed, keeping token alive for testing:', err.message);
+      console.error('[EMAIL] send failed, keeping token alive for testing:', maskEmails(err && err.message));
     }
   } else {
     // No SMTP: the code is not sent anywhere. It used to be written to the
     // production log with its token; now only a local developer who asks
     // for it sees it.
-    if (process.env.EMAIL_DEV_LOG_CODES === 'true') console.log(`[EMAIL STUB] code for ${email}: ${code}`);
+    if (process.env.EMAIL_DEV_LOG_CODES === 'true' && process.env.NODE_ENV !== 'production') console.log(`[EMAIL STUB] code for ${email}: ${code}`);
     else console.warn('[EMAIL STUB] SMTP is not configured; the email code was not sent');
   }
   return { token };
 }
 
-module.exports = { sendEmailCode, SMTP_READY };
+// A person's address never goes into the server log whole (2026-12-14 audit, item 25): "a***@gmail.com".
+function maskEmail(e) {
+  const m = /^([^@\s]{1,64})@([^@\s]+)$/u.exec(String(e || '').trim());
+  return m ? `${m[1][0]}***@${m[2]}` : '***';
+}
+function maskEmails(text) {
+  return String(text || '').replace(/[^\s<>"'(),;:@]{1,64}@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/gu, maskEmail);
+}
+
+module.exports = { sendEmailCode, SMTP_READY, maskEmail, maskEmails };

@@ -33,13 +33,40 @@
   };
   function s(k, v) { var d = S[J.lang] || S.uz, x = d[k] !== undefined ? d[k] : S.uz[k]; if (typeof x === 'string' && v) Object.keys(v).forEach(function (n) { x = x.split('{' + n + '}').join(v[n]); }); return x; }
 
-  /** The request -> the draft endpoint's two fields: the first sentence names the document (its title), the whole text is the details. */
+  /** The request -> the draft endpoint's two fields: the first sentence names the document (its kind), the whole text is the details.
+      A stop after an initial ("A. Valiyev") or a short abbreviation ("sh.", "ul.") does not end the sentence (2026-12-14 audit, item 14). */
+  // place and name abbreviations never end the sentence; a sum's unit ends it when a capital follows ("5 mln. Muddat")
+  var ABBR = /^(sh|sh\.|y|yil|g|ul|ko'ch|ko‘ch|kўch|mfy|t|d|va|h|k|r|n|№|ст|ул|д|г|т|п|кв|им|см|пр|просп|обл|р-н)$/i;
+  var UNIT = /^(mln|mlrd|so'm|so‘m|ming|ming\.|руб|сум|тыс|млн|млрд|долл|ам)$/i;
+  function firstSentence(t) {
+    var re = /[.!?](?=\s|$)/g, m;
+    while ((m = re.exec(t))) {
+      if (m.index < 3) continue;
+      var before = t.slice(0, m.index), word = (before.match(/(\S+)$/) || ['', ''])[1].replace(/^[("«]+/, '');
+      if (t[m.index] === '.') {
+        if (/^\p{L}$/u.test(word) || ABBR.test(word)) continue;
+        if (UNIT.test(word) && !/^\s*\p{Lu}/u.test(t.slice(m.index + 1))) continue;
+      }
+      return before;
+    }
+    return t;
+  }
   function split(text) {
     var t = String(text || '').replace(/\s+/g, ' ').trim();
-    var first = (t.match(/^.{3,}?[.!?](?=\s|$)/) || [t])[0].replace(/[.!?]$/, '').trim();
+    var first = firstSentence(t).trim();
     if (first.length > 120) first = first.slice(0, 120).replace(/\s+\S*$/, '');
     return { docType: first || t.slice(0, 120), details: t.slice(0, 6000) };
   }
+  /** The new document's title: the draft's own heading ("IJARA SHARTNOMASI") when it has one, else the kind from the
+      request up to its first comma - never the people, sums and dates the request goes on with. */
+  function titleFor(html, docType) {
+    var h = String(html || '').match(/<(h[1-4]|p)\b[^>]*>([\s\S]*?)<\/\1>/i), head = '';
+    if (h) head = h[2].replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+    var isHeading = h && (/^h/i.test(h[1]) || (head === head.toUpperCase() && /[A-ZА-ЯЁЎҚҒҲ]{3}/u.test(head)));
+    if (isHeading && head.length >= 3 && head.length <= 90) return head;
+    return String(docType || '').split(/[,;:(]|\s[–—-]\s/)[0].trim().slice(0, 90);
+  }
+  J.editorDraftTitle = titleFor;
   J.editorDraftSplit = split;
 
   /* A paid draft is never thrown away (2026-12-14 audit, item 4): if the card is closed while the draft is written,
@@ -96,7 +123,8 @@
       if (ed.isEmpty) ed.chain().focus('start').setContent(html, { emitUpdate: true }).run();
       else ed.chain().focus('end').insertContentAt(ed.state.doc.content.size, html).run();
       var cur = (o.title() || '').trim();
-      if (docType && (!cur || cur === o.untitled)) o.setTitle(docType);
+      var title = titleFor(html, docType);
+      if (title && (!cur || cur === o.untitled)) o.setTitle(title);
       if (!offer) return;
       if (o.showCheck) o.showCheck();
       offerCheck();

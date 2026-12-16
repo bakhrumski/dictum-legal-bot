@@ -59,6 +59,25 @@ async function test(name, fn) {
     assert.ok(!/[\r\n]/u.test(evil) && !/filename="[^"]*"[^;]/u.test(evil), evil);
   });
 
+  await test('a comment, <!...>, <?...?> or CDATA is dropped, so no markup hides inside one and comes back live', () => {
+    const cases = [
+      '<p>a<!--><img src=x onerror=alert(1)>-->b</p>',
+      '<p>a<!-- --!><img src=x onerror=alert(1)> -->b</p>',
+      '<p>a<?x><img src=x onerror=alert(1)>?>b</p>',
+      '<p>a<!x><img src=x onerror=alert(1)>b</p>',
+      '<!DOCTYPE x><p>a<![CDATA[<img src=x onerror=alert(1)>]]>b</p>',
+      '<p>a<span><!-- note --><b>b</b></span></p>',
+    ];
+    for (const c of cases) {
+      const out = cleanHtml(c);
+      assert.ok(!/<!|<\?|onerror|<img|CDATA/iu.test(out), `${c} -> ${out}`);
+      assert.strictEqual(cleanHtml(out), out, `cleaning again changes nothing: ${out}`);
+    }
+    assert.strictEqual(cleanHtml('<p>a<!-- x -->b</p>'), '<p>ab</p>');
+    assert.strictEqual(cleanHtml('<p>a<span><!-- note --><b>b</b></span></p>'), '<p>a<span><strong>b</strong></span></p>');
+    assert.strictEqual(cleanHtml('<p>1 &lt; 2 &amp;&amp; 3 &gt; 2</p>'), '<p>1 &lt; 2 &amp;&amp; 3 &gt; 2</p>', 'escaped text stays text');
+  });
+
   await test('plain text (a library document, a text PDF) becomes paragraphs; our readers\' page and table marks go', () => {
     const html = textToHtml('=== PAGE 1 ===\n[Sahifa 1] IJARA SHARTNOMASI\n\n1. Ijarachi to‘laydi;\n2. Muddat 12 oy.\n⟦Jadval 1 · 1-qator⟧ <b>x</b>');
     assert.ok(!/PAGE|Sahifa|⟦/u.test(html), html);
