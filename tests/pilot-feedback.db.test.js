@@ -51,6 +51,8 @@ async function pilotClient(agent, code, type = 'accountant', name = 'Nodira Yusu
   const c = await makeUser('user', { name, chat });
   await sales.claimAtRegistration(pool, { adminId: c, refCode: code });
   await sales.setClientType(pool, { adminId: c, type, by: 'self', actorId: c });
+  // the agent confirms the type (audit #26), then the standing rule opens the pilot
+  assert.strictEqual((await sales.setClientType(pool, { adminId: c, type, by: 'agent', actorId: agent })).ok, true);
   const r = await sales.maybeAutoApprove(pool, { adminId: c, ledger, env });
   assert.strictEqual(r.approved, true, JSON.stringify(r));
   return { id: c, chat };

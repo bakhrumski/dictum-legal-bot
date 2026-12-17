@@ -1787,8 +1787,13 @@ no master's click (`maybeAutoApprove`, one at a time under an advisory lock;
 `grantTestEntitlement` `policy: 'custdev_pilot_auto'`, grantedBy null,
 `pilot_requests.auto`) while fewer than `PILOT_AUTO_TOTAL` (20) are approved
 in all and `PILOT_AUTO_PER_AGENT` (4) for that agent; "user" and anything
-past a cap waits for a master; `PILOT_AUTO=off` stops it.
-`tests/pilot-join.db.test.js`.
+past a cap waits for a master; `PILOT_AUTO=off` stops it. Since 2026-12-17
+(owner, audit #26) the professional type must come from the client's agent
+or a master (`client_type_by` 'agent'/'master'): a type the client chose
+themselves (the bot tap, `PUT /api/client-type`) leaves the request pending
+(`reason: 'self_declared'`) until their agent confirms it ("Kasbini
+tasdiqlash" on the agent's Mijozlarim page, same type by 'agent') or a
+master approves by hand. `tests/pilot-join.db.test.js`.
 Role views (2026-10-30, owner; #534 preview, #538 automatic, frontend only):
 the client type picks the app's view - a client account (role `user`) sees
 its field's sections and a lean home page by default (`J.ROLE_VIEWS` in

@@ -53,6 +53,13 @@ async function tap(code, type, e = env(), from = null) {
   await sales.rememberTelegramRef(pool, { telegramUserId: f.id, code });
   return { from: f, out: await sales.joinFromTelegram(pool, { from: f, chatId: f.id, type, ledger, env: e }) };
 }
+// the agent confirms the client's type (audit #26): only then the standing rule may open the pilot
+async function vouch(agentId, adminId, type, e = env()) {
+  const t = await sales.setClientType(pool, { adminId, type, by: 'agent', actorId: agentId });
+  assert.strictEqual(t.ok, true, JSON.stringify(t));
+  const r = await sales.maybeAutoApprove(pool, { adminId, ledger, env: e });
+  return { pilot: r.approved ? 'approved' : 'pending', reason: r.reason };
+}
 
 (async () => {
   console.log('pilot join (db)');
@@ -68,14 +75,17 @@ async function tap(code, type, e = env(), from = null) {
     assert.match(join.joinReply({ ok: false, error: 'staff' }, 'https://x'), /xodimi/u);
   });
 
-  await test('one tap: the account is made from the Telegram identity, role user, the type set by self, the pilot opened', async () => {
+  await test('one tap: the account is made from the Telegram identity, role user, the type set by self; the pilot waits for the agent', async () => {
     const ag = await agentWithCode(master);
     const { from, out } = await tap(ag.code, 'accountant');
     assert.strictEqual(out.ok, true);
     assert.strictEqual(out.created, true);
-    assert.strictEqual(out.pilot, 'approved');
+    assert.deepStrictEqual([out.pilot, out.reason], ['pending', 'self_declared'], 'audit #26: a type the client chose alone opens nothing');
+    assert.strictEqual((await pool.query("SELECT count(*)::int AS n FROM tariff_periods WHERE admin_id = $1 AND source = 'test'", [out.adminId])).rows[0].n, 0);
     const a = (await pool.query('SELECT role, client_type, client_type_by, referred_by_agent_id, telegram_user_id::text AS tg FROM admins WHERE id = $1', [out.adminId])).rows[0];
     assert.deepStrictEqual([a.role, a.client_type, a.client_type_by, a.referred_by_agent_id, a.tg], ['user', 'accountant', 'self', ag.id, String(from.id)]);
+    // the agent confirms the type: now the standing rule opens it
+    assert.deepStrictEqual(await vouch(ag.id, out.adminId, 'accountant'), { pilot: 'approved', reason: 'auto' });
     const q = (await pool.query('SELECT status, auto, decided_by FROM pilot_requests WHERE admin_id = $1', [out.adminId])).rows[0];
     assert.deepStrictEqual([q.status, q.auto, q.decided_by], ['approved', true, null]);
     const p = (await pool.query("SELECT created_by, economics->>'policy' AS policy FROM tariff_periods WHERE admin_id = $1 AND source = 'test'", [out.adminId])).rows[0];
@@ -83,6 +93,7 @@ async function tap(code, type, e = env(), from = null) {
     // a second tap: the same account, no second pilot
     const again = await sales.joinFromTelegram(pool, { from, chatId: from.id, type: 'lawyer', ledger, env: env() });
     assert.strictEqual(again.created, false);
+    assert.strictEqual(again.pilot, 'approved', 'an open pilot stays open');
     assert.strictEqual(again.adminId, out.adminId);
     assert.strictEqual((await pool.query("SELECT count(*)::int AS n FROM tariff_periods WHERE admin_id = $1 AND source = 'test'", [out.adminId])).rows[0].n, 1);
   });
@@ -97,14 +108,15 @@ async function tap(code, type, e = env(), from = null) {
   await test('caps: per agent, then in all; PILOT_AUTO=off stops it; past a cap the request waits for a master', async () => {
     const ag = await agentWithCode(master);
     const e = env({ PILOT_AUTO_PER_AGENT: '2' });
-    assert.strictEqual((await tap(ag.code, 'lawyer', e)).out.pilot, 'approved');
-    assert.strictEqual((await tap(ag.code, 'hr', e)).out.pilot, 'approved');
-    const third = (await tap(ag.code, 'business', e)).out;
+    const join = async (a, type, en) => { const { out } = await tap(a.code, type, en); return { ...(await vouch(a.id, out.adminId, type, en)), adminId: out.adminId }; };
+    assert.strictEqual((await join(ag, 'lawyer', e)).pilot, 'approved');
+    assert.strictEqual((await join(ag, 'hr', e)).pilot, 'approved');
+    const third = await join(ag, 'business', e);
     assert.deepStrictEqual([third.pilot, third.reason], ['pending', 'agent_cap']);
     const ag2 = await agentWithCode(master);
-    const full = (await tap(ag2.code, 'lawyer', env({ PILOT_AUTO_TOTAL: String(await approvedCount()) }))).out;
+    const full = await join(ag2, 'lawyer', env({ PILOT_AUTO_TOTAL: String(await approvedCount()) }));
     assert.deepStrictEqual([full.pilot, full.reason], ['pending', 'total_cap']);
-    const off = (await tap(ag2.code, 'lawyer', env({ PILOT_AUTO: 'off' }))).out;
+    const off = await join(ag2, 'lawyer', env({ PILOT_AUTO: 'off' }));
     assert.deepStrictEqual([off.pilot, off.reason], ['pending', 'off']);
     // a master still approves by hand
     const qid = (await pool.query('SELECT id FROM pilot_requests WHERE admin_id = $1', [third.adminId])).rows[0].id;
@@ -118,7 +130,7 @@ async function tap(code, type, e = env(), from = null) {
       const f = { id: tgId(), first_name: 'P' };
       await sales.rememberTelegramRef(pool, { telegramUserId: f.id, code: ag.code });
       const r = await sales.joinFromTelegram(pool, { from: f, chatId: f.id, type: 'user', ledger, env: env() });
-      await pool.query("UPDATE admins SET client_type = 'lawyer' WHERE id = $1", [r.adminId]);
+      await pool.query("UPDATE admins SET client_type = 'lawyer', client_type_by = 'agent' WHERE id = $1", [r.adminId]);
       ids.push(r.adminId);
     }
     const res = await Promise.all(ids.map(adminId => sales.maybeAutoApprove(pool, { adminId, ledger, env: env({ PILOT_AUTO_PER_AGENT: '1' }) })));

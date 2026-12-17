@@ -34,6 +34,8 @@ const STAFF = Object.freeze(['student', 'lawyer']);
 // professional type (owner, 2026-10-28: "user"s are offered one-time services).
 const CLIENT_TYPES = Object.freeze(['lawyer', 'accountant', 'hr', 'business', 'user']);
 const PRO_TYPES = Object.freeze(['lawyer', 'accountant', 'hr', 'business']);
+// who may set the type that opens a pilot by itself (audit #26): not the client alone
+const VOUCHED_BY = Object.freeze(['agent', 'master']);
 const CLIENT_TYPE_LABELS = Object.freeze({ lawyer: 'Yurist / advokat', accountant: 'Buxgalter', hr: 'HR / kadrlar', business: 'Tadbirkor', user: 'Boshqa' });
 const cleanType = t => (CLIENT_TYPES.includes(String(t || '').toLowerCase()) ? String(t).toLowerCase() : null);
 
@@ -41,6 +43,9 @@ const cleanType = t => (CLIENT_TYPES.includes(String(t || '').toLowerCase()) ? S
 // professional type gets the pilot with no master's click, while fewer than
 // PILOT_AUTO_TOTAL pilots (20) are open in all and PILOT_AUTO_PER_AGENT (4)
 // for that agent; past that the request waits for a master. PILOT_AUTO=off stops it.
+// Since 2026-12-17 (owner, audit #26) the type must come from the client's
+// agent or a master: a type the client chose themselves (by 'self') waits
+// until their agent confirms it or a master approves.
 function autoLimits(env = process.env) {
   const n = (v, d) => (Number.isInteger(Number(v)) && Number(v) >= 0 ? Number(v) : d);
   return { on: String(env.PILOT_AUTO || 'on').toLowerCase() !== 'off', total: n(env.PILOT_AUTO_TOTAL, 20), perAgent: n(env.PILOT_AUTO_PER_AGENT, 4) };
@@ -192,12 +197,13 @@ async function autoApprove(pool, { adminId, ledger, env }) {
   try {
     await client.query("SELECT pg_advisory_lock(hashtext('custdev_pilot_auto'))");
     const q = (await client.query(
-      `SELECT q.id, q.agent_id, q.status, c.client_type, g.full_name AS agent_name
+      `SELECT q.id, q.agent_id, q.status, c.client_type, c.client_type_by, g.full_name AS agent_name
          FROM pilot_requests q JOIN admins c ON c.id = q.admin_id LEFT JOIN admins g ON g.id = q.agent_id
         WHERE q.admin_id = $1`, [adminId])).rows[0];
     if (!q) return { approved: false, reason: 'no_request' };
     if (q.status !== 'pending') return { approved: q.status === 'approved', reason: q.status };
     if (!PRO_TYPES.includes(q.client_type)) return { approved: false, reason: q.client_type ? 'not_professional' : 'no_type' };
+    if (!VOUCHED_BY.includes(q.client_type_by)) return { approved: false, reason: 'self_declared' };
     const cnt = (await client.query(
       `SELECT count(*)::int AS total, count(*) FILTER (WHERE agent_id = $1)::int AS mine FROM pilot_requests WHERE status = 'approved'`, [q.agent_id])).rows[0];
     if (cnt.total >= lim.total) return { approved: false, reason: 'total_cap' };

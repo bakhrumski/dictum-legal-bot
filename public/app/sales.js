@@ -14,7 +14,8 @@
       fbNone: 'Hali fikr yo‘q.', tag: 'Teg', tags: { xato: 'Xato', chalkash: 'Chalkash', yangi_imkoniyat: 'Yangi imkoniyat', narx: 'Narx', untagged: 'Tegsiz' }, voice: 'ovozli',
       reply: 'Javob', replyPh: 'Mijozga qisqa javob (600 belgigacha)…', send: 'Tasdiqlab yuborish', sendQ: 'Bu javob mijozga Telegram’da bir marta yuboriladi. Tasdiqlaysizmi?', notDone: 'Javob vazifa «Bajarildi» bo‘lgach yoziladi',
       rs: { sent: 'Yuborildi', opted_out: 'Mijoz javoblarni o‘chirgan', no_chat: 'Telegram ulanmagan', failed: 'Yuborilmadi' }, week: 'Shu hafta', wkFb: 'Fikr', wkCl: 'Mijoz',
-      note: 'Mijoz kasbini botda o‘zi tanlaydi; noto‘g‘ri bo‘lsa, shu yerda tuzating. Yurist, buxgalter, HR va tadbirkorga pilot avtomatik ochiladi (jami 20, sizga 4 tagacha), qolganini master tasdiqlaydi. Siz huquq, tarif yoki chegirma bera olmaysiz.' },
+      note: 'Mijoz kasbini botda o‘zi tanlaydi; noto‘g‘ri bo‘lsa, shu yerda tuzating. Yurist, buxgalter, HR va tadbirkorga pilot siz kasbini tasdiqlaganingizda ochiladi (jami 20, sizga 4 tagacha), qolganini master tasdiqlaydi. Siz huquq, tarif yoki chegirma bera olmaysiz.',
+      confirm: 'Kasbini tasdiqlash', confirmQ: 'Mijoz o‘zini shu kasb egasi deb belgilagan. Tasdiqlasangiz, unga 14 kunlik pilot ochiladi. Tasdiqlaysizmi?' },
     ru: { title: 'Мои клиенты', lead: 'Клиенты, пришедшие по вашей ссылке. Тексты вопросов и ответов не видны — это конфиденциально.', links: 'Ссылка', web: 'Сайт', tg: 'Telegram-бот', copy: 'Копировать',
       copied: 'Скопировано', demo: 'Ваш демо-аккаунт', noDemo: 'Демо-аккаунт ещё не открыт — попросите мастера.', name: 'Клиент', reg: 'Регистрация', pilot: 'Пилот', used: 'Использовано единиц', paid: 'Платный', none: 'Клиентов пока нет.',
       st: { pending: 'Ожидает', approved: 'В пилоте', declined: 'Отклонён', '': '—' }, until: 'до', yes: 'Да', no: '—', auto: 'авто',
@@ -24,7 +25,8 @@
       fbNone: 'Отзывов пока нет.', tag: 'Тег', tags: { xato: 'Ошибка', chalkash: 'Непонятно', yangi_imkoniyat: 'Новая возможность', narx: 'Цена', untagged: 'Без тега' }, voice: 'голос',
       reply: 'Ответ', replyPh: 'Короткий ответ клиенту (до 600 знаков)…', send: 'Подтвердить и отправить', sendQ: 'Ответ будет отправлен клиенту в Telegram один раз. Подтверждаете?', notDone: 'Ответ — после статуса «Выполнена»',
       rs: { sent: 'Отправлено', opted_out: 'Клиент отключил ответы', no_chat: 'Telegram не привязан', failed: 'Не отправлено' }, week: 'Эта неделя', wkFb: 'Отзывы', wkCl: 'Клиенты',
-      note: 'Клиент сам выбирает профессию в боте; если неверно — исправьте здесь. Юристу, бухгалтеру, HR и предпринимателю пилот открывается автоматически (всего 20, вам до 4), остальных подтверждает мастер. Вы не можете давать права, тарифы или скидки.' }
+      note: 'Клиент сам выбирает профессию в боте; если неверно — исправьте здесь. Юристу, бухгалтеру, HR и предпринимателю пилот открывается, когда вы подтвердите профессию (всего 20, вам до 4), остальных подтверждает мастер. Вы не можете давать права, тарифы или скидки.',
+      confirm: 'Подтвердить профессию', confirmQ: 'Клиент сам указал эту профессию. Если подтвердите, ему откроется 14-дневный пилот. Подтверждаете?' }
   };
   function s(k) { var d = S[J.lang] || S.uz; return d[k] !== undefined ? d[k] : S.uz[k]; }
   if (G.JAI_I18N) ['uz', 'ru', 'en'].forEach(function (l) { var d = G.JAI_I18N[l] = G.JAI_I18N[l] || {}; if (d['nav.myClients'] === undefined) d['nav.myClients'] = l === 'ru' ? 'Мои клиенты' : (l === 'en' ? 'My clients' : 'Mijozlarim'); });
@@ -54,6 +56,10 @@
             if (c.pilot_status === 'approved' && c.pilot_auto) st += ' · ' + s('auto');
             var ty = s('types'), sel = '<select class="sl-type" data-ty="' + esc(c.id) + '" aria-label="' + esc(s('type')) + '">' + (c.client_type ? '' : '<option value="">—</option>') +
               ['lawyer', 'accountant', 'hr', 'business', 'user'].map(function (k) { return '<option value="' + k + '"' + (c.client_type === k ? ' selected' : '') + '>' + esc(ty[k]) + '</option>'; }).join('') + '</select>';
+            // a professional type the client chose alone waits for the agent (audit #26)
+            if (c.pilot_status === 'pending' && c.client_type_by === 'self' && ['lawyer', 'accountant', 'hr', 'business'].indexOf(c.client_type) >= 0) {
+              sel += ' <button class="pill sm" type="button" data-ok="' + esc(c.id) + '" data-t="' + esc(c.client_type) + '">' + esc(s('confirm')) + '</button>';
+            }
             return '<tr><td>' + esc(c.full_name || '') + '</td><td>' + sel + '</td><td class="num">' + esc(J.fmtDate(c.registered_at)) + '</td><td>' + esc(st) + '</td><td class="num">' + esc(String(c.units_used || 0)) + '</td><td>' + esc(c.paid ? s('yes') : s('no')) + '</td><td class="num">' + esc(String(c.feedback || 0)) + '</td><td>' +
               (c.task_id ? '<a href="#/jamoa">' + esc(s('taskOpen')) + '</a>' : (c.pilot_status === 'approved' ? '<button class="pill ghost sm" type="button" data-task="' + esc(c.id) + '">' + esc(s('openTask')) + '</button>' : '—')) + '</td></tr>';
           }).join('') + '</tbody></table></div>' : '<div class="empty-state" style="margin-top:14px">' + esc(s('none')) + '</div>');
@@ -76,6 +82,17 @@
           if (!x.ok) { J.toast(J.errMsg(x.data), 6000); return; }
           J.toast(x.data.pilot && x.data.pilot.approved && x.data.pilot.reason === 'auto' ? s('typeOpened') : s('typeSaved'));
           if (x.data.pilot && x.data.pilot.reason === 'auto') J.viewSales();
+        };
+      });
+      $$('[data-ok]', body).forEach(function (el) {
+        el.onclick = async function () {
+          if (!(await J.confirm(s('confirmQ'), s('confirm')))) return;
+          el.disabled = true;
+          var x = await J.api('/api/sales/clients/' + encodeURIComponent(el.dataset.ok) + '/type', { method: 'POST', body: { type: el.dataset.t } });
+          el.disabled = false;
+          if (!x.ok) { J.toast(J.errMsg(x.data), 6000); return; }
+          J.toast(x.data.pilot && x.data.pilot.approved && x.data.pilot.reason === 'auto' ? s('typeOpened') : s('typeSaved'));
+          J.viewSales();
         };
       });
       $$('[data-cp]', body).forEach(function (b) { b.onclick = function () { navigator.clipboard.writeText(b.dataset.cp).then(function () { J.toast(s('copied')); }); }; });
