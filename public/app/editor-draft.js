@@ -19,7 +19,10 @@
       free: 'Texnik xatolar (bepul) allaqachon tekshirilmoqda.', hidden: 'Yuborishdan oldin {n} ta nom va raqam yashiriladi — ro‘yxat o‘ngdagi «Tekshiruv»da.',
       inserted: 'Loyiha hujjatga yozildi. Tekshiruvni o‘ngdagi «Tekshiruv»dan boshlashingiz mumkin.',
       rescued: 'Loyiha tayyor, lekin hujjat yopilgan edi. Bo‘sh hujjat oching — loyihani o‘sha yerga qo‘yish taklif qilinadi.',
-      rescue: 'Oldin yozilgan loyiha bor: «{t}».', put: 'Qo‘yish' },
+      rescue: 'Oldin yozilgan loyiha bor: «{t}».', put: 'Qo‘yish',
+      pv: 'Ismlar, pasport, telefon va hisob raqamlari AI’ga yuborilmaydi — loyihada o‘z joyiga qaytadi.',
+      conf: 'Maxfiy hujjat — DeepSeek’ga yuborilmaydi', confOn: 'Loyiha boshqa provayder orqali yoziladi (OpenAI yoki Google, AQSh). Narx o‘sha.',
+      confOwner: 'Buni faqat hujjat egasi o‘zgartiradi.' },
     ru: { title: 'Пусть ИИ напишет документ?', lead: 'Напишите или скажите в 🎙, какой документ нужен: вид, стороны, сумма, срок. Проект появится здесь, дальше вы правите его сами.',
       ph: 'Например: договор аренды квартиры в Ташкенте на 1 год. Арендодатель — Каримов А., арендатор — Саидова Д. 5 млн сумов в месяц, до 10-го числа.',
       go: 'Написать', price: 'Цена: 1 создание документа', left: 'останется: {n}', busy: 'Проект пишется…', empty: 'Сначала опишите, какой документ нужен.',
@@ -29,7 +32,10 @@
       free: 'Технические ошибки (бесплатно) уже проверяются.', hidden: 'Перед отправкой будет скрыто имён и номеров: {n} — список справа, во вкладке «Проверка».',
       inserted: 'Проект вписан в документ. Проверку можно запустить справа, во вкладке «Проверка».',
       rescued: 'Проект готов, но документ уже закрыт. Откройте пустой документ — там будет предложено вставить проект.',
-      rescue: 'Есть ранее написанный проект: «{t}».', put: 'Вставить' },
+      rescue: 'Есть ранее написанный проект: «{t}».', put: 'Вставить',
+      pv: 'Имена, паспорт, телефон и номера счетов не уходят в ИИ — в проекте они возвращаются на свои места.',
+      conf: 'Конфиденциальный документ — не отправляется в DeepSeek', confOn: 'Проект пишется через другого провайдера (OpenAI или Google, США). Цена та же.',
+      confOwner: 'Это меняет только владелец документа.' },
   };
   function s(k, v) { var d = S[J.lang] || S.uz, x = d[k] !== undefined ? d[k] : S.uz[k]; if (typeof x === 'string' && v) Object.keys(v).forEach(function (n) { x = x.split('{' + n + '}').join(v[n]); }); return x; }
 
@@ -96,13 +102,14 @@
     }
     function drawAsk() {
       card.innerHTML = '<div class="ed-draft-h"><b></b><button type="button" class="ed-x" data-a="x" aria-label="' + esc(s('hide')) + '">×</button></div><p class="muted ed-draft-l"></p>' +
-        '<textarea class="inp ed-draft-in" rows="4" maxlength="6000"></textarea>' +
+        '<textarea class="inp ed-draft-in" rows="4" maxlength="6000"></textarea><div class="ed-draft-pv muted"></div>' +
         '<div class="ed-draft-f"><span class="muted ed-draft-p"></span><button class="pill sm" type="button" data-a="go">' + esc(s('go')) + ' →</button></div>';
       $('b', card).textContent = s('title'); $('.ed-draft-l', card).textContent = s('lead');
       var ta = $('textarea', card); ta.placeholder = s('ph'); ta.setAttribute('aria-label', s('title'));
       $('.ed-draft-p', card).textContent = priceLine();
       $('[data-a=go]', card).onclick = go;
       $('[data-a=x]', card).onclick = close;
+      drawPv();
       ta.onkeydown = function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); go(); } };
       var rs = rescueGet();
       if (rs) {
@@ -112,6 +119,20 @@
         card.insertBefore(row, $('textarea', card));
       }
     }
+    /* what stays here (2026-12-14 audit, item 9): the names go to AI as tags and come back in place; "Maxfiy hujjat"
+       is the document's own switch (the owner turns it, here too - an empty document has no check panel yet) */
+    function drawPv() {
+      var box = $('.ed-draft-pv', card), c = o.conf;
+      if (!box) return;
+      box.innerHTML = '<p>' + (J.icon ? J.icon('lock') : '') + '<span></span></p>' + (c ? '<label class="ed-pv-l"' + (c.owner ? '' : ' title="' + esc(s('confOwner')) + '"') +
+        '><input type="checkbox" data-a="conf"' + (c.on ? ' checked' : '') + (c.owner && !busy ? '' : ' disabled') + '><span>' + esc(s('conf')) + '</span></label>' +
+        (c.on ? '<p>' + esc(s('confOn')) + '</p>' : '') : '');
+      $('p span', box).textContent = s('pv');
+      var cf = $('[data-a=conf]', box);
+      if (cf && c) cf.onchange = async function () { cf.disabled = true; var want = cf.checked; var ok = await c.set(want); if (!ok) cf.checked = !want; drawPv(); };
+    }
+    // the switch changed (here, in the check panel, or by the owner in another tab): the line follows
+    if (o.conf && o.conf.subs) o.conf.subs.push(function () { if (phase === 'ask' && document.body.contains(card)) drawPv(); });
     // closed while the draft is written: the card goes, the paid draft still comes into the document
     function close() { closed = true; if (busy) dismissed = true; card.remove(); }
 
@@ -136,12 +157,15 @@
       if (text.length < 8) { J.toast(s('empty')); if (ta) ta.focus(); return; }
       var req = split(text), btn = $('[data-a=go]', card);
       busy = true; btn.disabled = true; btn.innerHTML = '<span class="spin"></span>' + esc(s('busy')); ta.readOnly = true;
-      var r = await J.api('/api/draft/ai-generate', { method: 'POST', body: { docType: req.docType, details: req.details } });
+      var cf = $('[data-a=conf]', card); if (cf) cf.disabled = true;
+      var body = { docType: req.docType, details: req.details, hide: o.hide ? o.hide() : [] };
+      if (o.conf && o.conf.on) body.confidential = true;
+      var r = await J.api('/api/draft/ai-generate', { method: 'POST', body: body });
       busy = false;
       J.refreshTariff && J.refreshTariff();
       var shown = document.body.contains(card), alive = !ed.isDestroyed;
       if (!r.ok || !r.data || !r.data.html) {
-        if (shown) { btn.disabled = false; btn.textContent = s('go') + ' →'; ta.readOnly = false; }
+        if (shown) { btn.disabled = false; btn.textContent = s('go') + ' →'; ta.readOnly = false; drawPv(); }
         if (!(J.handleLimit && J.handleLimit(r.data))) J.toast(J.errMsg(r.data), 6000);
         return;
       }

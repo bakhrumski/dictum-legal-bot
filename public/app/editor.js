@@ -565,7 +565,9 @@
     ed.on('update', function () { clearTimeout(markTimer); markTimer = setTimeout(function () { if (document.body.contains(v)) paintMarks(); }, 900); });
     if (G.matchMedia && G.matchMedia('(min-width: 1100px)').matches && TABS.length) showTab(TABS[0].k); else syncDock();
     /* M1 (editor-draft.js): an empty document offers to write the draft from a request, typed or spoken */
-    if (J.editorDraft) J.editorDraft(v, ed, { canWrite: canWrite, flush: function () { return canWrite ? flush() : Promise.resolve(); },
+    if (J.editorDraft) J.editorDraft(v, ed, { canWrite: canWrite, conf: CONF,
+      hide: function () { try { var x = JSON.parse(localStorage.getItem('jai-ed-hide-' + id) || '[]'); return Array.isArray(x) ? x.filter(function (w) { return typeof w === 'string'; }).slice(0, 20) : []; } catch (e) { return []; } },
+      flush: function () { return canWrite ? flush() : Promise.resolve(); },
       title: function () { return titleIn.value; }, untitled: s('untitled'),
       setTitle: function (t) { titleIn.value = String(t || '').slice(0, 200); J.setTitle(titleIn.value); titleDirty = true; status('saving'); schedule(); },
       check: { spell: CHK && CHK.spell, legal: AI && AI.legal },

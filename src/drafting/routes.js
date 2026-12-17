@@ -466,6 +466,12 @@ function mountDraftingRoutes(app, deps) {
         }
       } catch (_) { /* guides are optional */ }
 
+      // The parties' names in the request stay here (2026-12-14 audit, item 9): the model gets [TOMON_n]/[SHAXS_n] and
+      // the draft comes back with the names in their places. A "Maxfiy hujjat" (the editor sends the document's
+      // switch; it can only make the request stricter) is not sent to DeepSeek, as the editor's other AI services.
+      if (!draftPrivacy(req.body || {}, `${docType}\n${details}${continuationBlock}`)) {
+        return res.status(503).json({ error: 'PRIVACY_UNAVAILABLE', message: "Maxfiylik qoidalarini qo'llab bo'lmadi — so'rov yuborilmadi, birlik qaytarildi.", quotaRefunded: true });
+      }
       const result = await generateDraftHtml({ docType, details, continuationBlock, guides, callAI });
       let html = result.html;
       if (!html) return res.status(500).json({ error: 'Hujjat yaratib bo\'lmadi — qayta urinib ko\'ring' });
@@ -594,6 +600,24 @@ function mountDraftingRoutes(app, deps) {
 }
 
 
+/**
+ * The draft request's privacy, set on this request's scope before the model is called: the parties named in the
+ * request (organisations in quotes, people after a role - "ijarachi — Saidova D.", "в лице директора ...") and the
+ * person's own words to hide (`hide`, at most EXTRA_MAX) go to the redaction; `confidential: true` keeps the request
+ * off DeepSeek. -> false when there is something to apply and no request scope to apply it on (nothing is sent then).
+ */
+function draftPrivacy(body, text, current = () => require('../ai/usage-ledger').current()) {
+  const { partyTerms, extraTerms } = require('../privacy/doc-privacy');
+  const terms = [...partyTerms(text), ...extraTerms(body && body.hide)];
+  const confidential = !!body && body.confidential === true;
+  if (!terms.length && !confidential) return true;
+  const st = current();
+  if (!st || !st.shared) return false;
+  if (terms.length) st.shared.redactTerms = [...(Array.isArray(st.shared.redactTerms) ? st.shared.redactTerms : []), ...terms];
+  if (confidential) st.shared.noDeepseek = true;
+  return true;
+}
+
 const DRAFT_SYSTEM = `You are a senior legal drafter for the Republic of Uzbekistan. Draft a COMPLETE, ready-to-file legal document in Uzbek (Latin script) unless the user's details are in Russian — then draft in Russian.
 
 Output ONLY the document body as clean simple HTML (<p>, <h2>, <h3>, <table>, <strong>, <br>) — no <html>/<head>/<body> tags, no markdown fences, no commentary.
@@ -628,4 +652,4 @@ async function generateDraftHtml({ docType, details, continuationBlock = '', gui
   return { html: html ? require('../rag/safe-html').sanitizeDocHtml(html) : '', provider: result.provider };
 }
 
-module.exports = { mountDraftingRoutes, buildDocumentHtml, wrapDocumentHtml, stripEmbeddedFonts, generateDraftHtml };
+module.exports = { mountDraftingRoutes, buildDocumentHtml, wrapDocumentHtml, stripEmbeddedFonts, generateDraftHtml, draftPrivacy };
