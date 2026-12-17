@@ -15,7 +15,9 @@
       go: 'Yozish', price: 'Narxi: 1 ta hujjat yaratish', left: 'qoladi: {n}', busy: 'Loyiha yozilmoqda…', empty: 'Avval qanday hujjat kerakligini yozing.',
       hide: 'Yopish', ready: 'Loyiha tayyor. Endi uni tekshiring — matnga hech narsa o‘z-o‘zidan kiritilmaydi, takliflarni o‘zingiz qabul qilasiz.',
       spell: 'Imlo va grammatika', legal: 'Qonunchilikka muvofiqlik (lex.uz)', units: '{u} birlik', unitsChat: '{u} chat birligi', after: 'qoladi: {r}',
-      tooBig: 'hujjat bir martaga juda katta', noQuote: 'narxini olib bo‘lmadi', checkBoth: 'Ikkalasini tekshirish', checkOne: 'Tekshirish', started: 'Tekshiruv boshlandi — natijalar o‘ngdagi «Tekshiruv»da.',
+      tooBig: 'hujjat bir martaga juda katta', noQuote: 'narxini olib bo‘lmadi', done: 'allaqachon tekshirilgan — natija o‘ngdagi «Tekshiruv»da',
+      moved: 'Hujjat hajmi o‘zgardi — yangi narx o‘ngdagi «Tekshiruv»da. Tekshiruv boshlanmadi, tasdiqlash uchun u yerda bosing.',
+      startedSome: 'Bir tekshiruv boshlandi. Ikkinchisining narxi o‘zgardi — yangi narx o‘ngdagi «Tekshiruv»da, u yerda tasdiqlang.', checkBoth: 'Ikkalasini tekshirish', checkOne: 'Tekshirish', started: 'Tekshiruv boshlandi — natijalar o‘ngdagi «Tekshiruv»da.',
       free: 'Texnik xatolar (bepul) allaqachon tekshirilmoqda.', hidden: 'Yuborishdan oldin {n} ta nom va raqam yashiriladi — ro‘yxat o‘ngdagi «Tekshiruv»da.',
       inserted: 'Loyiha hujjatga yozildi. Tekshiruvni o‘ngdagi «Tekshiruv»dan boshlashingiz mumkin.',
       rescued: 'Loyiha tayyor, lekin hujjat yopilgan edi. Bo‘sh hujjat oching — loyihani o‘sha yerga qo‘yish taklif qilinadi.',
@@ -28,7 +30,9 @@
       go: 'Написать', price: 'Цена: 1 создание документа', left: 'останется: {n}', busy: 'Проект пишется…', empty: 'Сначала опишите, какой документ нужен.',
       hide: 'Закрыть', ready: 'Проект готов. Теперь проверьте его — в текст ничего не вносится само, предложения вы принимаете сами.',
       spell: 'Орфография и грамматика', legal: 'Соответствие законодательству (lex.uz)', units: '{u} ед.', unitsChat: '{u} ед. чата', after: 'останется: {r}',
-      tooBig: 'документ слишком большой за раз', noQuote: 'не удалось узнать цену', checkBoth: 'Проверить оба', checkOne: 'Проверить', started: 'Проверка запущена — результаты справа, во вкладке «Проверка».',
+      tooBig: 'документ слишком большой за раз', noQuote: 'не удалось узнать цену', done: 'уже проверен — результат справа, во вкладке «Проверка»',
+      moved: 'Объём документа изменился — новая цена справа, во вкладке «Проверка». Проверка не запущена, подтвердите там.',
+      startedSome: 'Одна проверка запущена. Цена второй изменилась — новая цена справа, во вкладке «Проверка», подтвердите там.', checkBoth: 'Проверить оба', checkOne: 'Проверить', started: 'Проверка запущена — результаты справа, во вкладке «Проверка».',
       free: 'Технические ошибки (бесплатно) уже проверяются.', hidden: 'Перед отправкой будет скрыто имён и номеров: {n} — список справа, во вкладке «Проверка».',
       inserted: 'Проект вписан в документ. Проверку можно запустить справа, во вкладке «Проверка».',
       rescued: 'Проект готов, но документ уже закрыт. Откройте пустой документ — там будет предложено вставить проект.',
@@ -194,7 +198,8 @@
         try { q = await p[1].quote(); } catch (e) { q = null; }
         if (closed) return;
         var line = esc(s(p[0])) + ' — ';
-        if (!q) line += '<span class="muted">' + esc(s('noQuote')) + '</span>';
+        if (q && q.done) line += '<span class="muted">' + esc(s('done')) + '</span>';
+        else if (!q) line += '<span class="muted">' + esc(s('noQuote')) + '</span>';
         else if (q.fits === false) line += '<span class="muted">' + esc(s('tooBig')) + '</span>';
         else {
           line += '<b>' + esc(s(p[2], { u: q.units || 1 })) + '</b>' + (q.unlimited || q.remainingAfter == null ? '' : ' <span class="muted">· ' + esc(s('after', { r: q.remainingAfter })) + '</span>');
@@ -206,11 +211,14 @@
       var box = $('.ed-draft-q', card); if (!box) return;
       box.innerHTML = '<ul class="ed-draft-c">' + rows.join('') + '</ul>' + (runs.length ? '<button class="pill sm" type="button" data-a="chk">' + esc(s(runs.length > 1 ? 'checkBoth' : 'checkOne')) + ' →</button>' : '');
       var b = $('[data-a=chk]', box);
-      if (b) b.onclick = function () {
+      if (b) b.onclick = async function () {
         b.disabled = true;
         if (o.showCheck) o.showCheck();
-        runs.forEach(function (x) { try { x.run(); } catch (e) { /* the panel shows its own error */ } });
-        J.toast(s('started'), 5000);
+        // each run says whether it started: the legal check sizes the document again first and, if the price moved,
+        // shows the new one in the panel and starts nothing (audit #21: the card said "started" all the same)
+        var got = await Promise.all(runs.map(function (x) { try { return Promise.resolve(x.run()).catch(function () { return false; }); } catch (e) { return false; } }));
+        var started = got.filter(function (g) { return g !== false; }).length;
+        J.toast(started === runs.length ? s('started') : (started ? s('startedSome') : s('moved')), 7000);
         close();
       };
     }
