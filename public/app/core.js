@@ -52,7 +52,8 @@
   /* ---------- API ---------- */
   J.api = async function (path, opts) {
     opts = opts || {};
-    var init = { method: opts.method || 'GET', credentials: 'same-origin', headers: {} };
+    // the page's language: the server answers its errors in it (src/editor/error-lang.js)
+    var init = { method: opts.method || 'GET', credentials: 'same-origin', headers: { 'X-Lang': J.lang === 'ru' ? 'ru' : 'uz' } };
     if (opts.body instanceof FormData) init.body = opts.body;
     else if (opts.body !== undefined) { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(opts.body); }
     if (opts.signal) init.signal = opts.signal;
