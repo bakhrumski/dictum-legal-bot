@@ -478,7 +478,8 @@ function mountDraftingRoutes(app, deps) {
       res.json({ html, provider: result.provider });
     } catch (e) {
       console.error('[DRAFT] ai-generate error:', e.message);
-      res.status(500).json({ error: e.message });
+      // the reason stays in the log; the person gets a sentence, not the server's inner text
+      if (!res.headersSent) res.status(500).json({ error: 'failed', message: "Hujjat yaratib bo'lmadi — qayta urinib ko'ring" });
     }
   });
 
