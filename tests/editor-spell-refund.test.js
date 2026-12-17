@@ -29,8 +29,9 @@ function setup({ failBatch }) {
   const app = { post: (p, ...fns) => { routes[p] = fns[fns.length - 1]; } };
   const refunds = [];
   let call = 0;
+  const metered = [];
   const tariffModule = {
-    meterJob: async () => ({ allowed: true }),
+    meterJob: async (req, res, o) => { metered.push(o.units); return { allowed: true }; },
     refundUsage: (res, reason) => { refunds.push(reason); return { quotaRefunded: true, refundNotice: 'qaytarildi' }; },
     ledger: { balance: async () => ({}) },
   };
@@ -41,13 +42,13 @@ function setup({ failBatch }) {
     return { text: JSON.stringify([{ i: batch[0].i, t: batch[0].t.replace('tolovni', 'to‘lovni') }]) };
   };
   mountEditorSpell(app, { pool: {}, requireAuth: null, requireSameOrigin: null, requireServiceConfirm: null, tariffModule, callCheapAI });
-  return { handler: routes['/api/editor/docs/:id/spell'], refunds };
+  return { handler: routes['/api/editor/docs/:id/spell'], refunds, metered };
 }
 
-function run(handler) {
+function run(handler, extra = {}) {
   return new Promise((ok) => {
     const res = { statusCode: 200, headersSent: false, set() {}, status(c) { this.statusCode = c; return this; }, json(b) { this.headersSent = true; ok({ status: this.statusCode, body: b }); } };
-    handler({ params: { id: 'd1' }, session: { adminId: 1, role: 'user' }, body: { confirmed: true } }, res);
+    handler({ params: { id: 'd1' }, session: { adminId: 1, role: 'user' }, body: { confirmed: true, ...extra } }, res);
   });
 }
 
@@ -102,6 +103,31 @@ function run(handler) {
     const nothing = await quoteOf(`<p>${'uzun matn '.repeat(700)}</p>`);
     assert.strictEqual(nothing.status, 400);
     assert.strictEqual(nothing.body.error, 'NOTHING_TO_SEND');
+    HTML = `<p>${para}</p><p>${para}</p>`; // back to the two-paragraph document the other tests use
+  });
+
+  await test('audit #16: the text grew after the price was shown - nothing is charged, the new price comes back', async () => {
+    const { handler, metered } = setup({ failBatch: -1 });
+    const r = await run(handler, { units: 1 }); // two ~3 000-character paragraphs are 2 units
+    assert.strictEqual(r.status, 409);
+    assert.strictEqual(r.body.error, 'PRICE_CHANGED');
+    assert.strictEqual(r.body.units, 2);
+    assert.strictEqual(r.body.quotaRefunded, true);
+    assert.deepStrictEqual(metered, [], 'no unit reserved');
+  });
+
+  await test('audit #16: the price pressed for is the price now - the check runs and charges it', async () => {
+    const { handler, metered } = setup({ failBatch: -1 });
+    const r = await run(handler, { units: 2 });
+    assert.strictEqual(r.status, 200);
+    assert.deepStrictEqual(metered, [2]);
+  });
+
+  await test('audit #16: the page sends the price it showed and asks again on PRICE_CHANGED', () => {
+    const src = require('fs').readFileSync(path.join(__dirname, '..', 'public', 'app', 'editor-check.js'), 'utf8');
+    assert.match(src, /if \(quote && quote\.units\) body\.units = quote\.units;/u);
+    assert.match(src, /r\.data\.error === 'PRICE_CHANGED'\) \{ J\.toast\(s\('changedPrice'\), 6000\); await getQuote\(\); return; \}/u);
+    assert.match(src, /changedPrice: 'Объём документа изменился/u);
   });
 
   await test('the page says the unit came back when it did', () => {

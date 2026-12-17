@@ -146,10 +146,19 @@ function redact(text, map = createMap(), { names = [], terms = [] } = {}) {
 }
 
 const PLACEHOLDER = new RegExp(`\\[(?:${TAGS.join('|')})_(\\d+)\\]`, 'gu');
-/** The provider's text with the placeholders of this map put back. */
+// A model sometimes writes a placeholder back changed (audit #22): "[Tomon_1]", "[TOMON 1]", "[TOMON-1]",
+// "TOMON_1" without brackets, or in Cyrillic "[ТОМОН_1]" when it answers in Cyrillic. Such a form is put back
+// too - only when this map has that placeholder, so nothing else in the text is touched.
+const CYRILLIC_TAGS = Object.freeze({ 'ТОМОН': 'TOMON', 'ШАХС': 'SHAXS', 'МАХФИЙ': 'MAXFIY', 'ПАСПОРТ': 'PASPORT', 'ТЕЛЕФОН': 'TELEFON',
+  'КАРТА': 'KARTA', 'ҲИСОБ': 'HISOB', 'ХИСОБ': 'HISOB', 'СТИР': 'STIR', 'ЖШШИР': 'JSHSHIR', 'АВТО': 'AVTO' });
+const LOOSE_PLACEHOLDER = new RegExp(`\\[\\s*(${[...TAGS, ...Object.keys(CYRILLIC_TAGS)].join('|')})\\s*[_\\s-]?\\s*(\\d+)\\s*\\]|(?<![\\p{L}\\p{N}_])(${TAGS.join('|')})_(\\d+)(?![\\p{N}_])`, 'giu'); // an Uzbek suffix may follow (TOMON_1ning)
+const canonical = (tag, n) => `[${CYRILLIC_TAGS[String(tag).toUpperCase()] || String(tag).toUpperCase()}_${Number(n)}]`;
+
+/** The provider's text with the placeholders of this map put back (also in the forms a model may alter them to). */
 function restore(text, map) {
   if (typeof text !== 'string' || !text || !map || !map.byTag.size) return text;
-  return text.replace(PLACEHOLDER, ph => (map.byTag.has(ph) ? map.byTag.get(ph) : ph));
+  return text.replace(PLACEHOLDER, ph => (map.byTag.has(ph) ? map.byTag.get(ph) : ph))
+    .replace(LOOSE_PLACEHOLDER, (m, t1, n1, t2, n2) => { const ph = canonical(t1 || t2, n1 || n2); return map.byTag.has(ph) ? map.byTag.get(ph) : m; });
 }
 
 /**
@@ -276,4 +285,4 @@ function createWrapper({ current = () => null, loadName = (uid) => sharedLoadNam
   return withRedaction;
 }
 
-module.exports = { TAGS, TERM_TAGS, termRe, jsonSafe, PLACEHOLDER, createMap, redact, restore, redactMessages, createStreamRestorer, isLegalPipeline, forRequest, countsOf, createWrapper, setNameLoader, luhn };
+module.exports = { TAGS, TERM_TAGS, termRe, jsonSafe, PLACEHOLDER, LOOSE_PLACEHOLDER, createMap, redact, restore, redactMessages, createStreamRestorer, isLegalPipeline, forRequest, countsOf, createWrapper, setNameLoader, luhn };

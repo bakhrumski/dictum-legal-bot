@@ -20,6 +20,7 @@
       old: 'eski lotin', neu: 'yangi lotin', fmt: { dot: 'kk.oo.yyyy', iso: 'yyyy-oo-kk', long: '«2026 yil 30 sentyabr»' },
       ai: 'AI imlo tekshiruvi', aiIntro: 'Imlo, grammatika va tinish belgilari. Raqam, sana, ism va qo‘shtirnoq ichi hech qachon o‘zgartirilmaydi. Takliflarni o‘zingiz qabul qilasiz.',
       price: 'Narxini ko‘rish', cost: '{c} belgi — {u} chat birligi. Qoladi: {r}.', costUnl: '{c} belgi — {u} chat birligi.', run: 'Tekshirish', running: 'Imlo tekshirilmoqda…',
+      changedPrice: 'Hujjat hajmi o‘zgardi — narx yangilandi, birlik yechilmadi. Yangi narxni ko‘rib, yana bosing.',
       tooBig: 'Bir martada {m} belgigacha tekshiriladi.', none: 'Imlo xatosi topilmadi.', accept: 'Qabul qilish', reject: 'Rad etish', acceptAll: 'Hammasini qabul qilish ({n})',
       gone: 'Bu xatoboshi o‘zgargan — taklif endi mos emas.', dropped: '{n} ta taklif tashlandi: raqam, sana, ism yoki qo‘shtirnoq ichini o‘zgartirgan.', failed: '{n} ta xatboshi tekshirilmadi (AI javob bermadi).', failedRefund: '{n} ta xatboshi tekshirilmadi (AI javob bermadi) — birlik qaytarildi.',
       verLabel: 'Imlo tuzatishidan oldin', done: 'Qabul qilindi',
@@ -36,6 +37,7 @@
       old: 'старая латиница', neu: 'новая латиница', fmt: { dot: 'дд.мм.гггг', iso: 'гггг-мм-дд', long: '«2026 yil 30 sentyabr»' },
       ai: 'ИИ-проверка орфографии', aiIntro: 'Орфография, грамматика и пунктуация. Числа, даты, имена и текст в кавычках не меняются никогда. Предложения принимаете вы.',
       price: 'Узнать стоимость', cost: '{c} знаков — {u} ед. чата. Останется: {r}.', costUnl: '{c} знаков — {u} ед. чата.', run: 'Проверить', running: 'Идёт проверка…',
+      changedPrice: 'Объём документа изменился — цена обновлена, единицы не списаны. Посмотрите новую цену и нажмите ещё раз.',
       tooBig: 'За раз проверяется до {m} знаков.', none: 'Ошибок не найдено.', accept: 'Принять', reject: 'Отклонить', acceptAll: 'Принять все ({n})',
       gone: 'Абзац изменился — предложение больше не подходит.', dropped: 'Отброшено предложений: {n} (меняли числа, даты, имена или текст в кавычках).', failed: 'Не проверено абзацев: {n} (ИИ не ответил).', failedRefund: 'Не проверено абзацев: {n} (ИИ не ответил) — единица возвращена.',
       verLabel: 'До исправления орфографии', done: 'Принято',
@@ -228,9 +230,12 @@
       await o.flush();
       // F2c: the document's own words to hide (kept on the server, editor.js HIDE) are hidden here too
       var hide = o.hide ? o.hide.list.slice(0, 20) : []; // the server adds the document's kept list too (audit item 8)
-      var r = await J.api(base, { method: 'POST', body: { confirmed: true, hide: hide } });
+      // the price shown goes with the press: if the text grew since, nothing is charged and the new price is shown (audit #16)
+      var body = { confirmed: true, hide: hide }; if (quote && quote.units) body.units = quote.units;
+      var r = await J.api(base, { method: 'POST', body: body });
       busy = false; quote = null;
       J.refreshTariff && J.refreshTariff();
+      if (!r.ok && r.data && r.data.error === 'PRICE_CHANGED') { J.toast(s('changedPrice'), 6000); await getQuote(); return; }
       if (!r.ok) { if (!(J.handleLimit && J.handleLimit(r.data))) J.toast(J.errMsg(r.data), 6000); drawSpell(); return; }
       spell = r.data; doneSpell = {}; drawSpell();
     }
