@@ -13,6 +13,7 @@
 'use strict';
 
 const RU = new Map([
+  ["Tekshiriladigan matn yo'q: qolgan xatboshilar AI'ga yuborilmaydi (rekvizitlar yoki juda uzun xatboshi).", 'Нечего проверять: остальные абзацы не отправляются в ИИ (реквизиты или слишком длинный абзац).'],
   ["Hujjat hajmi o'zgardi — narx yangilandi. Yangi narxni ko'rib, yana bosing.", 'Объём документа изменился — цена обновлена. Посмотрите новую цену и нажмите ещё раз.'],
   // access / store / sharing / comments / hide list
   ["Bu hujjatda bunga ruxsatingiz yo'q.", 'В этом документе у вас нет на это права.'],

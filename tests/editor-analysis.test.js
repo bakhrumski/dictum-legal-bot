@@ -64,7 +64,10 @@ const DOC = 'IJARA SHARTNOMASI\n1. Ijara haqi oyiga 5 000 000 so‘m.\n2. Ijarac
   await test('wiring: confirmed and metered as an analysis, the server-kept text, commenter or above to run', () => {
     const src = fs.readFileSync(path.join(__dirname, '../src/editor/analysis.js'), 'utf8');
     assert.ok(/'\/api\/editor\/docs\/:id\/analysis', requireSameOrigin, requireAuth, requireServiceConfirm/.test(src));
-    assert.ok(/meterDocument\(req, res, \{ service: 'analysis', text: d\.text/.test(src));
+    // priced on the lines sent (audit #17): the withheld requisites are not paid for
+    assert.ok(/meterDocument\(req, res, \{ service: 'analysis', text: sentText\(d\.text, pv\)/.test(src));
+    assert.ok(/quoteDocument\(me\(req\), \{ service: 'analysis', text: sentText\(d\.text, pv\) \}\)/.test(src));
+    assert.ok(/const sentText = \(text, pv\) => \{[\s\S]*?filter\(\(_, i\) => !pv\.skip\.has\(i\)\)[\s\S]*?return kept\.trim\(\) \? kept : text;/.test(src));
     assert.ok(/docText\(req\.params\.id, me\(req\), 'comment'\)/.test(src));
     assert.ok(/privacy\.seal\(JSON\.stringify\(result\), aad\(id\.id\)\)/.test(src), 'the result is sealed');
     const server = fs.readFileSync(path.join(__dirname, '../src/api/server.js'), 'utf8');

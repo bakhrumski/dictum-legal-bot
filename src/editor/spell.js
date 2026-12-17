@@ -113,7 +113,11 @@ function mountEditorSpell(app, { pool, requireAuth, requireSameOrigin, requireSe
     if (!row) return null;
     const paras = paragraphsOf(privacy.open(row.html, `doc_editor_documents.html:${row.id}`));
     const chars = paras.reduce((n, t) => n + t.length, 0);
-    return { row, paras, chars, units: Math.max(1, Math.ceil(chars / PER_UNIT())) };
+    // F2c: the paragraphs that are not sent (the requisites block, signature lines)
+    const held = privacyOn() ? docPrivacy.withheld(paras.map(p => p.replace(/\n/gu, ' ')).join('\n')).skip : new Set();
+    // priced by what is sent (audit #17): a withheld paragraph and one longer than a batch are not read, so not paid
+    const sent = paras.reduce((n, t, i) => (held.has(i) || t.length > BATCH_CHARS ? n : n + t.length), 0);
+    return { row, paras, chars, held, sent, units: sent ? Math.max(1, Math.ceil(sent / PER_UNIT())) : 0 };
   }
   async function remaining(adminId) {
     const b = await tariffModule.ledger.balance({ adminId });
@@ -127,7 +131,8 @@ function mountEditorSpell(app, { pool, requireAuth, requireSameOrigin, requireSe
     if (!d.chars) return res.status(400).json({ error: 'EMPTY_DOCUMENT', message: "Hujjat bo'sh." });
     const staff = req.session.role && req.session.role !== 'user';
     const rem = staff ? null : await remaining(me(req));
-    res.json({ service: 'chat', units: d.units, chars: d.chars, paragraphs: d.paras.length, perUnit: PER_UNIT(),
+    if (!d.sent) return res.status(400).json({ error: 'NOTHING_TO_SEND', message: "Tekshiriladigan matn yo'q: qolgan xatboshilar AI'ga yuborilmaydi (rekvizitlar yoki juda uzun xatboshi)." });
+    res.json({ service: 'chat', units: d.units, chars: d.sent, totalChars: d.chars, paragraphs: d.paras.length, perUnit: PER_UNIT(),
       fits: d.chars <= MAX_CHARS(), maxChars: MAX_CHARS(), unlimited: staff,
       remaining: rem, remainingAfter: rem == null ? null : Math.max(0, rem - d.units), enough: rem == null || rem >= d.units,
       privacy: privacyOn(), confidential: d.row.confidential === true });
@@ -141,19 +146,20 @@ function mountEditorSpell(app, { pool, requireAuth, requireSameOrigin, requireSe
       return res.status(413).json({ error: 'DOCUMENT_TOO_LARGE', quotaRefunded: true,
         message: `Imlo tekshiruvi bir marta ${MAX_CHARS().toLocaleString('ru-RU')} belgigacha. Hujjat qisqartirilmaydi — bo'limlab tekshiring.` });
     }
+    if (!d.sent) return res.status(400).json({ error: 'NOTHING_TO_SEND', quotaRefunded: true, message: "Tekshiriladigan matn yo'q: qolgan xatboshilar AI'ga yuborilmaydi (rekvizitlar yoki juda uzun xatboshi)." });
     // the price the person pressed for (audit #16): the text may have grown since the quote (autosave, a
     // co-author) - then nothing is charged and the new price is asked again, as the legal check does
     const quoted = req.body && req.body.units != null ? Number(req.body.units) : null;
     if (quoted != null && quoted !== d.units) {
-      return res.status(409).json({ error: 'PRICE_CHANGED', quotaRefunded: true, units: d.units, chars: d.chars, fits: d.chars <= MAX_CHARS(),
+      return res.status(409).json({ error: 'PRICE_CHANGED', quotaRefunded: true, units: d.units, chars: d.sent, totalChars: d.chars, fits: d.chars <= MAX_CHARS(),
         message: "Hujjat hajmi o'zgardi — narx yangilandi. Yangi narxni ko'rib, yana bosing." });
     }
-    // chat units by size, reserved; refunded on any 4xx / 5xx reply (meterJob)
-    const m = await tariffModule.meterJob(req, res, { service: 'chat', units: d.units, endpoint: '/api/editor/spell', meta: { chars: d.chars } });
+    // chat units by the size sent (audit #17), reserved; refunded on any 4xx / 5xx reply (meterJob)
+    const m = await tariffModule.meterJob(req, res, { service: 'chat', units: d.units, endpoint: '/api/editor/spell', meta: { chars: d.sent } });
     if (!m.allowed) return;
     // F2c: what is not sent and what is hidden, set in the request's scope before the first call
     const flat = d.paras.map(p => p.replace(/\n/gu, ' '));
-    const held = privacyOn() ? docPrivacy.withheld(flat.join('\n')).skip : new Set();
+    const held = d.held;
     // the parties' names, and the document's own words to hide (kept with it, audit item 8) with any the page sent
     const terms = privacyOn() && String(process.env.REDACT_AI || 'on').toLowerCase() !== 'off'
       ? docPrivacy.partyTerms(flat.join('\n')).concat(docPrivacy.extraTerms(hideList.merged(d.row, req.body && req.body.hide))) : [];
