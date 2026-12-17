@@ -139,7 +139,7 @@
       /* F2c (2026-12-14 audit, item 3): the document, the question and the earlier turns as they may leave - the
          requisites withheld, names and identifiers as tokens (src/editor/ask-privacy.js) - and the real words put
          back in the answer here. If that step fails, nothing is sent. */
-      var hide = []; try { hide = JSON.parse(localStorage.getItem('jai-ed-hide-' + o.id) || '[]'); } catch (e) { hide = []; }
+      var hide = o.hide ? o.hide.list.slice(0, 20) : []; // the server adds the document's kept list too (audit item 8)
       var prep = await J.api('/api/editor/docs/' + encodeURIComponent(o.id) + '/ask/prepare', { method: 'POST',
         body: { message: msg, history: chat.history.map(function (m) { return m.text; }), hide: Array.isArray(hide) ? hide.slice(0, 20) : [] } });
       if (!prep.ok || !prep.data || typeof prep.data.documentText !== 'string') {

@@ -226,9 +226,9 @@
     async function runSpell() {
       if (busy) return; busy = true; drawSpell();
       await o.flush();
-      // F2c: the words the person added to this document's list (editor-ai.js keeps it) are hidden here too
-      var hide = []; try { hide = JSON.parse(localStorage.getItem('jai-ed-hide-' + o.id) || '[]'); } catch (e) { hide = []; }
-      var r = await J.api(base, { method: 'POST', body: { confirmed: true, hide: Array.isArray(hide) ? hide.slice(0, 20) : [] } });
+      // F2c: the document's own words to hide (kept on the server, editor.js HIDE) are hidden here too
+      var hide = o.hide ? o.hide.list.slice(0, 20) : []; // the server adds the document's kept list too (audit item 8)
+      var r = await J.api(base, { method: 'POST', body: { confirmed: true, hide: hide } });
       busy = false; quote = null;
       J.refreshTariff && J.refreshTariff();
       if (!r.ok) { if (!(J.handleLimit && J.handleLimit(r.data))) J.toast(J.errMsg(r.data), 6000); drawSpell(); return; }

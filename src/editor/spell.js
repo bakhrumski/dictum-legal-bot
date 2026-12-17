@@ -29,6 +29,7 @@
 const privacy = require('../privacy/crypto');
 const docPrivacy = require('../privacy/doc-privacy');
 const access = require('./access');
+const hideList = require('./hide-list');
 const check = require('../../public/js/doc-check.js');
 const cheerio = require('cheerio');
 
@@ -145,9 +146,9 @@ function mountEditorSpell(app, { pool, requireAuth, requireSameOrigin, requireSe
     // F2c: what is not sent and what is hidden, set in the request's scope before the first call
     const flat = d.paras.map(p => p.replace(/\n/gu, ' '));
     const held = privacyOn() ? docPrivacy.withheld(flat.join('\n')).skip : new Set();
-    // the parties' names, and the words the person added to this document's list (the page sends them, as for the check)
+    // the parties' names, and the document's own words to hide (kept with it, audit item 8) with any the page sent
     const terms = privacyOn() && String(process.env.REDACT_AI || 'on').toLowerCase() !== 'off'
-      ? docPrivacy.partyTerms(flat.join('\n')).concat(docPrivacy.extraTerms(req.body && req.body.hide)) : [];
+      ? docPrivacy.partyTerms(flat.join('\n')).concat(docPrivacy.extraTerms(hideList.merged(d.row, req.body && req.body.hide))) : [];
     const st = scope();
     if ((terms.length || d.row.confidential === true) && !(st && st.shared)) {
       return res.status(503).json({ error: 'PRIVACY_UNAVAILABLE', quotaRefunded: true, message: "Maxfiylik qoidalarini qo'llab bo'lmadi — hujjat yuborilmadi, birlik qaytarildi." });

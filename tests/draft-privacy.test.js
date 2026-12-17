@@ -83,7 +83,7 @@ const REQUEST = 'Ijara shartnomasi. Ijaraga beruvchi — Karimov Aziz Botirovich
     const draft = read('public', 'app', 'editor-draft.js');
     const ed = read('public', 'app', 'editor.js');
     assert.ok(/J\.editorDraft\(v, ed, \{ canWrite: canWrite, conf: CONF,/.test(ed));
-    assert.ok(ed.includes("localStorage.getItem('jai-ed-hide-' + id)"), 'the same list the check panel keeps');
+    assert.ok(ed.includes('hide: function () { return HIDE.list.slice(0, 20); },'), 'the same list the check panel keeps (audit item 8)');
     assert.ok(draft.includes('if (o.conf && o.conf.on) body.confidential = true;'));
     assert.ok(draft.includes("hide: o.hide ? o.hide() : []"));
     assert.ok(draft.includes('<div class="ed-draft-pv muted"></div>') && draft.includes('function drawPv()'));

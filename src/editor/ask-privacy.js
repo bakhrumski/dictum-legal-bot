@@ -20,6 +20,7 @@
 
 const privacy = require('../privacy/crypto');
 const access = require('./access');
+const hideList = require('./hide-list');
 const { textOf } = require('./sanitize');
 const { privacyOf } = require('./analysis');
 const { createMap, redact } = require('../privacy/redact');
@@ -75,7 +76,7 @@ function mountEditorAskPrivacy(app, { pool, requireAuth, requireSameOrigin, load
       let names = [];
       try { const n = await loadName(adminId); if (n) names = [n]; } catch (_) { names = []; }
       const b = req.body || {};
-      res.json(prepare({ text, message: b.message, history: b.history, hide: Array.isArray(b.hide) ? b.hide.slice(0, 20) : [], names }));
+      res.json(prepare({ text, message: b.message, history: b.history, hide: hideList.merged(row, Array.isArray(b.hide) ? b.hide.slice(0, 20) : []), names }));
     } catch (e) {
       if (e && e.status) return res.status(e.status).json({ error: e.code || 'error', message: e.message });
       console.error('[EDITOR-ASK] prepare', e.message);

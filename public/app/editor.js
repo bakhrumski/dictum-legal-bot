@@ -210,6 +210,27 @@
         CONF.apply(r.data.confidential); return true;
       } };
     $('span', confTag).textContent = s('conf'); confTag.title = s('confTip'); confTag.hidden = !CONF.on;
+    /* audit item 8: the document's own "hide from AI" words, kept with it on the server (src/editor/hide-list.js),
+       so a co-author and another device send the same list; a commenter and up adds, the owner also takes off */
+    var HIDE = { list: Array.isArray(doc.hide) ? doc.hide.slice(0, 20) : [], owner: role === 'owner', subs: [],
+      apply: function (list) { HIDE.list = Array.isArray(list) ? list.slice(0, 20) : []; HIDE.subs.forEach(function (fn) { try { fn(); } catch (e) { /* a panel that is gone */ } }); },
+      change: async function (op) {
+        var r = await J.api('/api/editor/docs/' + encodeURIComponent(id) + '/hide', { method: 'POST', body: op });
+        if (!r.ok) { J.toast(J.errMsg(r.data)); return false; }
+        HIDE.apply(r.data.hide); return true;
+      } };
+    // the words this browser kept before the list moved to the server: added to the document's list once, then this browser's copy goes
+    (function () {
+      var k = 'jai-ed-hide-' + id, old = [];
+      try { old = JSON.parse(G.localStorage.getItem(k) || '[]'); } catch (e) { old = []; }
+      old = Array.isArray(old) ? old.filter(function (w) { return typeof w === 'string'; }).slice(0, 20) : [];
+      if (!old.length || !(role === 'owner' || role === 'editor' || role === 'commenter')) return;
+      J.api('/api/editor/docs/' + encodeURIComponent(id) + '/hide', { method: 'POST', body: { add: old } }).then(function (r) {
+        if (!r.ok) return;
+        HIDE.apply(r.data.hide);
+        try { G.localStorage.removeItem(k); } catch (e) { /* private mode */ }
+      });
+    })();
     var me = (J.S.user && (J.S.user.adminId || J.S.user.id)) || 0;
     var COLORS = ['#3D6BF2', '#1F9D63', '#C98A12', '#D9434A', '#7C4DDB', '#0E8F9C', '#C2410C'];
     var user = { name: (J.S.user && J.S.user.fullName) || 'JuristAI', color: COLORS[me % COLORS.length] };
@@ -242,6 +263,7 @@
       else if (m.type === 'seed') seedIfEmpty();
       else if (m.type === 'title' && document.activeElement !== titleIn) titleIn.value = m.title;
       else if (m.type === 'confidential') CONF.apply(m.on === true);
+      else if (m.type === 'hide') HIDE.apply(m.words);
       else if (m.type === 'closed') { J.toast(m.code === 4003 ? SH.removed : SH.reload, 4000); J.viewEditor(id); }
     }
     if (staticView) {
@@ -463,12 +485,12 @@
     /* D4: the AI analysis panel (editor-ai.js) - one side panel at a time */
     var dockChanged = function () {}; // set by the dock below: a panel's findings changed (tab count, marks)
     if (J.editorAi) {
-      var AI = J.editorAi(v, ed, { id: id, canWrite: canWrite, canRun: canComment, conf: CONF, flush: function () { return canWrite ? flush() : Promise.resolve(); },
+      var AI = J.editorAi(v, ed, { id: id, canWrite: canWrite, canRun: canComment, conf: CONF, hide: HIDE, flush: function () { return canWrite ? flush() : Promise.resolve(); },
         changed: function () { if (canWrite) { dirty = true; status('saving'); schedule(); } }, revision: function () { return rev; },
         onChange: function () { dockChanged(); } });
     }
     /* D5: the check panel (editor-check.js): free rules at once, AI spelling as proposals */
-    var CHK = J.editorCheck ? J.editorCheck(v, ed, { id: id, canWrite: canWrite, conf: CONF, flush: function () { return canWrite ? flush() : Promise.resolve(); },
+    var CHK = J.editorCheck ? J.editorCheck(v, ed, { id: id, canWrite: canWrite, conf: CONF, hide: HIDE, flush: function () { return canWrite ? flush() : Promise.resolve(); },
       changed: function () { if (canWrite) { dirty = true; status('saving'); schedule(); } }, onRun: function () { dockChanged(); } }) : null;
     /* K2b: the firm's clauses (firm-kb.js): find one, put it where the cursor is */
     var KB = J.editorKb ? J.editorKb(v, ed, { id: id, canWrite: canWrite, flush: function () { return canWrite ? flush() : Promise.resolve(); },
@@ -488,7 +510,7 @@
     G.addEventListener('hashchange', function offk() { G.removeEventListener('hashchange', offk); document.removeEventListener('keydown', onKeys); });
     /* one side panel at a time: comments, AI analysis, check, firm clauses */
     /* U5b: "Shu joy haqida so'rash" (editor-ask.js): the ordinary chat chain about the selected place, 1 chat unit a question */
-    var ASK = J.editorAsk ? J.editorAsk(v, ed, { id: id, title: function () { return titleIn.value || doc.title; }, canWrite: canWrite, canComment: canComment, conf: CONF,
+    var ASK = J.editorAsk ? J.editorAsk(v, ed, { id: id, title: function () { return titleIn.value || doc.title; }, canWrite: canWrite, canComment: canComment, conf: CONF, hide: HIDE,
       flush: function () { return canWrite ? flush() : Promise.resolve(); },
       changed: function () { if (canWrite) { dirty = true; status('saving'); schedule(); } },
       addComment: function (range, quote, body) { return CM.addFrom(range, quote, body); } }) : null;
@@ -566,7 +588,7 @@
     if (G.matchMedia && G.matchMedia('(min-width: 1100px)').matches && TABS.length) showTab(TABS[0].k); else syncDock();
     /* M1 (editor-draft.js): an empty document offers to write the draft from a request, typed or spoken */
     if (J.editorDraft) J.editorDraft(v, ed, { canWrite: canWrite, conf: CONF,
-      hide: function () { try { var x = JSON.parse(localStorage.getItem('jai-ed-hide-' + id) || '[]'); return Array.isArray(x) ? x.filter(function (w) { return typeof w === 'string'; }).slice(0, 20) : []; } catch (e) { return []; } },
+      hide: function () { return HIDE.list.slice(0, 20); },
       flush: function () { return canWrite ? flush() : Promise.resolve(); },
       title: function () { return titleIn.value; }, untitled: s('untitled'),
       setTitle: function (t) { titleIn.value = String(t || '').slice(0, 200); J.setTitle(titleIn.value); titleDirty = true; status('saving'); schedule(); },
