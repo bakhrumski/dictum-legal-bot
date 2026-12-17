@@ -13,6 +13,7 @@
 'use strict';
 
 const RU = new Map([
+  ["Hujjat hajmi o'zgardi — narx yangilandi. Yangi narxni ko'rib, yana bosing.", 'Объём документа изменился — цена обновлена. Посмотрите новую цену и нажмите ещё раз.'],
   // access / store / sharing / comments / hide list
   ["Bu hujjatda bunga ruxsatingiz yo'q.", 'В этом документе у вас нет на это права.'],
   ["Hujjat juda katta (2 MB dan ortiq).", 'Документ слишком большой (больше 2 МБ).'],

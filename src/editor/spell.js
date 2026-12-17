@@ -23,6 +23,7 @@
  * to DeepSeek (src/privacy/doc-privacy.js; EDITOR_PRIVACY=off: as before).
  *
  *   POST /api/editor/docs/:id/spell/quote   { units, chars, remaining, remainingAfter, fits }
+ *   POST /api/editor/docs/:id/spell         { confirmed, units (the price shown), hide } - 409 PRICE_CHANGED if the size moved
  *   POST /api/editor/docs/:id/spell { confirmed: true }  -> { paragraphs: [{ i, text, fixed, changes }], dropped, failed }
  */
 
@@ -139,6 +140,13 @@ function mountEditorSpell(app, { pool, requireAuth, requireSameOrigin, requireSe
     if (d.chars > MAX_CHARS()) {
       return res.status(413).json({ error: 'DOCUMENT_TOO_LARGE', quotaRefunded: true,
         message: `Imlo tekshiruvi bir marta ${MAX_CHARS().toLocaleString('ru-RU')} belgigacha. Hujjat qisqartirilmaydi — bo'limlab tekshiring.` });
+    }
+    // the price the person pressed for (audit #16): the text may have grown since the quote (autosave, a
+    // co-author) - then nothing is charged and the new price is asked again, as the legal check does
+    const quoted = req.body && req.body.units != null ? Number(req.body.units) : null;
+    if (quoted != null && quoted !== d.units) {
+      return res.status(409).json({ error: 'PRICE_CHANGED', quotaRefunded: true, units: d.units, chars: d.chars, fits: d.chars <= MAX_CHARS(),
+        message: "Hujjat hajmi o'zgardi — narx yangilandi. Yangi narxni ko'rib, yana bosing." });
     }
     // chat units by size, reserved; refunded on any 4xx / 5xx reply (meterJob)
     const m = await tariffModule.meterJob(req, res, { service: 'chat', units: d.units, endpoint: '/api/editor/spell', meta: { chars: d.chars } });
