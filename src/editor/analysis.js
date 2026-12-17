@@ -195,6 +195,13 @@ function mountEditorAnalysis(app, { pool, requireAuth, requireSameOrigin, requir
   // the document's own words to hide (audit item 8) and the ones this page sent: the same list for everyone
   const withHide = (row, body) => ({ ...(body || {}), hide: hideList.merged(row, body && body.hide) });
   const namesOf = async (adminId) => { try { const n = await loadName(adminId); return n ? [n] : []; } catch (_) { return []; } };
+  // the text the price is counted on: the lines that are sent (the withheld ones are not read); the whole text
+  // when nothing would be left, so a document is never priced at nothing
+  const sentText = (text, pv) => {
+    if (!pv || !pv.skip || !pv.skip.size) return text;
+    const kept = String(text || '').split('\n').filter((_, i) => !pv.skip.has(i)).join('\n');
+    return kept.trim() ? kept : text;
+  };
   // the document's text as the server keeps it (sealed at rest)
   async function docText(id, adminId, need) {
     const row = await access.load(pool, id, adminId, need);
@@ -208,17 +215,18 @@ function mountEditorAnalysis(app, { pool, requireAuth, requireSameOrigin, requir
     if (!d) return notFound(res);
     if (!d.text.trim()) return res.status(400).json({ error: 'EMPTY_DOCUMENT', message: "Hujjat bo'sh — tahlil qilinadigan matn yo'q." });
     const pv = privacyOf(d.text, withHide(d.row, req.body), { names: await namesOf(me(req)) });
-    res.json({ ...(await tariffModule.quoteDocument(me(req), { service: 'analysis', text: d.text })), privacy: pv ? pv.shown : null, confidential: d.row.confidential === true });
+    res.json({ ...(await tariffModule.quoteDocument(me(req), { service: 'analysis', text: sentText(d.text, pv) })), privacy: pv ? pv.shown : null, confidential: d.row.confidential === true });
   }));
 
   app.post('/api/editor/docs/:id/analysis', requireSameOrigin, requireAuth, requireServiceConfirm, guard(async (req, res) => {
     const d = await docText(req.params.id, me(req), 'comment');
     if (!d) return notFound(res);
     if (!d.text.trim()) return res.status(400).json({ error: 'EMPTY_DOCUMENT', message: "Hujjat bo'sh — tahlil qilinadigan matn yo'q.", quotaRefunded: true });
-    // sized from the whole document and reserved (tariffs v2); refunded on any 4xx / 5xx reply
-    const m = await tariffModule.meterDocument(req, res, { service: 'analysis', text: d.text, endpoint: '/api/editor/analysis' });
-    if (!m.allowed) return;
     const pv = privacyOf(d.text, withHide(d.row, req.body), { names: await namesOf(me(req)) });
+    // sized from what is sent (audit #17: the withheld requisites are not paid for) and reserved (tariffs v2);
+    // refunded on any 4xx / 5xx reply
+    const m = await tariffModule.meterDocument(req, res, { service: 'analysis', text: sentText(d.text, pv), endpoint: '/api/editor/analysis' });
+    if (!m.allowed) return;
     // without the request's scope the names could not be hidden: nothing is sent (never a silent plain send)
     if (!applyPrivacy(pv ? pv.terms : [], d.row.confidential === true) && ((pv && pv.terms.length) || d.row.confidential === true)) {
       return res.status(503).json({ error: 'PRIVACY_UNAVAILABLE', message: "Maxfiylik qoidalarini qo'llab bo'lmadi — hujjat yuborilmadi, birlik qaytarildi.", quotaRefunded: true });

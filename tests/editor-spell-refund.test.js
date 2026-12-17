@@ -77,6 +77,33 @@ function run(handler) {
     assert.deepStrictEqual(refunds, []);
   });
 
+  await test('audit #17: priced on what is sent - the requisites block and a paragraph longer than a batch are not paid', async () => {
+    const quoteOf = async (html) => {
+      HTML = html;
+      const routes = {};
+      const app = { post: (p, ...fns) => { routes[p] = fns[fns.length - 1]; } };
+      mountEditorSpell(app, { pool: {}, requireAuth: null, requireSameOrigin: null, requireServiceConfirm: null, tariffModule: { ledger: { balance: async () => ({}) } }, callCheapAI: async () => ({ text: '[]' }) });
+      return new Promise((ok) => {
+        const res = { statusCode: 200, set() {}, status(c) { this.statusCode = c; return this; }, json(b) { ok({ status: this.statusCode, body: b }); } };
+        routes['/api/editor/docs/:id/spell/quote']({ params: { id: 'd1' }, session: { adminId: 1, role: 'master' }, body: {} }, res);
+      });
+    };
+    const body = 'Ijarachi ijara haqini har oyning 10-sanasigacha to‘laydi va binoni saqlaydi. '.repeat(40); // ~3 100 chars
+    const plain = await quoteOf(`<p>${body}</p>`);
+    assert.strictEqual(plain.status, 200);
+    assert.strictEqual(plain.body.units, 1);
+    const reqs = 'Bank: Kapitalbank, h/r 20208000900123456001, MFO 01158, STIR 301234567. '.repeat(35); // ~2 600 chars, withheld: counted, the price would be 3
+    const withReq = await quoteOf(`<p>${body}</p><p>${body}</p><p>TOMONLARNING REKVIZITLARI</p><p>${reqs}</p>`);
+    assert.strictEqual(withReq.status, 200);
+    assert.strictEqual(withReq.body.units, 2, 'two body paragraphs; the requisites are not counted');
+    assert.ok(withReq.body.totalChars > 8000 && withReq.body.chars < 6500, 'the whole size is still told: ' + withReq.body.totalChars + '/' + withReq.body.chars);
+    const tooLong = await quoteOf(`<p>${body}</p><p>${'uzun matn '.repeat(700)}</p>`);
+    assert.strictEqual(tooLong.body.units, 1, 'a paragraph longer than a batch is not sent, so not paid');
+    const nothing = await quoteOf(`<p>${'uzun matn '.repeat(700)}</p>`);
+    assert.strictEqual(nothing.status, 400);
+    assert.strictEqual(nothing.body.error, 'NOTHING_TO_SEND');
+  });
+
   await test('the page says the unit came back when it did', () => {
     const src = require('fs').readFileSync(path.join(__dirname, '..', 'public', 'app', 'editor-check.js'), 'utf8');
     assert.match(src, /spell\.quotaRefunded \? 'failedRefund' : 'failed'/u);
