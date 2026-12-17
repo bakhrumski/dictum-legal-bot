@@ -23,6 +23,7 @@
       readonly: 'Takliflarni hujjatga faqat tahrirlovchi kirita oladi.', stale: 'Tahlildan keyin hujjat o‘zgargan: joylar yangi matndan qidiriladi.',
       legal: 'Huquqiy tekshiruv', legalIntro: 'Xavfli bandlar va yetishmayotgan shartlar. Har bir topilma hujjatdagi joyiga bog‘lanadi; taklifni o‘zingiz qabul qilasiz.',
       priceW: 'Narxi', units: '{u} birlik', after: 'keyin {r} ta qoladi', resHead: 'Huquqiy · {r} ta xavf, {m} ta yetishmaydi', missOne: 'Yetishmaydi',
+      tokenLeft: 'Taklifda yashirilgan nom belgisi ([TOMON_1] kabi) qolgan — u hujjatga kiritilmaydi. Bu joyni qo‘lda tuzating.',
       changedPrice: 'Hujjat hajmi o‘zgardi — narx yangilandi. Tasdiqlash uchun yana bosing.', clean: 'Xavfli band topilmadi.', empty: 'Hujjat bo‘sh — tekshiriladigan matn yo‘q.',
       more: 'Yana {n} ta topilma', flag: 'Noto‘g‘ri', flagged: 'Belgilandi', flagThanks: 'Rahmat — yurist ko‘rib chiqadi.',
       partial: 'Hujjat to‘liq o‘qilmadi: {p}. Birlik qaytarildi — qayta tekshirib ko‘ring.', partN: '{n}-qism',
@@ -54,6 +55,7 @@
       readonly: 'Вносить предложения в документ может только редактор.', stale: 'После анализа документ менялся: места ищутся в новом тексте.',
       legal: 'Правовая проверка', legalIntro: 'Рискованные и недостающие пункты. Каждая находка привязана к месту в документе; предложение принимаете вы.',
       priceW: 'Цена', units: '{u} ед.', after: 'после останется {r}', resHead: 'Правовая · рисков: {r}, не хватает: {m}', missOne: 'Не хватает',
+      tokenLeft: 'В предложении осталась метка скрытого имени (вроде [TOMON_1]) — в документ она не вставляется. Исправьте это место вручную.',
       changedPrice: 'Объём документа изменился — цена обновлена. Нажмите ещё раз, чтобы подтвердить.', clean: 'Рискованных пунктов не найдено.', empty: 'Документ пуст — проверять нечего.',
       more: 'Ещё находок: {n}', flag: 'Неверно', flagged: 'Отмечено', flagThanks: 'Спасибо — юрист посмотрит.',
       partial: 'Документ прочитан не полностью: {p}. Единица возвращена — проверьте ещё раз.', partN: 'часть {n}',
@@ -75,6 +77,10 @@
       confOwner: 'Это меняет только владелец документа.', confSaved: 'Конфиденциальный документ: включено', confOff: 'Конфиденциальный документ: выключено',
       pvDone: 'Скрыто: {n}', pvDoneReq: 'раздел реквизитов не отправлен (строк: {n})', pvDoneConf: 'без DeepSeek' },
   };
+  /* a hidden-name label the AI changed so that it could not be put back (audit #22): never written into the document */
+  var TOKEN = /\[\s*(?:PASPORT|JSHSHIR|STIR|TELEFON|KARTA|HISOB|EMAIL|AVTO|SHAXS|TOMON|MAXFIY|ТОМОН|ШАХС|МАХФИЙ|ПАСПОРТ|ТЕЛЕФОН|КАРТА|ҲИСОБ|ХИСОБ|СТИР|ЖШШИР|АВТО)\s*[_\s-]?\s*\d+\s*\]|(?:^|[^A-Za-z0-9_])(?:PASPORT|JSHSHIR|STIR|TELEFON|KARTA|HISOB|EMAIL|AVTO|SHAXS|TOMON|MAXFIY)_\d+/i;
+  function hasToken(t) { return TOKEN.test(String(t || '')); }
+  J.editorHasToken = hasToken;
   function s(k, v) { var d = S[J.lang] || S.uz, x = d[k] !== undefined ? d[k] : S.uz[k]; if (typeof x === 'string' && v) Object.keys(v).forEach(function (n) { x = x.split('{' + n + '}').join(v[n]); }); return x; }
 
   /** The same folding as the server (src/editor/analysis.js fold), one character at a time. */
@@ -410,6 +416,7 @@ var data = null, quote = null, quoteErr = null, busy = false, versioned = false,
           var x = locate(ed, r.excerpt, r.occ); if (!x) { J.toast(s('moved')); return; }
           show(x); card.classList.add('on');
           proposal(card, r.excerpt, r.replacement, async function () {
+            if (hasToken(r.replacement)) { J.toast(s('tokenLeft'), 8000); return false; }
             var y = locate(ed, r.excerpt, r.occ); if (!y) { J.toast(s('moved')); return false; }
             await keepVersion();
             ed.chain().focus().insertContentAt(y, { type: 'text', text: r.replacement }).run();
@@ -434,6 +441,7 @@ var data = null, quote = null, quoteErr = null, busy = false, versioned = false,
           var pos = lastPos != null ? lastPos : ed.state.doc.content.size;
           card.classList.add('on');
           proposal(card, '', x.text, async function () {
+            if (hasToken(x.text)) { J.toast(s('tokenLeft'), 8000); return false; }
             await keepVersion();
             var $pos = ed.state.doc.resolve(Math.min(pos, ed.state.doc.content.size));
             var after = $pos.depth ? $pos.after(1) : ed.state.doc.content.size;

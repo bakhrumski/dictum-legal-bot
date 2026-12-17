@@ -61,7 +61,7 @@
     "test:pdf": "node tests/editor-pdf.test.js && node tests/editor-pdf-pool.test.js",
     "test:explain": "node tests/document-explain.test.js && node tests/document-digest-shared.test.js && node tests/digest-budget.test.js && node tests/explain-scope.test.js && node tests/explain-relations.test.js && node tests/explain-regression.test.js && node tests/explain-quotes.test.js && node tests/explain-ab.test.js && node tests/provider-eval.test.js && node tests/explain-router.test.js && node scripts/explain-benchmark.js",
     "test:pricing": "node tests/tariffs-v2.test.js",
-    "test:workspace": "node tests/workspace-phase1.test.js && node tests/workspace-extract-text.test.js && node tests/upload-names-utf8.test.js && node tests/email-code-safety.test.js",
+    "test:workspace": "node tests/workspace-phase1.test.js && node tests/workspace-extract-text.test.js && node tests/upload-names-utf8.test.js && node tests/email-code-safety.test.js && node tests/token-leak.test.js",
     "test:resilience": "node tests/provider-resilience.test.js && node tests/usage-ledger.test.js",
     "test:legal-regressions": "node tests/legal-claim-guard.test.js && node tests/legal-regressions.test.js",
     "test:voicelab": "node tests/voicelab.test.js && node tests/voicelab-speech.test.js && node tests/gemini-transcribe.test.js"
