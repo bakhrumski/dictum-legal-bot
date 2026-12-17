@@ -242,7 +242,7 @@
       open: function () { side.hidden = false; run(); },
       hide: function () { side.hidden = true; },
       /** M1 (editor-draft.js): the AI spelling's price (free to ask), then the run the person pressed for */
-      spell: o.canWrite ? { quote: async function () { await getQuote(); return quote; }, run: runSpell } : null,
+      spell: o.canWrite ? { quote: async function () { await getQuote(); return quote; }, run: function () { runSpell(); return true; } } : null,
       /** F1b / F1c: how many issues the free check has now, and where each stands in the text */
       count: function () { return issues.length; },
       marks: function () {

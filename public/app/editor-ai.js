@@ -286,8 +286,9 @@ var data = null, quote = null, quoteErr = null, busy = false, versioned = false,
       if (busy) return;
       var shown = quote && quote.units, btn = $('[data-a=run]', side); if (btn) btn.disabled = true;
       var ok = await fetchQuote();
-      if (!ok || quote.fits === false || quote.units !== shown) { drawQuote(ok && quote.fits !== false ? s('changedPrice') : ''); return; }
+      if (!ok || quote.fits === false || quote.units !== shown) { drawQuote(ok && quote.fits !== false ? s('changedPrice') : ''); return false; }
       run();
+      return true; // started (the draft card says "started" only then, audit #21)
     }
     async function run() {
       if (busy) return; busy = true;
@@ -479,7 +480,8 @@ var data = null, quote = null, quoteErr = null, busy = false, versioned = false,
       hide: function () { side.hidden = true; },
       /** M1 (editor-draft.js): the legal check's price (free to ask), then the run the person pressed for;
           the run sizes the document again and shows the new price instead if it grew (confirmRun) */
-      legal: o.canRun ? { quote: async function () { if (data) return null; side.hidden = false; await getQuote(); return quoteErr ? null : quote; }, run: function () { side.hidden = false; return confirmRun(); } } : null,
+      // a check already on this document: the draft card names it as done, not as "price unavailable" (audit #21)
+      legal: o.canRun ? { quote: async function () { if (data) return { done: true }; side.hidden = false; await getQuote(); return quoteErr ? null : quote; }, run: function () { side.hidden = false; return confirmRun(); } } : null,
       /** F1b: findings still open (not accepted, rejected or already in the text) */
       count: function () {
         if (!data) return 0;

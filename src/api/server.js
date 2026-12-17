@@ -361,6 +361,8 @@ app.use('/api/agent/tabular-review', express.json({ limit: '20mb' }));
 app.use('/api/agent/playbook-review', express.json({ limit: '3mb' }));
 // the editor saves a whole document (src/editor/store.js MAX_HTML 2 MB) plus its JSON wrapping
 app.use('/api/editor/docs', express.json({ limit: '3mb' }));
+// audit item 19: the editor's error messages in the page's language (header X-Lang from core.js J.api)
+app.use(['/api/editor', '/api/draft/ai-generate'], require('../editor/error-lang').middleware);
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 try { app.use(require('cookie-parser')()); } catch { console.log('[WARN] cookie-parser not installed, refresh tokens via cookie disabled'); }
@@ -10616,12 +10618,8 @@ app.get('/auth/google/callback', async (req, res) => {
       );
     }
 
-    req.session.isAuthenticated = true;
-    req.session.adminId = user.id;
-    req.session.role = user.role;
-    req.session.username = user.username;
-    req.session.fullName = user.full_name;
-    await new Promise((ok, fail) => req.session.save(e => e ? fail(e) : ok()));
+    // A new session id at sign-in, as on /api/login (audit #23).
+    await require('../auth/login-routes').startSession(req, user);
     res.redirect(APP_HOME);
   } catch (err) {
     console.error('[Google OAuth]', err.message);
@@ -10812,12 +10810,9 @@ app.post('/api/register/common', require('../auth/same-origin').requireSameOrigi
     );
     const admin = insert.rows[0];
 
-    // Auto-login the new user
-    req.session.isAuthenticated = true;
-    req.session.role = admin.role;
-    req.session.adminId = admin.id;
-    req.session.username = admin.username;
-    req.session.fullName = admin.full_name;
+    // Auto-login the new user with a new session id, as on /api/login
+    // (audit #23: the pre-registration session id was kept).
+    await require('../auth/login-routes').startSession(req, admin);
 
     res.json({
       success: true,
@@ -10828,7 +10823,8 @@ app.post('/api/register/common', require('../auth/same-origin').requireSameOrigi
     });
   } catch (error) {
     console.error('[REGISTER COMMON] Error:', error);
-    res.status(500).json({ error: 'Ro\'yxatdan o\'tishda xatolik: ' + error.message });
+    // Internal error text stays in the log, not on the user's screen (audit #23).
+    if (!res.headersSent) res.status(500).json({ error: 'Ro\'yxatdan o\'tishda xatolik. Qayta urinib ko\'ring.' });
   }
 });
 
@@ -10864,7 +10860,7 @@ app.get('/api/tariff/me', requireAuth, async (req, res) => {
     res.json({ ...userPlan, quota, balance, usage, scanLimits });
   } catch (err) {
     console.error('[TARIFF ME] Error:', err);
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: "Tarif ma'lumotini olib bo'lmadi. Qayta urinib ko'ring." });
   }
 });
 
