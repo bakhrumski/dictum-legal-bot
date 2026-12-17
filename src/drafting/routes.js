@@ -430,7 +430,9 @@ function mountDraftingRoutes(app, deps) {
   // ── POST /api/draft/ai-generate — draft a document from type + key details ──
   // Master-uploaded templates whose names match the requested type are passed
   // to the model as HIDDEN drafting guides (never shown to the user).
-  app.post('/api/draft/ai-generate', requireAuth, quotaFor('/api/draft/ai-generate', { failClosed: true }), async (req, res) => {
+  // From the editor (body.docId): one draft at a time per document, refused before the unit is reserved (audit #15).
+  const draftClaim = require('./draft-claim').createDraftClaim({ pool: require('../database/db').pool });
+  app.post('/api/draft/ai-generate', requireAuth, draftClaim.middleware, quotaFor('/api/draft/ai-generate', { failClosed: true }), async (req, res) => {
     try {
       // One draft unit, reserved by quotaFor (tariffs v2: drafts per 30-day
       // period, separate from chat); committed when the draft is returned.

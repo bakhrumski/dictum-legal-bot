@@ -86,7 +86,7 @@
   J.editorDraftRescue = { get: rescueGet, set: rescueSet };
 
   /**
-   * The card above an empty document. o: { canWrite, flush, title(), setTitle(t), untitled, check: { spell, legal }, showCheck() }
+   * The card above an empty document. o: { canWrite, docId, flush, title(), setTitle(t), untitled, check: { spell, legal }, showCheck() }
    * check.spell / check.legal: { quote() -> Promise<quote|null>, run() } from editor-check.js / editor-ai.js.
    */
   J.editorDraft = function (v, ed, o) {
@@ -159,6 +159,7 @@
       busy = true; btn.disabled = true; btn.innerHTML = '<span class="spin"></span>' + esc(s('busy')); ta.readOnly = true;
       var cf = $('[data-a=conf]', card); if (cf) cf.disabled = true;
       var body = { docType: req.docType, details: req.details, hide: o.hide ? o.hide() : [] };
+      if (o.docId) body.docId = o.docId; // one draft per document: a co-author's second press is refused unpaid
       if (o.conf && o.conf.on) body.confidential = true;
       var r = await J.api('/api/draft/ai-generate', { method: 'POST', body: body });
       busy = false;
