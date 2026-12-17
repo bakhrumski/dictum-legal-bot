@@ -42,6 +42,24 @@ async function test(name, fn) {
     assert.ok(!/fetch\(['"]\/api\/recover\/init/.test(fs.readFileSync(path.join(__dirname, '..', 'public', 'login.html'), 'utf8')), 'the login page does not call it');
   });
 
+  await test('#23: self-registration and Google sign-in start a new session id, as /api/login does', () => {
+    const reg = between("app.post('/api/register/common'", "// ========== TARIFF SELECTION");
+    assert.ok(/require\('\.\.\/auth\/login-routes'\)\.startSession\(req, admin\)/.test(reg), 'register/common uses startSession');
+    assert.ok(!/req\.session\.isAuthenticated = true/.test(reg), 'no hand-set session in register/common');
+    const cb = between("const expected = req.session && req.session.googleOAuth", "// ========== ACCOUNT RECOVERY");
+    assert.ok(/startSession\(req, user\)/.test(cb), 'Google callback uses startSession');
+    assert.ok(!/req\.session\.isAuthenticated = true/.test(cb), 'no hand-set session in the Google callback');
+    const lr = fs.readFileSync(path.join(__dirname, '..', 'src', 'auth', 'login-routes.js'), 'utf8');
+    assert.ok(/async function startSession[\s\S]*?await regenerate\(req\)/.test(lr));
+  });
+
+  await test('#23: a failed registration or plan read shows no internal error text', () => {
+    const reg = between("app.post('/api/register/common'", "// ========== TARIFF SELECTION");
+    assert.ok(!/error\.message\s*\}/.test(reg) && !/\+ error\.message/.test(reg), 'register/common 500 has no error.message');
+    const me = between("app.get('/api/tariff/me'", "// GET /api/tariff/usage-report");
+    assert.ok(!/error: err\.message/.test(me), 'tariff/me 500 has no err.message');
+  });
+
   await test('S4: Google OAuth state is random, stored in the session, single use and compared in constant time', () => {
     const start = between("app.get('/auth/google', ", "\n});");
     assert.ok(/crypto\.randomBytes\(24\)\.toString\('hex'\)/.test(start));

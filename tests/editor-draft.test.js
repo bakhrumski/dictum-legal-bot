@@ -108,11 +108,11 @@ test('a paid draft is never lost (audit 2026-12-14, item 4): × while writing st
 
 test('paid checks: prices first, one press starts them, nothing runs without it', () => {
   assert.ok(draft.includes('await p[1].quote()'));
-  const press = draft.indexOf("b.onclick = function () {");
+  const press = draft.indexOf("b.onclick = async function () {");
   const run = draft.indexOf('x.run()');
   assert.ok(press > 0 && run > press, 'runs only inside the button handler');
   assert.ok(!/setTimeout\([^)]*run/.test(draft), 'no timed run');
-  assert.ok(chk.includes('spell: o.canWrite ? { quote: async function () { await getQuote(); return quote; }, run: runSpell } : null'));
+  assert.ok(chk.includes('spell: o.canWrite ? { quote: async function () { await getQuote(); return quote; }, run: function () { runSpell(); return true; } } : null'));
   assert.ok(ai.includes('return confirmRun();'), 'the legal check sizes the document again before it charges');
   assert.ok(/confirmed\s*[:=]\s*true/.test(chk) && /confirmed\s*[:=]\s*true/.test(ai), 'the run says it was confirmed');
 });
@@ -120,7 +120,19 @@ test('paid checks: prices first, one press starts them, nothing runs without it'
 test('before the press, the check panel is open beside the card, with what is hidden from the AI (F2c)', () => {
   assert.ok(draft.indexOf('o.showCheck()') < draft.indexOf('await p[1].quote()'));
   assert.ok(draft.includes('q.privacy && q.privacy.count'));
-  assert.ok(ai.includes('if (data) return null; side.hidden = false; await getQuote();'));
+  assert.ok(ai.includes('if (data) return { done: true }; side.hidden = false; await getQuote();'));
+});
+
+test('audit #21: the card says what really happened - a check already done, a run that did not start', () => {
+  // a legal check already on the document is named as done, not as "price unavailable"
+  assert.ok(draft.includes("if (q && q.done) line += '<span class=\"muted\">' + esc(s('done')) + '</span>';"));
+  assert.ok(draft.indexOf("if (q && q.done)") < draft.indexOf("else if (!q) line +="));
+  // the legal run says whether it started (the price moved: nothing started, the panel shows the new price)
+  assert.ok(/quote\.units !== shown\) \{ drawQuote\([^\n]*\); return false; \}\s*run\(\);\s*return true;/.test(ai));
+  // the card waits for each answer and says "started" only for what started
+  assert.ok(draft.includes('var got = await Promise.all(runs.map('));
+  assert.ok(draft.includes("J.toast(started === runs.length ? s('started') : (started ? s('startedSome') : s('moved')), 7000);"));
+  for (const k of ['done', 'moved', 'startedSome']) assert.ok(new RegExp(`\\b${k}: '[^']+'[\\s\\S]*\\b${k}: '[^']+'`).test(draft), k + ' in both languages');
 });
 
 test('wired in the editor and the page', () => {
