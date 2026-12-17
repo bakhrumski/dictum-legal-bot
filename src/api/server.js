@@ -361,6 +361,8 @@ app.use('/api/agent/tabular-review', express.json({ limit: '20mb' }));
 app.use('/api/agent/playbook-review', express.json({ limit: '3mb' }));
 // the editor saves a whole document (src/editor/store.js MAX_HTML 2 MB) plus its JSON wrapping
 app.use('/api/editor/docs', express.json({ limit: '3mb' }));
+// audit item 19: the editor's error messages in the page's language (header X-Lang from core.js J.api)
+app.use(['/api/editor', '/api/draft/ai-generate'], require('../editor/error-lang').middleware);
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 try { app.use(require('cookie-parser')()); } catch { console.log('[WARN] cookie-parser not installed, refresh tokens via cookie disabled'); }
