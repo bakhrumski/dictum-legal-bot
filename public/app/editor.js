@@ -293,8 +293,15 @@
     /* saqlash: 1,5 soniya jimlikdan keyin; eskirgan revision — to'xtaydi va aytadi */
     // one-person: 1.5 s after typing stops; live: the text is saved by the server, this is the snapshot (3 s)
     function schedule() { clearTimeout(timer); timer = setTimeout(save, live ? 3000 : 1500); }
-    async function save() {
-      if (stopped || saving || (!dirty && !titleDirty)) return;
+    /* one save at a time; a second call while one is under way gets that same save (audit #20) */
+    var saveP = null;
+    function save() {
+      if (saveP) return saveP;
+      if (stopped || (!dirty && !titleDirty)) return Promise.resolve();
+      saveP = saveOnce().then(function () { saveP = null; }, function () { saveP = null; saving = false; });
+      return saveP;
+    }
+    async function saveOnce() {
       saving = true;
       var body = live ? { live: true } : { revision: rev };
       if (dirty) body.html = ed.getHTML();
@@ -317,7 +324,15 @@
     }
     titleIn.oninput = function () { if (!canWrite) return; titleDirty = true; status('saving'); schedule(); };
     titleIn.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); ed.commands.focus('start'); } };
-    function flush() { clearTimeout(timer); return save(); }
+    /* before a check or an export: the text the server keeps is the text on screen. A save already under way
+       (autosave) is waited for, then what was typed meanwhile is saved too (audit #20: a check started during
+       an autosave used to run on the text before it). */
+    async function flush() {
+      clearTimeout(timer);
+      if (saveP) await saveP;
+      clearTimeout(timer);
+      await save();
+    }
     var beforeUnload = function (e) { if (dirty || titleDirty || saving) { e.preventDefault(); e.returnValue = ''; } };
     G.addEventListener('beforeunload', beforeUnload);
     G.addEventListener('hashchange', function off() {
