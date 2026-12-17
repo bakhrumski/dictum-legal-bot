@@ -42,7 +42,12 @@
   function restoreTokens(text, pairs) {
     var t = String(text || ''); if (!Array.isArray(pairs) || !pairs.length) return t;
     var m = {}; pairs.forEach(function (p) { if (p && typeof p[0] === 'string') m[p[0]] = String(p[1]); });
-    return t.replace(/\[(?:PASPORT|JSHSHIR|STIR|TELEFON|KARTA|HISOB|EMAIL|AVTO|SHAXS|TOMON|MAXFIY)_\d+\]/g, function (x) { return Object.prototype.hasOwnProperty.call(m, x) ? m[x] : x; });
+    // also the forms a model may alter a token to (audit #22): [Tomon_1], [TOMON 1], [TOMON-1], [ТОМОН_1]
+    var CYR = { 'ТОМОН': 'TOMON', 'ШАХС': 'SHAXS', 'МАХФИЙ': 'MAXFIY', 'ПАСПОРТ': 'PASPORT', 'ТЕЛЕФОН': 'TELEFON', 'КАРТА': 'KARTA', 'ҲИСОБ': 'HISOB', 'ХИСОБ': 'HISOB', 'СТИР': 'STIR', 'ЖШШИР': 'JSHSHIR', 'АВТО': 'AVTO' };
+    return t.replace(/\[\s*(PASPORT|JSHSHIR|STIR|TELEFON|KARTA|HISOB|EMAIL|AVTO|SHAXS|TOMON|MAXFIY|ТОМОН|ШАХС|МАХФИЙ|ПАСПОРТ|ТЕЛЕФОН|КАРТА|ҲИСОБ|ХИСОБ|СТИР|ЖШШИР|АВТО)\s*[_\s-]?\s*(\d+)\s*\]/gi, function (x, tag, n) {
+      var u = String(tag).toUpperCase(), k = '[' + (CYR[u] || u) + '_' + Number(n) + ']';
+      return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : x;
+    });
   }
   J.editorAskRestore = restoreTokens;
 
