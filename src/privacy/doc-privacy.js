@@ -97,6 +97,8 @@ const NAME = `(?:(?:[${CAP}]\\.\\s?){1,2}[${CAP}][${LOW}]+|[${CAP}][${LOW}]+\\s+
 // The role before a name is read in any case ("Direktor", "DIREKTOR"); the name itself only as a name is written -
 // capital letters where a name has them. (With one case-blind pattern "rahbarini tayinlaydi va" read as a name.)
 const NAME_AT = new RegExp(NAME, 'uy');
+// the parties of a contract or a claim, by their role (Uzbek Latin and Cyrillic, Russian)
+const ROLES = "ijaraga\\s+beruvchi|ijaraga\\s+oluvchi|ijarachi|sotuvchi|sotib\\s+oluvchi|xaridor|buyurtmachi|pudratchi|ijrochi|ish\\s+beruvchi|xodim|qarz\\s+beruvchi|qarz\\s+oluvchi|ishonch\\s+bildiruvchi|ishonchli\\s+vakil|da['‘’ʻʼ]vogar|javobgar|arizachi|yetkazib\\s+beruvchi|garovga\\s+qo['‘’ʻʼ]yuvchi|garov\\s+oluvchi|kafil|hadya\\s+qiluvchi|hadya\\s+oluvchi|ижарага\\s+берувчи|ижарага\\s+олувчи|ижарачи|сотувчи|сотиб\\s+олувчи|харидор|буюртмачи|пудратчи|ижрочи|иш\\s+берувчи|ходим|қарз\\s+берувчи|қарз\\s+олувчи|даъвогар|жавобгар|аризачи|етказиб\\s+берувчи|кафил|арендодатель|арендатор|наймодатель|наниматель|продавец|покупатель|заказчик|подрядчик|исполнитель|работодатель|работник|займодавец|заемщик|заёмщик|доверитель|поверенный|истец|ответчик|заявитель|поставщик|залогодатель|залогодержатель|поручитель|даритель|одаряемый";
 const PERSON_RULES = [
   // "... direktor A. B. Valiyev nomidan", "rahbari Valiyev Anvar Karimovich tomonidan"
   { lead: /(?<![\p{L}])(?:direktor(?:i)?|rahbar(?:i)?|bosh\s+hisobchi(?:si)?|vakil(?:i)?|директор(?:и)?|раҳбар(?:и)?)\s+/giu, tail: /\s+(?:nomidan|tomonidan|номидан|томонидан)/uy },
@@ -107,6 +109,10 @@ const PERSON_RULES = [
   // a sole trader: "yakka tartibdagi tadbirkor Dilnoza Karimova", "ИП Каримов А. Б."
   { lead: /(?<![\p{L}])(?:yakka\s+tartibdagi\s+tadbirkor|якка\s+тартибдаги\s+тадбиркор|индивидуальный\s+предприниматель)\s+/giu },
   { lead: /(?<![\p{L}])(?:YaTT|ЯТТ|ИП)\s+/gu },
+  // a party named by its role, then a dash or a colon: "Ijarachi — Saidova D.", "Арендодатель: Иванов И. И."
+  // (the mark is required: without it "sotuvchi Toshkent shahrida" would read a place as a person; the name
+  //  stands on the same line, so a requisites heading "Sotuvchi:" does not take the address under it)
+  { lead: new RegExp(`(?<![\\p{L}])(?:${ROLES})[^\\S\\n]*(?:[—–:]|[^\\S\\n]-)[^\\S\\n]*_{0,40}[^\\S\\n]*`, 'giu') },
 ];
 // a "name" that is a common word after a role (rare, but a rule must not hide the document's own terms)
 const NOT_A_NAME = /^(?:Ustav|Nizom|Ishonchnoma|Shartnoma|Tomonlar|Устав|Положение|Доверенность|Договор|Стороны)\b/u;

@@ -806,6 +806,9 @@ textarea.inp{height:auto;min-height:96px;padding:10px 13px;resize:vertical;line-
 .ed-draft-f{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:13px}
 .ed-draft-c{list-style:none;padding:0;margin:0 0 12px;font-size:13.5px;display:grid;gap:6px}
 .ed-draft-c b{font-weight:600}
+.ed-draft-pv{font-size:12.5px;margin-top:8px;display:grid;gap:6px}
+.ed-draft-pv p{margin:0;display:flex;gap:6px;align-items:flex-start}
+.ed-draft-pv svg{width:14px;height:14px;flex:none;margin-top:2px}
 @media (max-width:820px){.ed-draft{margin:0 0 10px;border-radius:0}}
 
 /* ---------- Muharrir izohlari (D2): matndagi belgi och-ko'k (egasining qoidasi), yon panel ---------- */

@@ -44,6 +44,7 @@ const upload = multer({
 });
 
 const PDF_MAX_HTML = 400 * 1024;
+const PDF_MAX_QUEUE = 4; // PDF builds waiting for the worker, all accounts together
 
 // A download's name from the document's title. RFC 5987 does not allow ' ( ) * in filename*, so
 // encodeURIComponent alone left an apostrophe ("Oldi-sotdi shartnoma'si", o'zbek) and the browser fell back to
@@ -241,20 +242,30 @@ function mountEditorRoutes(app, { pool, requireAuth, requireSameOrigin, extractF
   }));
 
   // M2: a real PDF file (src/editor/pdf.js), the same everywhere, in place of the browser's print dialog.
-  // It is laid out in this process, so a very long document (about 100 pages and more) and a third build at
-  // the same time are refused; the page then opens the print dialog as before.
-  let pdfBuilds = 0;
+  // It is laid out in a worker thread (src/editor/pdf-pool.js), so a long document no longer stops every
+  // other request for a second (2026-12-14 audit, item 10). One build per account at a time and at most
+  // PDF_MAX_QUEUE waiting in all; a refused build makes the page open the print dialog as before.
+  const pdfBusy = new Set();
   app.get('/api/editor/docs/:id/export.pdf', requireAuth, guard(async (req, res) => {
     const d = await store.get(req.params.id, me(req));
     if (!d) return notFound(res);
     if (String(d.html || '').length > PDF_MAX_HTML) return res.status(413).json({ error: 'TOO_LARGE', message: "Hujjat PDF uchun juda katta. Word (.docx) sifatida yuklab oling yoki chop etish oynasidan saqlang." });
-    if (pdfBuilds >= 2) return res.status(503).json({ error: 'BUSY', message: "Hozir PDF tayyorlanmoqda, birozdan keyin qayta urinib ko'ring." });
-    const { htmlToPdf, PDF_MIME } = require('./pdf');
-    pdfBuilds++;
+    const who = String(me(req));
+    const { pdfPool } = require('./pdf-pool');
+    const { PDF_MIME } = require('./pdf');
+    const pool = pdfPool();
+    if (pdfBusy.has(who) || pool.size >= PDF_MAX_QUEUE) return res.status(503).json({ error: 'BUSY', message: "Hozir PDF tayyorlanmoqda, birozdan keyin qayta urinib ko'ring." });
+    pdfBusy.add(who);
     let buf;
     try {
-      buf = await htmlToPdf(d.html, { title: d.title, pageNumbers: true, lang: /[Ѐ-ӿ]/u.test(d.html) && !/[A-Za-z]{4}/u.test(d.html.replace(/<[^>]+>/gu, '')) ? 'ru' : 'uz' });
-    } finally { pdfBuilds--; }
+      buf = await pool.build(d.html, { title: d.title, pageNumbers: true, lang: /[Ѐ-ӿ]/u.test(d.html) && !/[A-Za-z]{4}/u.test(d.html.replace(/<[^>]+>/gu, '')) ? 'ru' : 'uz' });
+    } catch (e) {
+      if (e && (e.code === 'PDF_TIMEOUT' || e.code === 'PDF_FAILED')) {
+        console.warn('[EDITOR] pdf:', e.message);
+        return res.status(503).json({ error: 'PDF_FAILED', message: "PDF tayyorlab bo'lmadi. Word (.docx) sifatida yuklab oling yoki chop etish oynasidan saqlang." });
+      }
+      throw e;
+    } finally { pdfBusy.delete(who); }
     res.set('Content-Type', PDF_MIME);
     res.set('Content-Disposition', downloadName(d.title, 'pdf'));
     res.send(buf);
