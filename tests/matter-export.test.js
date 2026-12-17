@@ -11,7 +11,7 @@
 
 const assert = require('assert');
 const JSZip = require('jszip');
-const XLSX = require('xlsx');
+const { readXlsx } = require('../src/exports/xlsx');
 const { buildPptx } = require('../src/exports/pptx');
 const exp = require('../src/matters/export');
 
@@ -80,14 +80,14 @@ const R = {
     assert.strictEqual(exp.conclusion('**Tahlil**\n\nFK 333-modda.\n\n**Xulosa**\n\nAvval talabnoma yuboring.'), 'Avval talabnoma yuboring.');
   });
 
-  await test('xlsx: the matter, its items, one sheet per table / playbook; text only, never a formula', () => {
-    const wb = XLSX.read(exp.matterXlsx(M, R), { type: 'buffer' });
-    assert.deepStrictEqual(wb.SheetNames, ['Ish', 'Elementlar', 'Jadval 1', 'Playbook 2']);
-    const items = XLSX.utils.sheet_to_json(wb.Sheets.Elementlar, { header: 1 });
-    assert.strictEqual(items.length, 7);
-    const f = Object.values(wb.Sheets.Elementlar).filter(c => c && c.f);
-    assert.deepStrictEqual(f, [], 'no formulas');
-    assert.strictEqual(XLSX.utils.sheet_to_json(wb.Sheets['Jadval 1'], { header: 1 }).length, 13, 'the whole table');
+  await test('xlsx: the matter, its items, one sheet per table / playbook; text only, never a formula', async () => {
+    const buf = await exp.matterXlsx(M, R);
+    const wb = await readXlsx(buf);
+    assert.deepStrictEqual(wb.names, ['Ish', 'Elementlar', 'Jadval 1', 'Playbook 2']);
+    assert.strictEqual(wb.sheets.Elementlar.length, 7);
+    const zip = await JSZip.loadAsync(buf);
+    for (const p of Object.keys(zip.files).filter(n => /^xl\/worksheets\/.*\.xml$/u.test(n))) assert.ok(!/<f[ >]/u.test(await zip.file(p).async('string')), `no formulas in ${p}`);
+    assert.strictEqual(wb.sheets['Jadval 1'].length, 13, 'the whole table');
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);

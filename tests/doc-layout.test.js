@@ -72,7 +72,7 @@ const VALUES = {
     assert.strictEqual(plain(tables[0]), '2026 yil 30 sentyabr (kun, oy) Mirobod (hudud)');
     assert.strictEqual(plain(tables[1]), '1. ________ Xoliqov Jasur Baxtiyor o‘g‘li (imzo) 2. ________ Usmonova Madina Shavkat qizi (imzo)');
     assert.ok(/<tr>.*Xolislar:.*\(imzo\).*Xoliqov.*<\/tr><tr>.*\(imzo\).*Usmonova.*<\/tr>/.test(tables[2]));
-    assert.ok(/<tr>.*Jabrlanuvchi:.*______ \(imzo\).*Umidillayev N\.B\..*<\/tr><\/table>$/.test(tables[2]), 'the next role joins the same signature table');
+    assert.ok(/<tr>.*Jabrlanuvchi:.*______ \(imzo\).*Umidillayev N\.B\..*<\/tr><\/tbody><\/table>$/.test(tables[2]), 'the next role joins the same signature table');
     assert.ok(!/<p[^>]*>\s*\((imzo|kun, oy|hudud)\)\s*<\/p>\s*(?!<\/td>)/.test(laid.replace(/<td[\s\S]*?<\/td>/g, '')), 'no caption left on a line of its own');
   });
   await test('text with no captions is left exactly as it was', async () => {

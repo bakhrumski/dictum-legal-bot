@@ -38,7 +38,7 @@ test('code is removed: handlers in any quoting, svg, iframe srcdoc, img, javascr
 
 test('layout stays: headings, bold, lists, tables, alignment, lex.uz links, escaped text', () => {
   assert.strictEqual(clean('<h2>Xulosa</h2><p style="text-align:center;background:url(x)">Matn <b>qalin</b></p>'), '<h2>Xulosa</h2><p style="text-align:center">Matn <b>qalin</b></p>');
-  assert.strictEqual(clean('<table><tr><td colspan=2>1</td></tr></table>'), '<table><tr><td colspan="2">1</td></tr></table>');
+  assert.strictEqual(clean('<table><tr><td colspan=2>1</td></tr></table>'), '<table><tbody><tr><td colspan="2">1</td></tr></tbody></table>', 'parsed as a browser does: the row goes in a tbody');
   assert.strictEqual(clean('<ol><li>a</li></ol><a href="https://lex.uz/docs/-1">ok</a>'), '<ol><li>a</li></ol><a href="https://lex.uz/docs/-1" target="_blank" rel="noopener">ok</a>');
   assert.strictEqual(clean('<p>a &amp; b &lt;img onerror=x&gt;</p>'), '<p>a &amp; b &lt;img onerror=x&gt;</p>');
   assert.strictEqual(clean('<section><header>t</header><p>a</p></section>'), 't<p>a</p>', 'unknown tags unwrapped, text kept');

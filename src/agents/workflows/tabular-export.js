@@ -13,7 +13,7 @@
  * "=", "+", "-" or "@" is never read as a formula.
  */
 
-const XLSX = require('xlsx');
+const { writeXlsx } = require('../../exports/xlsx');
 
 const LIMITS = Object.freeze({ rows: 200, columns: 10, tagsPerRow: 8, tagChars: 40, cellChars: 2000 });
 
@@ -34,17 +34,12 @@ function normTags(input) {
 const STATUS = (row) => (row.status === 'ok' ? (row.excerpt ? "o'qildi (mos qismlar)" : "o'qildi") : 'xato');
 const CHECK = (cell) => (cell.notFound ? 'javob topilmadi' : (cell.verified ? 'iqtibos hujjatda bor' : 'iqtibos topilmadi'));
 
-const text = v => ({ t: 's', v: clean(v, LIMITS.cellChars) });
+// every cell text, never a formula
+const text = v => clean(v, LIMITS.cellChars);
+const sheetOf = (name, aoa, widths) => ({ name, rows: aoa.map(r => r.map(text)), widths, filter: true });
 
-function sheetOf(aoa, widths) {
-  const ws = XLSX.utils.aoa_to_sheet(aoa.map(r => r.map(text)));
-  ws['!cols'] = widths.map(wch => ({ wch }));
-  if (aoa.length > 1) ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: aoa.length - 1, c: aoa[0].length - 1 } }) };
-  return ws;
-}
-
-/** The workbook as a Buffer. columns: [{ id, label }], rows: the route's rows, tags: { docId: [..] }. */
-function buildWorkbook({ columns = [], rows = [], tags = {} } = {}) {
+/** The workbook as a Promise of a Buffer. columns: [{ id, label }], rows: the route's rows, tags: { docId: [..] }. */
+async function buildWorkbook({ columns = [], rows = [], tags = {} } = {}) {
   const cols = (Array.isArray(columns) ? columns : []).slice(0, LIMITS.columns).filter(c => c && /^c\d{1,2}$/u.test(String(c.id)));
   const list = (Array.isArray(rows) ? rows : []).slice(0, LIMITS.rows).filter(r => r && typeof r === 'object');
   const t = normTags(tags);
@@ -70,11 +65,11 @@ function buildWorkbook({ columns = [], rows = [], tags = {} } = {}) {
     ["\"o'qildi (mos qismlar)\" - uzun hujjatdan savollarga mos bandlar o'qildi, butun hujjat emas."],
     [`Tuzilgan: ${new Date().toISOString().slice(0, 10)} · JuristAI`]];
 
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, sheetOf(table, [5, 32, 22, 18, ...cols.map(() => 32)]), 'Jadval');
-  XLSX.utils.book_append_sheet(wb, sheetOf(quotes, [30, 30, 30, 60, 8, 20]), 'Iqtiboslar');
-  XLSX.utils.book_append_sheet(wb, sheetOf(note, [110]), 'Izoh');
-  return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx', compression: true });
+  return writeXlsx([
+    sheetOf('Jadval', table, [5, 32, 22, 18, ...cols.map(() => 32)]),
+    sheetOf('Iqtiboslar', quotes, [30, 30, 30, 60, 8, 20]),
+    sheetOf('Izoh', note, [110]),
+  ]);
 }
 
 module.exports = { buildWorkbook, normTags, LIMITS };

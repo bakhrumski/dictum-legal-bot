@@ -72,6 +72,8 @@ function markCommentRanges(docXml) {
     .replace(/<w:commentRangeEnd\b[^>]*?w:id="(\d+)"[^>]*\/>/gu, (_, id) => run('E', id));
 }
 
+const escText = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
 /** Markers -> anchors around every text piece in the range; each top-level comment gets its quote. */
 function applyCommentRanges(html, comments) {
   const byWid = new Map(comments.filter(c => !c.parentId).map(c => [c.wid, c]));
@@ -86,7 +88,8 @@ function applyCommentRanges(html, comments) {
     for (let i = 0; i < parts.length; i += 3) {
       const seg = parts[i];
       if (seg) {
-        let piece = seg;
+        // a text node's data is decoded text (cheerio 1.x): escaped before it goes back as markup
+        let piece = escText(seg);
         for (const c of [...active].reverse()) { piece = `<span data-comment="${c.id}">${piece}</span>`; c.quote = (c.quote || '') + seg; }
         out += piece;
       }
