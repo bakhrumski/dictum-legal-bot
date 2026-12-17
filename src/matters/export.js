@@ -11,7 +11,7 @@
  *   GET /api/matters/:id/export?format=pptx|xlsx   (mounted in routes.js)
  */
 
-const XLSX = require('xlsx');
+const { writeXlsx } = require('../exports/xlsx');
 const { buildPptx } = require('../exports/pptx');
 
 const WF = Object.freeze({ claim_draft: "Da'vo arizasi loyihasi", tabular_review: 'Jadvalli tahlil', playbook_review: 'Playbook tekshiruvi', planned: 'Agent topshirig‘i' });
@@ -86,19 +86,16 @@ async function matterPptx(m, results) {
   return buildPptx({ title: m.title, slides: slidesOf(m, results), footer: m.title });
 }
 
-const text = v => ({ t: 's', v: String(v == null ? '' : v).slice(0, 2000) });
-function sheet(aoa, widths) {
-  const ws = XLSX.utils.aoa_to_sheet(aoa.map(r => r.map(text)));
-  ws['!cols'] = widths.map(wch => ({ wch }));
-  return ws;
-}
+const text = v => String(v == null ? '' : v).slice(0, 2000);
+const sheet = (aoa, widths) => ({ rows: aoa.map(r => r.map(text)), widths });
 
 /** One workbook: the matter, its items, its notes, and one sheet per table / playbook result. Every cell text, never a formula. */
-function matterXlsx(m, results) {
-  const wb = XLSX.utils.book_new();
+async function matterXlsx(m, results) {
+  const wb = [];
+  const add = (s, name) => wb.push(Object.assign(s, { name }));
   const items = m.items || [];
-  XLSX.utils.book_append_sheet(wb, sheet([['Ish', m.title], ['Holat', m.status === 'closed' ? 'Yopilgan' : 'Ochiq'], ['Qisqacha', m.summary || ''], ['Yangilangan', day(m.updatedAt)], ['Elementlar', String(items.length)]], [16, 90]), 'Ish');
-  XLSX.utils.book_append_sheet(wb, sheet([['Turi', 'Nomi', 'Sana', 'Holat'], ...items.map(i => [KIND[i.kind] || i.kind, i.kind === 'note' ? (i.note || '') : (i.title || ''), day(i.createdAt), i.kind === 'agent_run' ? (WF[i.workflow] || i.workflow || '') : (i.available === false ? 'mavjud emas' : '')])], [16, 70, 12, 22]), 'Elementlar');
+  add(sheet([['Ish', m.title], ['Holat', m.status === 'closed' ? 'Yopilgan' : 'Ochiq'], ['Qisqacha', m.summary || ''], ['Yangilangan', day(m.updatedAt)], ['Elementlar', String(items.length)]], [16, 90]), 'Ish');
+  add(sheet([['Turi', 'Nomi', 'Sana', 'Holat'], ...items.map(i => [KIND[i.kind] || i.kind, i.kind === 'note' ? (i.note || '') : (i.title || ''), day(i.createdAt), i.kind === 'agent_run' ? (WF[i.workflow] || i.workflow || '') : (i.available === false ? 'mavjud emas' : '')])], [16, 70, 12, 22]), 'Elementlar');
   let n = 0;
   for (const it of items.filter(i => i.kind === 'agent_run')) {
     const r = results[it.ref];
@@ -106,12 +103,12 @@ function matterXlsx(m, results) {
     const b = r.body || {};
     if (r.workflow === 'tabular_review' && Array.isArray(b.rows)) {
       const cols = b.columns || [];
-      XLSX.utils.book_append_sheet(wb, sheet([['Hujjat', ...cols.map(c => c.label)], ...b.rows.map(row => [row.name, ...cols.map(c => { const x = row.cells && row.cells[c.id]; return row.status !== 'ok' ? 'xato' : (x ? (x.notFound ? 'Topilmadi' : x.answer) : ''); })])], [32, ...cols.map(() => 30)]), `Jadval ${++n}`);
+      add(sheet([['Hujjat', ...cols.map(c => c.label)], ...b.rows.map(row => [row.name, ...cols.map(c => { const x = row.cells && row.cells[c.id]; return row.status !== 'ok' ? 'xato' : (x ? (x.notFound ? 'Topilmadi' : x.answer) : ''); })])], [32, ...cols.map(() => 30)]), `Jadval ${++n}`);
     } else if (r.workflow === 'playbook_review' && Array.isArray(b.results)) {
-      XLSX.utils.book_append_sheet(wb, sheet([['Qoida', 'Holat', 'Izoh', 'Shartnomadan', 'Taklif'], ...b.results.map(x => [(x.rule && x.rule.title) || '', PB[x.status] || x.status, x.note || '', x.quote || '', x.suggestion || ''])], [28, 14, 40, 50, 50]), `Playbook ${++n}`);
+      add(sheet([['Qoida', 'Holat', 'Izoh', 'Shartnomadan', 'Taklif'], ...b.results.map(x => [(x.rule && x.rule.title) || '', PB[x.status] || x.status, x.note || '', x.quote || '', x.suggestion || ''])], [28, 14, 40, 50, 50]), `Playbook ${++n}`);
     }
   }
-  return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx', compression: true });
+  return writeXlsx(wb);
 }
 
 module.exports = { matterPptx, matterXlsx, slidesOf, conclusion };

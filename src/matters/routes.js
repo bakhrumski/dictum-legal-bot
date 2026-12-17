@@ -59,7 +59,7 @@ function mountMatterRoutes(app, { requireAuth, requireSameOrigin, pool, resolveE
     if (!m) return notFound(res);
     const results = (await store.results(req.params.id, me(req))) || {};
     const exp = require('./export');
-    const buf = format === 'pptx' ? await exp.matterPptx(m, results) : exp.matterXlsx(m, results);
+    const buf = format === 'pptx' ? await exp.matterPptx(m, results) : await exp.matterXlsx(m, results);
     const name = `ish-${new Date().toISOString().slice(0, 10)}.${format}`;
     res.set({
       'Content-Type': format === 'pptx' ? 'application/vnd.openxmlformats-officedocument.presentationml.presentation' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
