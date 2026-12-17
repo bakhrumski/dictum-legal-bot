@@ -18,7 +18,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const express = require('express');
-const XLSX = require('xlsx');
+const { readXlsx } = require('../src/exports/xlsx');
 const runner = require('../scripts/answer-eval');
 const sheet = require('../scripts/eval-review-sheet');
 const { scoreRun, summarize, compare, langOf, articleRe } = require('../scripts/lib/answer-eval-score');
@@ -150,16 +150,17 @@ const by = s => Object.fromEntries(s.checks.map(c => [c.id, c.result]));
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  await test("the lawyer's sheet: out and back changes nothing; a filled row is applied; a confirmation without a name or the right answer stays unreviewed", () => {
+  await test("the lawyer's sheet: out and back changes nothing; a filled row is applied; a confirmation without a name or the right answer stays unreviewed", async () => {
     for (const set of ['answer', 'agent']) {
-      const wb = sheet.toSheet(set);
-      const rows = XLSX.utils.sheet_to_json(wb.Sheets.Savollar, { header: 1, raw: false, defval: '' });
+      const wb = await readXlsx(await sheet.toSheet(set));          // out to a real .xlsx and back
+      assert.deepStrictEqual(wb.names, ['Savollar', "Yo'riqnoma"]);
+      const rows = wb.sheets.Savollar;
       assert.deepStrictEqual(rows[0], sheet.COLS);
       const back = sheet.applyRows(set, rows);
       assert.deepStrictEqual([back.changes, back.errors], [[], []], set);
       assert.deepStrictEqual(back.data, JSON.parse(fs.readFileSync(sheet.SETS[set].file, 'utf8')), set);
     }
-    const rows = XLSX.utils.sheet_to_json(sheet.toSheet('answer').Sheets.Savollar, { header: 1, raw: false, defval: '' });
+    const rows = sheet.toRows('answer');
     const i = rows.findIndex(r => r[0] === 'M01'), j = rows.findIndex(r => r[0] === 'O01'), k = rows.findIndex(r => r[0] === 'F01');
     rows[i][3] = 'Mehnat kodeksi\nYangi nizom'; rows[i][4] = '161, 164-modda'; rows[i][5] = 'sud\nmehnat inspeksiya'; rows[i][7] = 'Buyruq nusxasi talab qilinadi, keyin sud.'; rows[i][8] = 'Ha'; rows[i][9] = 'A. Yurist'; rows[i][10] = '2026-11-12';
     rows[j][8] = 'ha'; rows[j][7] = 'Sud orqali.';                 // no name

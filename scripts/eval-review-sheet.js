@@ -18,7 +18,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const XLSX = require('xlsx');
+const { writeXlsx, readXlsx } = require('../src/exports/xlsx');
 
 const SETS = {
   answer: { file: path.join(__dirname, '../docs/quality/answer-eval/cases.json'), text: 'question', needsGold: true },
@@ -41,19 +41,20 @@ const HELP = [
 const lines = v => String(v == null ? '' : v).split(/\r?\n/u).map(s => s.trim()).filter(Boolean);
 const yes = v => /^(ha|ҳа|да|yes|\+|1|true)$/iu.test(String(v == null ? '' : v).trim());
 
-function toSheet(set) {
+/** The sheet's rows: the header, then one row per case, every cell a string. */
+function toRows(set) {
   const S = SETS[set];
   const data = JSON.parse(fs.readFileSync(S.file, 'utf8'));
-  const rows = [COLS].concat(data.cases.map(c => [c.id, c.topic || '', c[S.text] || '', (c.expect.acts || []).map(a => a.label).join('\n'), (c.expect.articles || []).join(', '),
-    (c.expect.mustSay || []).join('\n'), (c.expect.mustNotSay || []).join('\n'), c.gold || '', c.reviewed ? 'ha' : '', c.reviewer || '', c.reviewedAt || '', c.reviewNote || '']));
-  const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.aoa_to_sheet(rows);
-  // every cell is text: a lawyer's "1." or "=..." is words, never a number or a formula
-  for (const k of Object.keys(ws)) if (k[0] !== '!') { ws[k].t = 's'; ws[k].v = String(ws[k].v == null ? '' : ws[k].v); delete ws[k].f; }
-  ws['!cols'] = [6, 14, 60, 34, 16, 34, 30, 60, 12, 20, 14, 30].map(wch => ({ wch }));
-  XLSX.utils.book_append_sheet(wb, ws, 'Savollar');
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(HELP), "Yo'riqnoma");
-  return wb;
+  return [COLS].concat(data.cases.map(c => [c.id, c.topic || '', c[S.text] || '', (c.expect.acts || []).map(a => a.label).join('\n'), (c.expect.articles || []).join(', '),
+    (c.expect.mustSay || []).join('\n'), (c.expect.mustNotSay || []).join('\n'), c.gold || '', c.reviewed ? 'ha' : '', c.reviewer || '', c.reviewedAt || '', c.reviewNote || ''].map(v => String(v == null ? '' : v))));
+}
+
+/** The workbook as a Buffer. Every cell is text: a lawyer's "1." or "=..." is words, never a number or a formula. */
+function toSheet(set) {
+  return writeXlsx([
+    { name: 'Savollar', rows: toRows(set), widths: [6, 14, 60, 34, 16, 34, 30, 60, 12, 20, 14, 30] },
+    { name: "Yo'riqnoma", rows: HELP },
+  ]);
 }
 
 /** The sheet's rows over the set's cases. Returns { data, changes: [{ id, what: [...] }], errors: [...] }. */
@@ -107,13 +108,12 @@ function applyRows(set, rows, today = new Date().toISOString().slice(0, 10)) {
   return { data, changes, errors };
 }
 
-function readRows(file) {
-  const wb = XLSX.readFile(file, { cellFormula: false });
-  const ws = wb.Sheets.Savollar || wb.Sheets[wb.SheetNames[0]];
-  return XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
+async function readRows(file) {
+  const wb = await readXlsx(fs.readFileSync(file));
+  return wb.sheets.Savollar || wb.sheets[wb.names[0]] || [];
 }
 
-function main(argv = process.argv.slice(2)) {
+async function main(argv = process.argv.slice(2)) {
   const a = { set: null, out: null, apply: null, write: false };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--set') a.set = argv[++i];
@@ -122,8 +122,8 @@ function main(argv = process.argv.slice(2)) {
     else if (argv[i] === '--write') a.write = true;
   }
   if (!SETS[a.set] || (!a.out && !a.apply)) { console.error('usage: --set answer|agent (--out <file.xlsx> | --apply <file.xlsx> [--write])'); return 2; }
-  if (a.out) { XLSX.writeFile(toSheet(a.set), a.out); console.log(`written: ${a.out}`); return 0; }
-  const { data, changes, errors } = applyRows(a.set, readRows(a.apply));
+  if (a.out) { fs.writeFileSync(a.out, await toSheet(a.set)); console.log(`written: ${a.out}`); return 0; }
+  const { data, changes, errors } = applyRows(a.set, await readRows(a.apply));
   // the result must still be a file the runner accepts
   const check = a.set === 'answer' ? require('./answer-eval').checkCases : null;
   try { if (check) check(data.cases); } catch (e) { errors.push(`fayl yaroqsiz bo'lib qoladi: ${e.message}`); }
@@ -133,6 +133,6 @@ function main(argv = process.argv.slice(2)) {
   return fatal ? 1 : 0;
 }
 
-if (require.main === module) process.exit(main());
+if (require.main === module) main().then(code => process.exit(code), (e) => { console.error(e.message); process.exit(1); });
 
-module.exports = { toSheet, applyRows, readRows, COLS, SETS };
+module.exports = { toRows, toSheet, applyRows, readRows, COLS, SETS };

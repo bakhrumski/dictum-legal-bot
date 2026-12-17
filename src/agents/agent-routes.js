@@ -364,13 +364,13 @@ function mountTabularRoute(app, { requireAuth, requireSameOrigin, callAI, ledger
   const svc = tabularService({ callAI, ledger, pool, budget });
   app.post('/api/agent/tabular-review', requireSameOrigin, requireAuth, serve(svc, runs));
   // the table the person has, as an Excel file (no AI, nothing stored)
-  app.post('/api/agent/tabular-review/export', requireSameOrigin, requireAuth, (req, res) => {
+  app.post('/api/agent/tabular-review/export', requireSameOrigin, requireAuth, async (req, res) => {
     const b = req.body || {};
     if (!Array.isArray(b.rows) || !b.rows.length || !Array.isArray(b.columns) || !b.columns.length) {
       return res.status(400).json({ error: 'invalid', message: "Eksport uchun jadval bo'sh" });
     }
     try {
-      const buf = tabularExport.buildWorkbook({ columns: b.columns, rows: b.rows, tags: b.tags });
+      const buf = await tabularExport.buildWorkbook({ columns: b.columns, rows: b.rows, tags: b.tags });
       res.set({ 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="jadval-${new Date().toISOString().slice(0, 10)}.xlsx"`, 'Cache-Control': 'no-store' });
       res.send(buf);
     } catch (e) {

@@ -3619,7 +3619,7 @@ app.post('/api/unassign-student', requireMasterAdmin, async (req, res) => {
 // Export to Excel
 app.get('/api/export-excel', requireMasterAdmin, async (req, res) => {
   try {
-    const XLSX = require('xlsx');
+    const { writeXlsx, objectRows } = require('../exports/xlsx');
     
     const result = await pool.query(`
       SELECT
@@ -3663,29 +3663,13 @@ app.get('/api/export-excel', requireMasterAdmin, async (req, res) => {
       'Javob berilgan': row.answered_at ? new Date(row.answered_at).toLocaleString('uz-UZ') : ''
     }));
     
-    // Create workbook
-    const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.json_to_sheet(excelData);
-    
-    // Set column widths
-    ws['!cols'] = [
-      { wch: 5 },  // ID
-      { wch: 20 }, // Username
-      { wch: 25 }, // Ism
-      { wch: 20 }, // Yo'nalish
-      { wch: 50 }, // Murojaat
-      { wch: 15 }, // Turi
-      { wch: 15 }, // Status
-      { wch: 50 }, // Javob
-      { wch: 20 }, // Javob berdi
-      { wch: 20 }, // Yaratilgan
-      { wch: 20 }  // Javob berilgan
-    ];
-    
-    XLSX.utils.book_append_sheet(wb, ws, 'Murojaatlar');
-    
-    // Generate buffer
-    const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+    // One sheet, a header row from the column names; text cells are text, never formulas
+    const buffer = await writeXlsx([{
+      name: 'Murojaatlar',
+      rows: objectRows(excelData),
+      // ID, Username, Ism, Yo'nalish, Murojaat, Turi, Status, Javob, Javob berdi, Yaratilgan, Javob berilgan
+      widths: [5, 20, 25, 20, 50, 15, 15, 50, 20, 20, 20],
+    }]);
     
     // Send file
     const filename = `dictum_murojaatlar_${new Date().toISOString().split('T')[0]}.xlsx`;

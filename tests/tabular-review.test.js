@@ -181,22 +181,25 @@ function stubAI({ failFor = null } = {}) {
     assert.strictEqual(res.code, 404, "another account's scan is not found");
   });
 
-  await test('Excel: a Jadval, Iqtiboslar and Izoh sheet; tags in their column; a cell starting with "=" stays text', () => {
-    const XLSX = require('xlsx');
+  await test('Excel: a Jadval, Iqtiboslar and Izoh sheet; tags in their column; a cell starting with "=" stays text', async () => {
+    const JSZip = require('jszip');
+    const { readXlsx } = require('../src/exports/xlsx');
     const ex = require('../src/agents/workflows/tabular-export');
     const rows = [
       { docId: 'd1', name: 'A.pdf', status: 'ok', excerpt: true, cells: { c1: { answer: '=HYPERLINK("x")', quote: "Shartnoma summasi 120 000 000 so'm.", verified: true, page: 2 }, c2: { answer: 'Topilmadi', quote: '', notFound: true } } },
       { docId: 'd2', name: 'B.docx', status: 'failed', error: 'provider down' },
     ];
-    const buf = ex.buildWorkbook({ columns: [{ id: 'c1', label: 'Summa' }, { id: 'c2', label: 'Sud' }], rows, tags: { d1: ['muhim', 'muhim', ' '], bad: ['x'] } });
-    const wb = XLSX.read(buf, { type: 'buffer' });
-    assert.deepStrictEqual(wb.SheetNames, ['Jadval', 'Iqtiboslar', 'Izoh']);
-    const t = XLSX.utils.sheet_to_json(wb.Sheets.Jadval, { header: 1 });
+    const buf = await ex.buildWorkbook({ columns: [{ id: 'c1', label: 'Summa' }, { id: 'c2', label: 'Sud' }], rows, tags: { d1: ['muhim', 'muhim', ' '], bad: ['x'] } });
+    const wb = await readXlsx(buf);
+    assert.deepStrictEqual(wb.names, ['Jadval', 'Iqtiboslar', 'Izoh']);
+    const t = wb.sheets.Jadval;
     assert.deepStrictEqual(t[0], ['№', 'Hujjat', 'Teglar', 'Holat', 'Summa', 'Sud']);
     assert.deepStrictEqual(t[1].slice(1, 5), ['A.pdf', 'muhim', "o'qildi (mos qismlar)", '=HYPERLINK("x")']);
-    assert.strictEqual(wb.Sheets.Jadval.E2.f, undefined, 'not a formula');
+    const s1 = await (await JSZip.loadAsync(buf)).file('xl/worksheets/sheet1.xml').async('string');
+    assert.ok(!/<f[ >]/u.test(s1), 'not a formula');
+    assert.ok(s1.includes('<c r="E2" t="inlineStr">'), 'E2 is text');
     assert.match(t[2][3], /xato/u);
-    const q = XLSX.utils.sheet_to_json(wb.Sheets.Iqtiboslar, { header: 1 });
+    const q = wb.sheets.Iqtiboslar;
     assert.strictEqual(q.length, 2, 'the "Topilmadi" cell has no quote row');
     assert.deepStrictEqual(q[1].slice(4), ['2', 'iqtibos hujjatda bor']);
     assert.deepStrictEqual(ex.normTags({ d1: ['a', 'a', 'b'], d2: 'x', x9: ['y'], d3: Array.from({ length: 12 }, (_, i) => `t${i}`) }), { d1: ['a', 'b'], d3: ['t0', 't1', 't2', 't3', 't4', 't5', 't6', 't7'] });

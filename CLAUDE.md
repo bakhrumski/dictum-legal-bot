@@ -1485,6 +1485,14 @@ Known state of the suites (Sept 2026):
   the linked agent results via `store.results`, read with the matter's own
   access), no AI, no unit; the deck ends with "AI material, not a final
   opinion"; xlsx cells are text, never formulas.
+  Excel files (2026-12-17, audit: package majors): the npm package `xlsx` was
+  removed (its npm releases stopped at a version with open advisories, and
+  exceljs brings its own). `src/exports/xlsx.js` writes and reads .xlsx on
+  jszip: `writeXlsx` gives inline-string or number cells only (never a
+  formula, so "=HYPERLINK(..)" stays words), widths and a header filter;
+  `readXlsx` returns rows of strings. Used by the matter export, the
+  tabular-review export, /api/export-excel and scripts/eval-review-sheet.js.
+  `tests/xlsx-export.test.js`.
   Spoken commands are checked (2026-10-28, owner: "Pudratchi" was heard as
   "Qudratxo'ja" and a matter opened under that name): the app's 🎙 puts the
   text in the box and never runs it; in Telegram a spoken "yangi ish" /
