@@ -121,6 +121,13 @@ Known state of the suites (Sept 2026):
 
 - `src/api/server.js` — Express app and most routes.
 - `src/bot/` — Telegram bot. `src/agents/` — agent flows.
+  Both bots talk to Telegram through `src/bot/telegram-client.js` (2026-12-17):
+  node-telegram-bot-api 2.x is a rewrite with no 0.x API, so this file keeps
+  the 0.x calls the code makes (sendMessage(chatId, text, opts), onText,
+  processUpdate, startPolling, getFileLink, sendDocument(chatId, file, opts,
+  fileOpts), ...) on 2.x's `Api` and `longPoll`, and keeps 0.x's error shape
+  ("ETELEGRAM: 400 Bad Request: ..."). Add a missing 0.x method there, never
+  require 'node-telegram-bot-api' elsewhere. `tests/telegram-client.test.js`.
 - `src/rag/` — legal corpus ingest and hybrid search (lex.uz).
   `src/rag/legal-claim-guard.js` checks every legal answer (Telegram, web
   chat, Workspace) before it is sent: a term, amount, percentage or rate

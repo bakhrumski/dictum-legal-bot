@@ -2,7 +2,7 @@
 if (!process.env.TELEGRAM_BOT_TOKEN) {
   require('dotenv').config();
 }
-const TelegramBot = require('node-telegram-bot-api');
+const TelegramBot = require('./telegram-client'); // node-telegram-bot-api 2.x behind the 0.x calls this code makes
 const bcrypt = require('bcryptjs');
 const { pool } = require('../database/db');
 const fs = require('fs');

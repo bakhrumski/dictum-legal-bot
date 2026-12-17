@@ -83,7 +83,7 @@ function stub(modulePath, exports) {
   const resolved = require.resolve(modulePath);
   require.cache[resolved] = { id: resolved, filename: resolved, loaded: true, exports };
 }
-stub('node-telegram-bot-api', FakeBot);
+stub(path.join(__dirname, '../src/bot/telegram-client'), FakeBot);
 stub(path.join(__dirname, '../src/database/db'), { pool });
 stub(path.join(__dirname, '../src/services/telegram-economy'), economy);
 stub(path.join(__dirname, '../src/agents/telegram-agent'), agent);
