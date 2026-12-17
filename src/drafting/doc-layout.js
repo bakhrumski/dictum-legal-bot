@@ -176,6 +176,9 @@ function trimOverlap(before, value, after) {
   return v;
 }
 
+// text into markup as it is (no line breaks added): & < > escaped
+const escText = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
 function escHtml(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
 }
@@ -247,7 +250,7 @@ const CELL_CAPTION = 'font-size:9pt;text-align:center;margin:0';
 const cellP = (html, align) => `<p style="margin:0;text-align:${align}">${html}</p>`;
 
 function unitCell(lineHtml, caption, width) {
-  return `<td style="vertical-align:top;width:${width}%">${cellP(lineHtml, 'center')}<p class="jai-cap" style="${CELL_CAPTION}"><span style="font-size:9pt">${caption}</span></p></td>`;
+  return `<td style="vertical-align:top;width:${width}%">${cellP(lineHtml, 'center')}<p class="jai-cap" style="${CELL_CAPTION}"><span style="font-size:9pt">${escText(caption)}</span></p></td>`;
 }
 
 const DATE_CAPTION = /\b(kun|oy|yil|sana|кун|ой|йил|сана|дата|число|день|месяц|год)\b/iu;
@@ -271,7 +274,8 @@ function layoutCaptions(html) {
     const cap = t != null ? captionText(t) : null;
     return { el, t, cap, line: t != null && !cap && isShortLine(t) };
   });
-  const html0 = n => (n.type === 'text' ? n.data : $.html(n));
+  // a text node's data is decoded text (cheerio 1.x), so it is escaped back
+  const html0 = n => (n.type === 'text' ? escText(n.data) : $.html(n));
 
   const out = []; // { html, unit?: cell html, role?: true }
   let i = 0;
@@ -305,7 +309,7 @@ function layoutCaptions(html) {
           const gap = chosen.length === 2 && !sign;
           const cells = chosen.map((l, j) => unitCell($(l.el).html(), caps[j].cap, gap ? 40 : Math.floor(100 / chosen.length)));
           if (gap) cells.splice(1, 0, '<td style="width:20%"></td>');
-          out.push({ html: `<table class="jai-sign" style="width:100%;border:0"><tr>${cells.join('')}</tr></table>` });
+          out.push({ html: `<table class="jai-sign" style="width:100%;border:0"><tbody><tr>${cells.join('')}</tr></tbody></table>` });
         }
         i += k + m;
         continue;
@@ -326,7 +330,7 @@ function layoutCaptions(html) {
       const rows = [];
       let j = i;
       while (info[j] && info[j].cap && isSignCaption(info[j].cap) && info[j + 1] && info[j + 1].line) {
-        rows.push(`<tr><td style="vertical-align:top;width:45%">${cellP(role, 'left')}</td><td style="vertical-align:top;width:20%">${cellP(info[j].cap, 'center')}</td><td style="vertical-align:top;width:35%">${cellP($(info[j + 1].el).html(), 'right')}</td></tr>`);
+        rows.push(`<tr><td style="vertical-align:top;width:45%">${cellP(role, 'left')}</td><td style="vertical-align:top;width:20%">${cellP(escText(info[j].cap), 'center')}</td><td style="vertical-align:top;width:35%">${cellP($(info[j + 1].el).html(), 'right')}</td></tr>`);
         role = '';
         j += 2;
         // the next signer's role: a short line, then (imzo), then a name
@@ -337,7 +341,7 @@ function layoutCaptions(html) {
           j += 1;
         }
       }
-      out.push({ html: `<table class="jai-sign" style="width:100%;border:0">${rows.join('')}</table>` });
+      out.push({ html: `<table class="jai-sign" style="width:100%;border:0"><tbody>${rows.join('')}</tbody></table>` });
       i = j;
       continue;
     }
@@ -351,10 +355,10 @@ function layoutCaptions(html) {
     if (!o.unit) { merged.push(o.html); continue; }
     const n = out[j + 1];
     if (n && n.unit) {
-      merged.push(`<table class="jai-sign" style="width:100%;border:0"><tr>${unitCell(o.unit[0], o.unit[1], 40)}<td style="width:20%"></td>${unitCell(n.unit[0], n.unit[1], 40)}</tr></table>`);
+      merged.push(`<table class="jai-sign" style="width:100%;border:0"><tbody><tr>${unitCell(o.unit[0], o.unit[1], 40)}<td style="width:20%"></td>${unitCell(n.unit[0], n.unit[1], 40)}</tr></tbody></table>`);
       j++;
     } else {
-      merged.push(`<table class="jai-sign" style="width:100%;border:0"><tr>${unitCell(o.unit[0], o.unit[1], 40)}<td style="width:60%"></td></tr></table>`);
+      merged.push(`<table class="jai-sign" style="width:100%;border:0"><tbody><tr>${unitCell(o.unit[0], o.unit[1], 40)}<td style="width:60%"></td></tr></tbody></table>`);
     }
   }
   $root.html(merged.join(''));

@@ -23,7 +23,9 @@ const RENAME = { b: 'strong', i: 'em', strike: 's', del: 's', h5: 'h4', h6: 'h4'
 // U5a: the tags the editor writes line spacing and indent on
 const LINE_TAGS = new Set(['p', 'h1', 'h2', 'h3', 'h4']);
 const COLOR = /^(#[0-9a-f]{3,8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*(0|1|0?\.\d+)\s*)?\))$/iu;
-const FONT = /^[\p{L}\p{N} ,'"-]{1,80}$/u;
+// a font list: each name bare or wholly in quotes (a stray quote drops it; cheerio 1.x gives decoded attributes)
+const FONT_NAME = String.raw`\s*(?:[\p{L}\p{N} -]+|'[\p{L}\p{N} -]+'|"[\p{L}\p{N} -]+")\s*`;
+const FONT = new RegExp(`^(?=.{1,80}$)${FONT_NAME}(?:,${FONT_NAME})*$`, 'u');
 const SIZE = /^\d{1,2}(\.\d)?(px|pt)$/u;
 
 /** The inline style the editor writes, kept property by property; anything else dropped. */
