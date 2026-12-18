@@ -203,6 +203,7 @@ class TelegramClient extends EventEmitter {
 
   getChat(chatId, opts = {}) { return this._call('getChat', { ...opts, chat_id: chatId }); }
   getChatMember(chatId, userId, opts = {}) { return this._call('getChatMember', { ...opts, chat_id: chatId, user_id: userId }); }
+  getChatMemberCount(chatId, opts = {}) { return this._call('getChatMemberCount', { ...opts, chat_id: chatId }); }
 
   sendDocument(chatId, doc, opts, fileOpts) { return this._send('sendDocument', 'document', chatId, doc, opts, fileOpts); }
   sendPhoto(chatId, photo, opts, fileOpts) { return this._send('sendPhoto', 'photo', chatId, photo, opts, fileOpts); }

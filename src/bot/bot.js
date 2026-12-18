@@ -681,6 +681,45 @@ async function sendPublicStats(chatId) {
   await bot.sendMessage(chatId, formatPublicStats(stats), { parse_mode: 'Markdown' });
 }
 
+// /stats and the Statistika button: a master in a private chat gets the full picture
+// (src/services/bot-insights.js - answered / failed questions, 👍 / 👎, the bot's AI cost,
+// the channel), everyone else the public counts above.
+async function sendStats(chatId, msgOrQuery) {
+  const chat = msgOrQuery.message ? msgOrQuery.message.chat : msgOrQuery.chat;
+  const account = chat && chat.type === 'private'
+    ? await getLinkedAccount(pool, chatId, privateSenderId(msgOrQuery)).catch(() => null) : null;
+  if (!account || !isMasterRole(account.role)) return sendPublicStats(chatId);
+  const insights = require('../services/bot-insights');
+  const users = await telegramEconomy.getTelegramUserStats();
+  let channelCount = null;
+  if (REQUIRED_CHANNEL && REQUIRED_CHANNEL.trim()) {
+    channelCount = await bot.getChatMemberCount(REQUIRED_CHANNEL).catch(() => null);
+    // this month's people whose membership was not seen in the last day are checked now (at most 60)
+    const ids = await insights.staleActiveMembers(pool, { limit: 60 }).catch(() => []);
+    if (ids.length) await insights.refreshMembership(pool, ids, checkChannelMembership).catch(() => {});
+  }
+  const rep = await insights.report(pool, { users, channelCount: Number.isInteger(channelCount) ? channelCount : null });
+  await bot.sendMessage(chatId, insights.formatReport(rep, { channel: REQUIRED_CHANNEL }), { parse_mode: 'HTML', disable_web_page_preview: true });
+}
+
+// 👍 / 👎 under each AI answer (owner, 2026-12-18): one row, kept apart from the next-step buttons
+function answerRatingRow(ru) {
+  return [
+    { text: ru ? '👍 Полезно' : '👍 Foydali', callback_data: 'afy' },
+    { text: ru ? '👎 Неверно / неполно' : "👎 Noto'g'ri / to'liq emas", callback_data: 'afb' },
+  ];
+}
+
+// after a 👍 / 👎 press: the vote is counted once per answer, and only the rating row leaves the message
+async function recordAnswerVote(callbackQuery, helpful) {
+  const message = callbackQuery.message || {};
+  await require('../services/bot-insights').recordVote(pool, { chatId: message.chat && message.chat.id, messageId: message.message_id, helpful })
+    .catch(e => console.warn('[BOT] answer vote not saved:', e.message));
+  const rows = ((message.reply_markup && message.reply_markup.inline_keyboard) || [])
+    .filter(row => !row.some(b => b && (b.callback_data === 'afy' || b.callback_data === 'afb')));
+  await bot.editMessageReplyMarkup({ inline_keyboard: rows }, { chat_id: message.chat && message.chat.id, message_id: message.message_id }).catch(() => {});
+}
+
 function agentActionKeyboard(agentResult) {
   if (!agentResult) return null;
   if (agentResult.action === 'answered' && agentResult.meta && Array.isArray(agentResult.meta.nextActions)) {
@@ -690,6 +729,7 @@ function agentActionKeyboard(agentResult) {
     }]));
     // the last Sinov question was just answered: the question pack too
     if (agentResult.meta.trialSpent || agentResult.meta.packOffer) rows.push(paidAnswerKeyboard().inline_keyboard[0]);
+    rows.push(answerRatingRow(agentResult.meta.lang === 'ru'));
     return { inline_keyboard: rows };
   }
   if (agentResult.action === 'quota_exceeded') return paidAnswerKeyboard();
@@ -738,8 +778,7 @@ function agentActionKeyboard(agentResult) {
   }
   // X5 (Q9): "this answer is wrong / incomplete" under a legal answer - one tap, read by a lawyer in Boshqaruv -> Sifat
   if (agentResult.action === 'answered') {
-    const ru = agentResult.meta && agentResult.meta.lang === 'ru';
-    return { inline_keyboard: [[{ text: ru ? '👎 Ответ неверный или неполный' : "👎 Javob noto'g'ri yoki to'liq emas", callback_data: 'afb' }]] };
+    return { inline_keyboard: [answerRatingRow(agentResult.meta && agentResult.meta.lang === 'ru')] };
   }
   if (agentResult.action === 'attorney_intake_started') return attorneyFieldKeyboard();
   if (agentResult.action === 'document_intake_started') return documentTypeKeyboard();
@@ -810,7 +849,18 @@ async function checkChannelMembership(userId) {
 
 // the free daily question (B1, src/rag/free-daily.js) is for the channel's members: it reads membership here,
 // whether or not the gate itself (TELEGRAM_CHANNEL_GATE_ENABLED) stops non-members from asking
-require('../rag/free-daily').setMembershipCheck(checkChannelMembership, { channel: REQUIRED_CHANNEL });
+// The same check, and what it saw is kept for the master's /stats (src/services/bot-insights.js): the id and
+// yes / no only, written in the background so it never holds up the answer. "Could not check" is not kept.
+async function checkAndKeepMembership(userId) {
+  const result = await checkChannelMembership(userId);
+  if (result && result.status !== 'gate_off' && typeof result.member === 'boolean') {
+    require('../services/bot-insights').recordMembership(pool, { telegramUserId: userId, member: result.member })
+      .catch(e => console.warn('[Channel gate] membership not saved:', e.message));
+  }
+  return result;
+}
+
+require('../rag/free-daily').setMembershipCheck(checkAndKeepMembership, { channel: REQUIRED_CHANNEL });
 
 // true when the user may pass: a member, or the check failed and the gate is open on errors
 async function isChannelMember(userId) {
@@ -961,7 +1011,7 @@ bot.onText(/^\/kanal(?:@\w+)?\s*$/i, async (msg) => {
         lines.push(`Botning o'rni aniqlanmadi: ${scrubTelegramError(e.message)}`);
         advice.push('Ko\'pincha sabab: bot kanalda administrator emas. Kanal → Administratorlar → botni qo\'shing.');
       }
-      const own = await checkChannelMembership(msg.from.id);
+      const own = await checkAndKeepMembership(msg.from.id);
       lines.push(`Sizning a'zoligingiz: ${own.member === null ? `tekshirib bo'lmadi (${own.error})` : own.status}`);
     }
     if (channelGate.lastError) lines.push(`Oxirgi xato: ${channelGate.lastError.at.toLocaleString('ru-RU', { timeZone: 'Asia/Tashkent' })} — ${channelGate.lastError.message}`);
@@ -1129,7 +1179,7 @@ async function handleCallbackQuery(callbackQuery) {
     try {
       await telegramEconomy.recordTelegramActivity(chatId);
       await bot.answerCallbackQuery(callbackQuery.id, { text: 'Yangilandi' });
-      await sendPublicStats(chatId);
+      await sendStats(chatId, callbackQuery);
     } catch (error) {
       console.error('[BOT] public stats failed:', error.message);
       await bot.answerCallbackQuery(callbackQuery.id, { text: 'Statistikani hozir yuklab bo\'lmadi.', show_alert: true });
@@ -1210,11 +1260,17 @@ async function handleCallbackQuery(callbackQuery) {
 
   // X5 (Q9): the person says the answer above is wrong or incomplete (src/services/answer-rating.js). The question and
   // the answer are the chat's last turn - never read from the button; no AI, no unit.
+  if (data === 'afy') {
+    const ru = /^ru/i.test(String(callbackQuery.from.language_code || ''));
+    await bot.answerCallbackQuery(callbackQuery.id, { text: ru ? 'Спасибо!' : 'Rahmat!' }).catch(() => {});
+    await recordAnswerVote(callbackQuery, true);
+    return;
+  }
   if (data === 'afb') {
     const ru = /^ru/i.test(String(callbackQuery.from.language_code || ''));
     await bot.answerCallbackQuery(callbackQuery.id).catch(() => {});
     try {
-      await bot.editMessageReplyMarkup({ inline_keyboard: [] }, { chat_id: chatId, message_id: callbackQuery.message.message_id }).catch(() => {});
+      await recordAnswerVote(callbackQuery, false);
       const conv = await require('../agents/telegram-agent').loadConversation(chatId).catch(() => null);
       const turns = (conv && conv.turns) || [];
       const ai = [...turns].reverse().find(t => t && t.role === 'ai');
@@ -1520,7 +1576,7 @@ async function handleCallbackQuery(callbackQuery) {
   // Handle channel-subscription re-check
   if (data === 'check_sub') {
     try {
-      const sub = await checkChannelMembership(callbackQuery.from.id);
+      const sub = await checkAndKeepMembership(callbackQuery.from.id);
       if (sub.member === null && CHANNEL_GATE_ON_ERROR === 'closed') {
         // Telegram did not answer: never tell a subscriber they are not subscribed
         bot.answerCallbackQuery(callbackQuery.id, {
@@ -2023,7 +2079,7 @@ Qo'shimcha savol bo'lsa: /start ni qayta bosing`;
 bot.onText(/\/stats/, async (msg) => {
   try {
     await telegramEconomy.recordTelegramActivity(msg.chat.id);
-    await sendPublicStats(msg.chat.id);
+    await sendStats(msg.chat.id, msg);
   } catch (error) {
     console.error('[BOT] /stats failed:', error.message);
     await bot.sendMessage(msg.chat.id, 'Statistikani hozir yuklab bo\'lmadi. Keyinroq qayta urinib ko\'ring.');
@@ -2594,6 +2650,7 @@ async function handleTelegramMessage(msg) {
   // guessing this platform exists to avoid.
   let agentResult = null;
   let agentReplyDelivered = false;
+  let failedOutcome = null; // why no answer reached the person, for the master's /stats (no text)
   if (requestData.request_type === 'text' || requestData.voiceTranscribed) {
     try {
       const { handleUserMessage, splitForTelegram, isReady } = require('../agents/telegram-agent');
@@ -2683,6 +2740,7 @@ async function handleTelegramMessage(msg) {
               await releaseDailyAiAnswer(chatId, reservation);
               console.warn(`[BOT] answer delivery failed; entitlement restored for chat=${chatId}`);
               agentResult = null;
+              failedOutcome = 'not_delivered';
             }
           }
         }
@@ -2690,6 +2748,7 @@ async function handleTelegramMessage(msg) {
     } catch (agentErr) {
       console.error('[BOT] agent failed, falling back to human queue:', agentErr.message);
       agentResult = null;
+      failedOutcome = 'agent_error';
     }
   }
 
@@ -2713,6 +2772,8 @@ async function handleTelegramMessage(msg) {
         delivered: agentReplyDelivered,
       } : null,
     });
+  } else if (failedOutcome) {
+    usageLedger.annotate({ outcome: failedOutcome });
   }
 
   // Conversational turns (greetings, clarifying questions, off-topic replies)
