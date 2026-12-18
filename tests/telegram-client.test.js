@@ -72,6 +72,7 @@ const norm = p => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, val(v
     await bot.editMessageReplyMarkup({ inline_keyboard: [] }, { chat_id: 1, message_id: 2 });
     await bot.sendChatAction(1, 'typing');
     await bot.getChatMember('@kanal', 99);
+    await bot.getChatMemberCount('@kanal');
     await bot.getChat('@kanal');
     await bot.setMyCommands([{ command: 'start', description: 'Bosh menyu' }]);
     await bot.sendInvoice(1, 'Xizmat', 'Tavsif', 'pl', '', 'XTR', [{ label: 'Xizmat', amount: 50 }]);
@@ -81,13 +82,14 @@ const norm = p => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, val(v
     await bot._request('refundStarPayment', { form: { user_id: 5, telegram_payment_charge_id: 'ch' } });
     const link = await bot.getFileLink('F1');
     const got = t.calls.map(c => [c.method, norm(c.params)]);
-    assert.deepStrictEqual(got.slice(0, 12), [
+    assert.deepStrictEqual(got.slice(0, 13), [
 
       ['answerCallbackQuery', { callback_query_id: 'cq1', text: 'ok', show_alert: true }],
       ['editMessageText', { chat_id: 1, message_id: 2, text: 'yangi' }],
       ['editMessageReplyMarkup', { chat_id: 1, message_id: 2, reply_markup: { inline_keyboard: [] } }],
       ['sendChatAction', { chat_id: 1, action: 'typing' }],
       ['getChatMember', { chat_id: '@kanal', user_id: 99 }],
+      ['getChatMemberCount', { chat_id: '@kanal' }],
       ['getChat', { chat_id: '@kanal' }],
       ['setMyCommands', { commands: [{ command: 'start', description: 'Bosh menyu' }] }],
       ['sendInvoice', { chat_id: 1, title: 'Xizmat', description: 'Tavsif', payload: 'pl', provider_token: '', currency: 'XTR', prices: [{ label: 'Xizmat', amount: 50 }] }],
@@ -96,7 +98,7 @@ const norm = p => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, val(v
       ['deleteWebhook', {}],
       ['refundStarPayment', { user_id: 5, telegram_payment_charge_id: 'ch' }],
     ].map(([m, p]) => [m, norm(p)]));
-    assert.deepStrictEqual(got[12], ['getFile', { file_id: 'F1' }]);
+    assert.deepStrictEqual(got[13], ['getFile', { file_id: 'F1' }]);
     assert.strictEqual(link, 'https://api.telegram.org/file/bot123:abc/voice/f.ogg');
   });
 
