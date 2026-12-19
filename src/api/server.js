@@ -1357,9 +1357,10 @@ const modelCompare = require('../services/model-compare').createModelCompare({
     const r = await retrieveLegalContext(question, LEGAL_TOPICS[topic] ? topic : null, null, { noWebFallback: true });
     return typeof r === 'string' ? r : (r && r.context) || '';
   },
-  cases: () => require('../../scripts/answer-eval').loadCases(require('path').join(__dirname, '../../docs/quality/answer-eval/cases.json')),
-  contracts: () => require('../../scripts/lib/synthetic-contracts').build(),
-  scoreChat: (c, run) => require('../../scripts/lib/answer-eval-score').scoreRun(c, run),
+  // the evaluation set's file (its own test checks it: tests/answer-eval.test.js)
+  cases: () => JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../../docs/quality/answer-eval/cases.json'), 'utf8')).cases,
+  contracts: () => require('../eval/contract-fixtures').build(),
+  scoreChat: (c, run) => require('../eval/answer-score').scoreRun(c, run),
   fold: (x) => require('../editor/legal-check').fold(x),
   // free: the model list, and which OpenAI organization and project the key belongs to
   // (response headers; the key itself is never returned or logged)

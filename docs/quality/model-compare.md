@@ -19,7 +19,7 @@ Hisobot server xotirasida turadi: qayta ishga tushirishdan (deploy) keyin yo'qol
 | Qism | Material | Yo'l | Mezon |
 |---|---|---|---|
 | Chat | `answer-eval/cases.json` dan 15 savol (lotin, kirill, rus) | haqiqiy `POST /api/legal-chat`, master sessiyasi va `X-JAI-Test-Model` bilan: butun so'rov (rejalashtiruvchi, javob, Lex tekshiruvi, da'vo tekshiruvi) bitta modelda, keshsiz | answer-eval tekshiruvlari; da'vo tekshiruvi holati; ko'r hakam (1–5: aniqlik, iqtibos, to'liqlik, til) |
-| Shartnoma | `synthetic-contracts.js` D1 (rus), D2, D3; har birida 7 ta ataylab qo'yilgan bir tomonlama band | muharrirning `legal-check.js` i, `callAI` shu modelga | topilgan band / 7; topilmalar va joyi topilganlar |
+| Shartnoma | `src/eval/contract-fixtures.js` (avvalgi `scripts/lib/synthetic-contracts.js`) D1 (rus), D2, D3; har birida 7 ta ataylab qo'yilgan bir tomonlama band | muharrirning `legal-check.js` i, `callAI` shu modelga | topilgan band / 7; topilmalar va joyi topilganlar |
 | Xulosa | D2, D1 | haqiqiy `POST /api/draft/legal-opinion`, shu modelda; qiyos uchun hozirgi pullik model GPT-6 Sol | yozildimi, to'liq tuzilma (Kirish / Tahlil / Xulosa / Manbalar), uzunlik |
 
 - **Narx:** shu so'rovning `llm_spend_log` qatorlari (`X-JAI-Request-Id`, faqat master test modeli so'rovida qaytadi), `model-pricing.js` ro'yxat narxida. DeepSeek peak narxda yozilgan (off-peak yarmi).

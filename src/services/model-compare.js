@@ -12,9 +12,9 @@
  *             the master's test model header (src/ai/test-model.js): the whole request -
  *             planner, answer, Lex cross-check, claim guard - runs on that one model, and
  *             the answer cache is neither read nor written. Scored by the evaluation set's
- *             own checks (scripts/lib/answer-eval-score.js) and by a blind judge.
+ *             own checks (src/eval/answer-score.js) and by a blind judge.
  *   contracts 3 synthetic contracts with 7 planted one-sided clauses each
- *             (scripts/lib/synthetic-contracts.js), read by the editor's own legal check
+ *             (src/eval/contract-fixtures.js), read by the editor's own legal check
  *             (src/editor/legal-check.js) on each model. Yardstick: planted clauses found.
  *   opinions  2 of those contracts through the REAL POST /api/draft/legal-opinion, on each
  *             model and on the current paid-plan model (GPT-6 Sol).
