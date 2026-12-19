@@ -230,6 +230,7 @@ const STAGE_BY_ENDPOINT = [
   [/claim-check/u, 'claim_check'],
   [/cross-check/u, 'cross_check'],
   [/query-plan|lex-plan/u, 'retrieval_plan'],
+  [/lex-relevance/u, 'source_relevance'],
   [/query-rewrite/u, 'query_rewrite'],
   [/corrective/u, 'retrieval_grade'],
   [/classify-topic/u, 'topic'],
@@ -242,7 +243,7 @@ const STAGE_BY_ENDPOINT = [
   [/legal-verify/u, 'verification'],
   [/screening/u, 'screening'],
   [/ocr|vision/u, 'ocr'],
-  [/rag-eval|model-ab/u, 'admin_test'],
+  [/rag-eval|model-ab|tools-eval/u, 'admin_test'],
   [/tg-agent\/answer|legal-chat|assistant|ai-compact-answer/u, 'answer'],
 ];
 
@@ -433,6 +434,12 @@ async function track(meta, fn) {
     if (chain) chain.lastFailed = meta.model || meta.provider || null;
     return Object.assign(new Error(`${meta.provider || 'provider'} ${meta.model || ''} not called: ${reason}`), { code });
   };
+  // the person left before any answer reached them: their units go back
+  // (docs/tariffs-v2.md), so no NEW model call is started for nobody
+  // (audit 2026-12-14 #11: a script could cancel at once and leave the
+  // pipeline's later calls running at the owner's cost). A call already
+  // under way finishes; streams that started are paid and never cut here.
+  if (store && store.shared && store.shared.clientGone) throw skip('CLIENT_GONE', 'the client closed the connection before any answer was sent');
   if (store && store.admission) {
     const adm = await admitOnce(store);
     if (!adm || !adm.ok) throw skip('TEST_BUDGET', (adm && adm.reason) || 'test budget refused');
@@ -602,7 +609,12 @@ function expressScope(service = 'web') {
   }, (store) => {
     res.on('finish', () => { finishRequest(store, { outcome: `http_${res.statusCode}` }).catch(() => {}); });
     // a client that left before the end: the admission hold is still released
-    res.on('close', () => { if (!res.writableFinished) releaseAdmission(store).catch(() => {}); });
+    res.on('close', () => {
+      if (res.writableFinished) return;
+      // left before a single byte was sent: no further model calls (see track)
+      if (!res.headersSent) store.shared.clientGone = true;
+      releaseAdmission(store).catch(() => {});
+    });
     next();
   });
 }

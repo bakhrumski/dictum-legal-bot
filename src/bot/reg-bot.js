@@ -2,12 +2,12 @@
 // @juristAI_registration_bot.
 // This bot always uses long-polling (it never uses webhooks)
 // so it works even when the main bot runs in webhook mode on Render.
-const TelegramBot = require('node-telegram-bot-api');
+const TelegramBot = require('./telegram-client'); // node-telegram-bot-api 2.x behind the 0.x calls this code makes
 const { pool } = require('../database/db');
 const { verificationTokens, regSessions, loginSessions } = require('../verification-store');
 
 let regBot = null;
-const OTP_BOT_USERNAME = 'juristAI_registration_bot';
+const { AUTH_BOT_USERNAME: OTP_BOT_USERNAME } = require('../config/bot-usernames');
 
 function startRegBot() {
   const token = process.env.REG_BOT_TOKEN;

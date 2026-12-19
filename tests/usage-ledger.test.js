@@ -169,6 +169,35 @@ const close = (a, b) => Math.abs(a - b) < 1e-12;
     assert.ok(!/sk-abc|AIzaSy|Bearer sk/u.test(rows[0].errorMessage), rows[0].errorMessage);
   });
 
+  // audit 2026-12-14 #11: a client that leaves before any answer gets its
+  // units back, so the pipeline must not go on calling models for nobody
+  await test('the person left before any answer: no new model call is made; a started answer is not cut', async () => {
+    rows.length = 0;
+    const listeners = {};
+    const res = (sent) => ({ writableFinished: false, headersSent: sent, statusCode: 200, on(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); return this; } });
+    const run = async (sent) => {
+      for (const k of Object.keys(listeners)) delete listeners[k];
+      let calls = 0, err = null;
+      const r = res(sent);
+      await new Promise((done) => ledger.expressScope('web')({ originalUrl: '/api/legal-chat', path: '/api/legal-chat', method: 'POST' }, r, async () => {
+        await ledger.track({ provider: 'openai', model: 'gpt-6-luna', endpoint: '/api/legal-chat' }, async () => { calls++; return 'first'; });
+        listeners.close.forEach(f => f());
+        try { await ledger.track({ provider: 'openai', model: 'gpt-6-luna', endpoint: '/api/legal-chat' }, async () => { calls++; return 'second'; }); }
+        catch (e) { err = e; }
+        done();
+      }));
+      return { calls, err };
+    };
+    const gone = await run(false);
+    assert.strictEqual(gone.calls, 1, 'the second call never reaches the provider');
+    assert.strictEqual(gone.err && gone.err.code, 'CLIENT_GONE');
+    await settle();
+    assert.ok(rows.some(r => r.status === 'skipped' && r.errorCode === 'CLIENT_GONE'), 'the skip is in the ledger');
+    const streaming = await run(true);
+    assert.strictEqual(streaming.calls, 2, 'an answer that already started (paid) is not cut');
+    assert.strictEqual(streaming.err, null);
+  });
+
   await test('admin routes sit behind the master guard', async () => {
     const routes = [];
     const app = { get: (path, ...handlers) => routes.push({ path, handlers }) };

@@ -96,13 +96,15 @@ const through = (mw, { header, session, master = true }) => new Promise((resolve
     assert.ok(/createMiddleware\(\{\s*verifyMaster: require\('\.\.\/rag\/document-explain-route'\)\.createVerifyMaster\(pool\)/u.test(src), 'database check');
     for (const fn of ['callOpenAI', 'callOpenAIStream']) {
       const body = src.slice(src.indexOf(`async function ${fn}(`), src.indexOf(`async function ${fn}(`) + 400);
-      assert.ok(/options = testModel\.apply\(options\);/u.test(body) && body.indexOf('testModel.apply') < body.indexOf('tryZai('), fn);
+      // the test model is applied before the chain (behind the redaction wrapper since E3 / E4)
+      const chain = body.indexOf(`${fn}Chain(`);
+      assert.ok(/options = testModel\.apply\(options\);/u.test(body) && chain > 0 && body.indexOf('testModel.apply') < chain, fn);
     }
     assert.ok(/if \(testModel\.current\(\)\) opinionModel = testModel\.current\(\);/u.test(src));
     assert.ok(/callOpenAI, testModel: testModel\.current,/u.test(src), 'explanation router');
     assert.ok(/app\.get\('\/api\/admin\/test-models', requireMasterAdmin,/u.test(src));
     assert.ok(/const cacheable = process\.env\.ANSWER_CACHE !== 'off'\s*&& !testModel\.current\(\)/u.test(src), 'a test model neither reads nor writes the answer cache');
-    assert.deepStrictEqual(tm.TEST_MODELS.map(m => m.id), ['zai/glm-5.3-flash', 'deepseek/deepseek-flash', 'deepseek/deepseek-flash-thinking', 'deepseek/deepseek-v4-pro', 'openai/gpt-6-luna', 'openai/gpt-6-sol']);
+    assert.deepStrictEqual(tm.TEST_MODELS.map(m => m.id), ['zai/glm-5.3-flash', 'deepseek/deepseek-flash', 'deepseek/deepseek-flash-thinking', 'deepseek/deepseek-v4-pro', 'openai/gpt-6-luna', 'openai/gpt-6-sol', 'openai/gpt-6.1-terra', 'openai/gpt-6.2-sol']);
   });
 
   await test('dashboard: the picker script loads first and adds the header only to the page\'s own /api/ requests', () => {
