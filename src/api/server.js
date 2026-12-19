@@ -476,7 +476,13 @@ app.use('/api/', usageLedger.expressScope('web'));
 // database, for that one request (src/ai/test-model.js); ignored otherwise.
 app.use('/api/', testModel.createMiddleware({
   verifyMaster: require('../rag/document-explain-route').createVerifyMaster(pool),
-  onApplied: (model) => usageLedger.annotate({ testModel: model }),
+  onApplied: (model, req, res) => {
+    usageLedger.annotate({ testModel: model });
+    // the ledger's request id, so a master's comparison can read this request's
+    // cost back (src/services/model-compare.js); only for a master's test model
+    const store = usageLedger.current();
+    if (store && res && !res.headersSent) res.setHeader('X-JAI-Request-Id', store.requestId);
+  },
 }));
 // Data protection E4: a master turns the legal-answer pipeline's redaction on
 // or off for one request (header X-JAI-Redact: on | off; the role read from
@@ -1298,6 +1304,127 @@ app.post('/api/admin/deepseek-tools-eval', requireMasterAdmin, async (req, res) 
   } finally {
     toolsEvalRunning = false;
   }
+});
+
+// Model comparison (2026-12-19, owner: "Test Luna and Terra" before any switch):
+// DeepSeek Flash, GPT-6 Luna and GPT-6.1 Terra on 15 chat questions through the
+// real /api/legal-chat, 3 contracts through the editor's check and 2 opinions
+// through the real opinion route; blind judge GPT-6.2 Sol. Master only, one run
+// at a time, in the background; the last report is kept in memory until a
+// restart (download it). src/services/model-compare.js, docs/quality/model-compare.md.
+const modelCompare = require('../services/model-compare').createModelCompare({
+  ask: async ({ path, body, model }) => {
+    const base = `http://127.0.0.1:${PORT}`;
+    const t0 = Date.now();
+    try {
+      const r = await fetch(base + path, {
+        method: 'POST', signal: AbortSignal.timeout(Number(process.env.MODEL_COMPARE_TIMEOUT_MS) || 360000),
+        headers: { 'Content-Type': 'application/json', Origin: base, Cookie: modelCompareCookie || '', [testModel.HEADER]: model },
+        body: JSON.stringify(body),
+      });
+      let data = null; try { data = await r.json(); } catch (_) { data = null; }
+      return { status: r.status, ms: Date.now() - t0, data, requestId: r.headers.get('x-jai-request-id') || null };
+    } catch (e) {
+      return { status: 0, ms: Date.now() - t0, data: { error: usageLedger.safeMessage(e) }, requestId: null };
+    }
+  },
+  spendOf: async (requestId) => {
+    const r = await pool.query(
+      `SELECT COUNT(*)::int AS calls, COALESCE(SUM(cost_usd), 0)::float AS usd,
+              COUNT(*) FILTER (WHERE cost_usd IS NULL)::int AS unknown_calls,
+              COALESCE(SUM(in_tokens), 0)::int AS in_tokens, COALESCE(SUM(out_tokens), 0)::int AS out_tokens,
+              COALESCE(SUM(cached_in_tokens), 0)::int AS cached_tokens,
+              COALESCE(array_agg(DISTINCT COALESCE(model_returned, model)) FILTER (WHERE status IS DISTINCT FROM 'error'), '{}') AS models
+         FROM llm_spend_log WHERE request_id = $1`, [requestId]);
+    const x = r.rows[0] || {};
+    return { calls: x.calls || 0, usd: x.usd || 0, unknownCalls: x.unknown_calls || 0, inTokens: x.in_tokens || 0, outTokens: x.out_tokens || 0, cachedTokens: x.cached_tokens || 0, models: x.models || [] };
+  },
+  scoped: (label, fn) => usageLedger.runWithRequest({ service: 'web', kind: String(label).slice(0, 80), userIdOf: () => modelCompareAdminId }, async (store) => {
+    const t0 = Date.now();
+    const cost = () => Number(store.shared.knownCostUsd.toFixed(6));
+    try {
+      const value = await fn();
+      return { value, usd: cost(), unknownCalls: store.shared.unknownCostCalls, calls: store.shared.calls, ms: Date.now() - t0, error: null };
+    } catch (e) {
+      return { value: null, usd: cost(), unknownCalls: store.shared.unknownCostCalls, calls: store.shared.calls, ms: Date.now() - t0, error: String(usageLedger.safeMessage(e)).slice(0, 300) };
+    } finally {
+      usageLedger.finishRequest(store, { outcome: 'model_compare' }).catch(() => {});
+    }
+  }),
+  callModel: (messages, options) => callOpenAI(messages, { ...options, userId: modelCompareAdminId }),
+  legalCheck: (text, opts) => require('../editor/legal-check').check(text, { ...opts, adminId: modelCompareAdminId, endpoint: '/api/admin/model-compare/contract' }),
+  retrieve: async (question, topic) => {
+    const r = await retrieveLegalContext(question, LEGAL_TOPICS[topic] ? topic : null, null, { noWebFallback: true });
+    return typeof r === 'string' ? r : (r && r.context) || '';
+  },
+  cases: () => require('../../scripts/answer-eval').loadCases(require('path').join(__dirname, '../../docs/quality/answer-eval/cases.json')),
+  contracts: () => require('../../scripts/lib/synthetic-contracts').build(),
+  scoreChat: (c, run) => require('../../scripts/lib/answer-eval-score').scoreRun(c, run),
+  fold: (x) => require('../editor/legal-check').fold(x),
+  // free: the model list, and which OpenAI organization and project the key belongs to
+  // (response headers; the key itself is never returned or logged)
+  preflight: async () => {
+    const key = process.env.GPT_API_KEY;
+    if (!key) return { ok: false, status: 0, error: 'GPT_API_KEY sozlanmagan' };
+    try {
+      const r = await fetch('https://api.openai.com/v1/models', { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(20000) });
+      let ids = [];
+      try { ids = ((await r.json()).data || []).map(m => String(m.id)); } catch (_) { ids = []; }
+      const want = ['gpt-6-luna', 'gpt-6.1-terra', 'gpt-6-sol', 'gpt-6.2-sol'];
+      return { ok: r.ok, status: r.status, organization: r.headers.get('openai-organization') || null, project: r.headers.get('openai-project') || null,
+        listed: Object.fromEntries(want.map(m => [m, ids.includes(m)])), deepseek: !!process.env.DEEPSEEK_API_KEY };
+    } catch (e) {
+      return { ok: false, status: 0, error: String(usageLedger.safeMessage(e)).slice(0, 200) };
+    }
+  },
+  // requests of the last 30 days, for a monthly figure at today's volume
+  volumes: async () => {
+    const r = await pool.query(
+      `SELECT COUNT(*) FILTER (WHERE kind = 'POST /api/legal-chat')::int AS chat,
+              COUNT(*) FILTER (WHERE service = 'telegram')::int AS telegram,
+              COUNT(*) FILTER (WHERE kind LIKE 'POST /api/editor/docs/%/analysis' OR kind = 'POST /api/editor/analysis')::int AS analysis,
+              COUNT(*) FILTER (WHERE kind = 'POST /api/draft/legal-opinion')::int AS opinion
+         FROM ai_requests WHERE started_at > now() - interval '30 days'`);
+    return { days: 30, ...(r.rows[0] || {}) };
+  },
+  dailyRoom: async () => {
+    const budgetUsd = Number(process.env.LLM_DAILY_BUDGET_USD || 0);
+    if (!budgetUsd) return null;
+    const r = await pool.query(`SELECT COALESCE(SUM(cost_usd),0)::float AS usd FROM llm_spend_log WHERE day = $1`, [new Date().toISOString().slice(0, 10)]);
+    return { budgetUsd, spentUsd: r.rows[0].usd };
+  },
+});
+// the master who started the run: its requests go to the server as that session
+let modelCompareCookie = null;
+let modelCompareAdminId = null;
+app.get('/api/admin/model-compare', requireMasterAdmin, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const st = modelCompare.status();
+  if (req.query.download === '1') {
+    if (!st.report) return res.status(404).json({ error: "Hali hisobot yo'q." });
+    res.set('Content-Disposition', `attachment; filename="model-compare-${String(st.report.startedAt || '').slice(0, 16).replace(/[:T]/gu, '-')}.json"`);
+    return res.json(st.report);
+  }
+  // the page gets the summary; the answers are in the download
+  const rep = st.report ? { ...st.report, chat: undefined, contracts: undefined, opinions: undefined } : null;
+  res.json({ ...st, report: rep, configured: { openai: !!process.env.GPT_API_KEY, deepseek: !!process.env.DEEPSEEK_API_KEY },
+    maxUsd: Number(process.env.MODEL_COMPARE_MAX_USD) || require('../services/model-compare').DEFAULT_MAX_USD });
+});
+app.post('/api/admin/model-compare', require('../auth/same-origin').requireSameOrigin, requireMasterAdmin, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (modelCompare.status().running) return res.status(409).json({ error: 'Solishtirish hozir ishlayapti, tugashini kuting.', code: 'RUNNING' });
+  if (!process.env.GPT_API_KEY) return res.status(503).json({ error: 'GPT_API_KEY sozlanmagan.', code: 'NO_KEY' });
+  modelCompareCookie = req.get('cookie') || '';
+  modelCompareAdminId = req.session.adminId;
+  const maxUsd = Number(process.env.MODEL_COMPARE_MAX_USD) || require('../services/model-compare').DEFAULT_MAX_USD;
+  // a check that refuses (daily ceiling) answers now; the run itself goes on in the background
+  let started;
+  const done = usageLedger.runWithRequest({ service: 'web', kind: 'model-compare', userIdOf: () => modelCompareAdminId }, () =>
+    modelCompare.run({ maxUsd, startedBy: req.session.adminId, onStart: () => started && started() }));
+  const first = await Promise.race([done.then(() => 'done', (e) => e), new Promise(r => { started = () => r('started'); setTimeout(() => r('started'), 1500); })]);
+  if (first instanceof Error) return res.status(first.code === 'DAILY_BUDGET' ? 409 : 500).json({ error: first.message, code: first.code || 'ERROR' });
+  done.catch(e => console.error('[MODEL-COMPARE] failed:', usageLedger.safeMessage(e)));
+  res.status(202).json(modelCompare.status());
 });
 
 app.get('/api/admin/one-time-purchases', requireMasterAdmin, async (req, res) => {
