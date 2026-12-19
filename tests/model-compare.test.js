@@ -189,6 +189,24 @@ function stubDeps(over = {}) {
     assert.ok(rep2.memory.length >= 77 && rep2.memory.every(x => x.maxStallMs === 6200 && x.rssMb === 100 && x.ms >= 0));
   });
 
+  await test('each step records what kept the thread busy and how lex.uz pages were read; a profiler that fails never stops the run', async () => {
+    let started = 0, stopped = 0;
+    const profiler = { start: async () => { started++; }, stop: async () => { stopped++; return { longestBlockMs: 7000, block: [{ at: 'fn src/x.js:1', ms: 6900 }] }; } };
+    const { deps } = stubDeps({ profiler, parseStats: () => ({ here: 3, worker: 1 }) });
+    const rep = await mc.createModelCompare(deps).run({ maxUsd: 100 });
+    assert.strictEqual(rep.stopped, null);
+    assert.ok(started >= 77 && started === stopped);
+    assert.ok(rep.memory.every(x => x.profile && x.profile.longestBlockMs === 7000 && x.lexPages.worker === 1));
+    const broken = { start: async () => { throw new Error('no inspector'); }, stop: async () => { throw new Error('no inspector'); } };
+    const { deps: d2 } = stubDeps({ profiler: broken, parseStats: () => { throw new Error('x'); } });
+    const rep2 = await mc.createModelCompare(d2).run({ maxUsd: 100 });
+    assert.strictEqual(rep2.stopped, null);
+    assert.ok(rep2.memory.every(x => !x.profile && !x.lexPages));
+    const src = fs.readFileSync(path.join(__dirname, '../src/api/server.js'), 'utf8');
+    assert.ok(/profiler: require\('\.\.\/services\/block-profiler'\)\.createBlockProfiler\(\)/u.test(src));
+    assert.ok(/parseStats: \(\) => require\('\.\.\/rag\/fetch-lex'\)\.takePageStats\(\)/u.test(src));
+  });
+
   await test('server: master-only routes, the request id only on a master test model, the key never returned', () => {
     const src = fs.readFileSync(path.join(__dirname, '../src/api/server.js'), 'utf8');
     assert.ok(/app\.get\('\/api\/admin\/model-compare', requireMasterAdmin,/u.test(src));

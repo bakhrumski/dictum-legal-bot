@@ -35,7 +35,7 @@
       'adm.mc.model': 'Model', 'adm.mc.ans': 'Javob', 'adm.mc.own': "O'zi javob berdi", 'adm.mc.usd': "O'rtacha narx", 'adm.mc.ms': 'Vaqt (mediana)',
       'adm.mc.acc': 'Aniqlik', 'adm.mc.cit': 'Iqtibos', 'adm.mc.full': "To'liqlik", 'adm.mc.lang': 'Til', 'adm.mc.best': 'Eng yaxshi', 'adm.mc.guard': 'Tekshiruv tasdiqladi',
       'adm.mc.planted': 'Topilgan xavfli band', 'adm.mc.find': 'Topilmalar / joyi topilgan', 'adm.mc.sections': "To'liq tuzilma", 'adm.mc.chars': 'Uzunlik',
-      'adm.mc.resume': 'Davom ettirish', 'adm.mc.stepname': 'Qadam', 'adm.mc.at': "To'xtagan joy", 'adm.mc.stalls': 'Server qotishi (5 soniyadan oshsa, Render qayta ishga tushiradi)', 'adm.mc.stall': 'Eng uzun qotish', 'adm.mc.stepms': 'Qadam vaqti', 'adm.mc.rss': 'Xotira',
+      'adm.mc.resume': 'Davom ettirish', 'adm.mc.stepname': 'Qadam', 'adm.mc.at': "To'xtagan joy", 'adm.mc.stalls': 'Server qotishi (5 soniyadan oshsa, Render qayta ishga tushiradi)', 'adm.mc.stall': 'Eng uzun qotish', 'adm.mc.stepms': 'Qadam vaqti', 'adm.mc.rss': 'Xotira', 'adm.mc.cause': 'Qotgan joy (kod)',
       'adm.mc.why.memory': "server xotirasi to'lib qoldi, keyinroq davom ettiring", 'adm.mc.why.interrupted': 'server qayta ishga tushdi', 'adm.mc.why.budget': 'byudjet chegarasi', 'adm.mc.why.error': 'xato', 'adm.mc.why.session': 'sessiya tugadi', 'adm.mc.why.openai_unreachable': "OpenAI'ga ulanib bo'lmadi",
       'adm.mc.vol': "So'rovlar (30 kun)", 'adm.mc.total': 'Jami', 'adm.mc.judgeNote': "Baho 1-5, GPT-6.2 Sol hakam. Hakam OpenAI oilasidan: o'z oilasiga moyil bo'lishi mumkin, bir nechta javobni o'zingiz ham o'qing.",
       'adm.lab.how': "Bizning qidiruv: lex.uz qidiruv sahifalari (AI rejalashtiruvchi atamalari, kodeks/qonun filtri), birlashgan ro'yxatdagi o'rni. DeepSeek: site:lex.uz bilan, 10 ta natija ichidagi o'rni.",
@@ -139,7 +139,7 @@
       'adm.mc.model': 'Модель', 'adm.mc.ans': 'Ответов', 'adm.mc.own': 'Ответила сама', 'adm.mc.usd': 'Средняя цена', 'adm.mc.ms': 'Время (медиана)',
       'adm.mc.acc': 'Точность', 'adm.mc.cit': 'Ссылки', 'adm.mc.full': 'Полнота', 'adm.mc.lang': 'Язык', 'adm.mc.best': 'Лучший', 'adm.mc.guard': 'Проверка подтвердила',
       'adm.mc.planted': 'Найдено рискованных пунктов', 'adm.mc.find': 'Находки / с местом', 'adm.mc.sections': 'Полная структура', 'adm.mc.chars': 'Длина',
-      'adm.mc.resume': 'Продолжить', 'adm.mc.stepname': 'Шаг', 'adm.mc.at': 'Где остановилось', 'adm.mc.stalls': 'Зависания сервера (больше 5 секунд - Render перезапускает)', 'adm.mc.stall': 'Самое долгое зависание', 'adm.mc.stepms': 'Время шага', 'adm.mc.rss': 'Память',
+      'adm.mc.resume': 'Продолжить', 'adm.mc.stepname': 'Шаг', 'adm.mc.at': 'Где остановилось', 'adm.mc.stalls': 'Зависания сервера (больше 5 секунд - Render перезапускает)', 'adm.mc.stall': 'Самое долгое зависание', 'adm.mc.stepms': 'Время шага', 'adm.mc.rss': 'Память', 'adm.mc.cause': 'Где зависло (код)',
       'adm.mc.why.memory': 'не хватило памяти сервера, продолжите позже', 'adm.mc.why.interrupted': 'сервер перезапустился', 'adm.mc.why.budget': 'лимит бюджета', 'adm.mc.why.error': 'ошибка', 'adm.mc.why.session': 'сессия закончилась', 'adm.mc.why.openai_unreachable': 'нет связи с OpenAI',
       'adm.mc.vol': 'Запросы (30 дней)', 'adm.mc.total': 'Итого', 'adm.mc.judgeNote': 'Оценка 1-5, судья GPT-6.2 Sol. Судья из семейства OpenAI и может ему благоволить: прочитайте несколько ответов сами.',
       'adm.lab.how': 'Наш поиск: страницы поиска lex.uz (термины AI-планировщика, фильтр кодекс/закон), место в общем списке. DeepSeek: с site:lex.uz, место среди 10 результатов.',
@@ -1065,8 +1065,9 @@
         if (mem.length) {
           var worst = mem.slice().sort(function (a, b) { return b.maxStallMs - a.maxStallMs; }).slice(0, 8);
           html += '<h3 style="font-size:16px;margin:22px 0 10px">' + esc(t('adm.mc.stalls')) + '</h3>' +
-            table([t('adm.mc.stepname'), t('adm.mc.stall'), t('adm.mc.stepms'), t('adm.mc.rss')], worst.map(function (x) {
-              return '<tr>' + td(x.step) + td((x.maxStallMs / 1000).toFixed(1) + ' s') + td(sec(x.ms)) + td(x.rssMb == null ? '—' : x.rssMb + ' MB') + '</tr>';
+            table([t('adm.mc.stepname'), t('adm.mc.stall'), t('adm.mc.stepms'), t('adm.mc.rss'), t('adm.mc.cause')], worst.map(function (x) {
+              var p = x.profile && x.profile.block && x.profile.block[0];
+              return '<tr>' + td(x.step) + td((x.maxStallMs / 1000).toFixed(1) + ' s') + td(sec(x.ms)) + td(x.rssMb == null ? '—' : x.rssMb + ' MB') + td(p ? p.at + ' (' + (p.ms / 1000).toFixed(1) + ' s)' : '—') + '</tr>';
             }));
         }
         box.innerHTML = html;

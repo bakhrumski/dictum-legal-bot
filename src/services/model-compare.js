@@ -323,11 +323,20 @@ function createModelCompare(deps) {
       await save(rep, 'running');
       const t0 = Date.now();
       if (d.loopDelay) d.loopDelay.reset();
-      await fn();
+      // what kept the thread busy (src/services/block-profiler.js); never fails the step
+      if (d.profiler) { try { await d.profiler.start(); } catch (_) { /* no profile */ } }
+      try { await fn(); } finally {
+        if (d.profiler) {
+          let prof = null;
+          try { prof = await d.profiler.stop(); } catch (_) { prof = null; }
+          if (prof) rep.memory[rep.memory.length - 1].profile = prof;
+        }
+      }
       // the longest the server's event loop was stuck during this step: Render restarts the
       // service when its health check gets no answer for 5 s (the first run, 2026-12-19)
       const last = rep.memory[rep.memory.length - 1];
       if (d.loopDelay) last.maxStallMs = Math.round(d.loopDelay.maxMs());
+      if (d.parseStats) { try { last.lexPages = d.parseStats(); } catch (_) { /* none */ } }
       last.ms = Date.now() - t0;
       state.done++;
       rep.current = null;
