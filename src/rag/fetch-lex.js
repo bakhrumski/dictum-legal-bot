@@ -131,9 +131,24 @@ function httpGet(url, maxRedirects = 5, signal = null, maxBytes = 0) {
 // from every page read here; the server sets it, scripts read without it.
 let pageObserver = null;
 function setPageObserver(fn) { pageObserver = typeof fn === 'function' ? fn : null; }
-function observePage(url, html, parsed) {
+function observePage(url, html, parsed, precomputed) {
   if (!pageObserver) return;
-  try { pageObserver(url, html, parsed); } catch (e) { console.warn('[FETCH-LEX] page observer:', e.message); }
+  try { pageObserver(url, html, parsed, precomputed); } catch (e) { console.warn('[FETCH-LEX] page observer:', e.message); }
+}
+
+/**
+ * Reads a downloaded page. A large one (a code: 2-4 MB) is read in a worker
+ * thread so the server keeps answering meanwhile (src/rag/lex-parse-pool.js);
+ * the citator's change notes are read there too. Returns { parsed, changes }
+ * (changes null when read here: the citator reads them itself).
+ */
+async function readPage(html, url, signal) {
+  const pool = require('./lex-parse-pool');
+  if (!pool.useWorker(html)) return { parsed: parseLexHtml(html, url), changes: null };
+  const started = Date.now();
+  const out = await pool.lexParsePool().parse(html, url, { signal, changes: !!pageObserver });
+  console.log(`[FETCH-LEX] Read ${(html.length / 1024).toFixed(0)} KB off the main thread in ${Date.now() - started} ms`);
+  return out;
 }
 
 async function fetchLexDocument(urlOrId, opts = {}) {
@@ -147,8 +162,8 @@ async function fetchLexDocument(urlOrId, opts = {}) {
   const html = await httpGet(url, 5, signal, maxBytes);
   console.log(`[FETCH-LEX] Downloaded ${(html.length / 1024).toFixed(0)} KB`);
 
-  const parsed = parseLexHtml(html, url);
-  observePage(url, html, parsed);
+  const { parsed, changes } = await readPage(html, url, signal);
+  observePage(url, html, parsed, changes ? { changes } : undefined);
 
   // ── Auto-follow to current version if lex.uz is showing a date-locked snapshot ──
   // lex.uz shows "Hujjat DD.MM.YYYY sanasi holatiga" banner with
@@ -159,8 +174,8 @@ async function fetchLexDocument(urlOrId, opts = {}) {
     console.log(`[FETCH-LEX] Historical version detected at ${url} → fetching current: ${currentUrl}`);
     try {
       const currentHtml = await httpGet(currentUrl, 5, signal, maxBytes);
-      const currentParsed = parseLexHtml(currentHtml, currentUrl);
-      observePage(currentUrl, currentHtml, currentParsed);
+      const { parsed: currentParsed, changes: currentChanges } = await readPage(currentHtml, currentUrl, signal);
+      observePage(currentUrl, currentHtml, currentParsed, currentChanges ? { changes: currentChanges } : undefined);
       return { ...currentParsed, rawHtml: currentHtml };
     } catch (err) {
       console.warn(`[FETCH-LEX] Could not fetch current version (${err.message}), using historical`);
