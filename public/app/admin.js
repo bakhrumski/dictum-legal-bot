@@ -26,6 +26,16 @@
       'adm.lab.pinned': "manzil bo'yicha", 'adm.lab.miss': 'topilmadi', 'adm.lab.place': "-o'rin", 'adm.lab.of': 'dan',
       'adm.lab.s.ours': 'Bizda topildi', 'adm.lab.s.ds': 'DeepSeek topdi', 'adm.lab.s.top': 'DeepSeek top-3', 'adm.lab.s.fetch': "Fetch to'liq", 'adm.lab.s.req': "So'rovlar", 'adm.lab.s.cost': "Ko'pi bilan",
       'adm.lab.last': 'Oxirgi sinov',
+      'adm.mc': 'Model solishtirish', 'adm.mc.d': 'DeepSeek Flash, GPT-6 Luna va GPT-6.1 Terra bir xil savol va hujjatlarda: sifat, vaqt, narx',
+      'adm.mc.note': "15 ta chat savoli (haqiqiy javob zanjiri orqali), 3 ta shartnoma tahlili va 2 ta yuridik xulosa har modelda. Javoblarni GPT-6.2 Sol nomlarini ko'rmasdan baholaydi. Taxminan 1-1,5 soat; narx: taxminan $2-4. Sizning sessiyangiz nomidan ishlaydi; mijozlarga ta'sir qilmaydi.",
+      'adm.mc.run': 'Solishtirishni boshlash', 'adm.mc.running': 'Ishlayapti', 'adm.mc.none': "Hali solishtirish o'tkazilmagan.", 'adm.mc.nokey': "Render'da GPT_API_KEY yo'q.",
+      'adm.mc.dl': 'Hisobotni yuklab olish (JSON)', 'adm.mc.cap': "ko'pi bilan", 'adm.mc.spent': 'Sarflandi', 'adm.mc.step': 'Hozir', 'adm.mc.last': 'Oxirgi solishtirish',
+      'adm.mc.org': 'OpenAI tashkiloti (kalit egasi)', 'adm.mc.proj': 'Loyiha', 'adm.mc.listed': 'Kalitda bor modellar', 'adm.mc.stopped': "To'xtadi",
+      'adm.mc.chat': 'Chat savollari', 'adm.mc.con': 'Shartnoma tahlili (7 ta ataylab qo\'yilgan xavfli band)', 'adm.mc.op': 'Yuridik xulosa', 'adm.mc.month': "Oyiga (oxirgi 30 kun hajmida, hammasi bitta modelda)",
+      'adm.mc.model': 'Model', 'adm.mc.ans': 'Javob', 'adm.mc.own': "O'zi javob berdi", 'adm.mc.usd': "O'rtacha narx", 'adm.mc.ms': 'Vaqt (mediana)',
+      'adm.mc.acc': 'Aniqlik', 'adm.mc.cit': 'Iqtibos', 'adm.mc.full': "To'liqlik", 'adm.mc.lang': 'Til', 'adm.mc.best': 'Eng yaxshi', 'adm.mc.guard': 'Tekshiruv tasdiqladi',
+      'adm.mc.planted': 'Topilgan xavfli band', 'adm.mc.find': 'Topilmalar / joyi topilgan', 'adm.mc.sections': "To'liq tuzilma", 'adm.mc.chars': 'Uzunlik',
+      'adm.mc.vol': "So'rovlar (30 kun)", 'adm.mc.total': 'Jami', 'adm.mc.judgeNote': "Baho 1-5, GPT-6.2 Sol hakam. Hakam OpenAI oilasidan: o'z oilasiga moyil bo'lishi mumkin, bir nechta javobni o'zingiz ham o'qing.",
       'adm.lab.how': "Bizning qidiruv: lex.uz qidiruv sahifalari (AI rejalashtiruvchi atamalari, kodeks/qonun filtri), birlashgan ro'yxatdagi o'rni. DeepSeek: site:lex.uz bilan, 10 ta natija ichidagi o'rni.",
       'adm.offers': 'Chegirmalar', 'adm.offers.d': 'Individual tarif takliflari',
       'adm.tg': 'Telegram agent', 'adm.tg.d': 'Suhbatlar, operator rejimi, Hermes',
@@ -118,6 +128,16 @@
       'adm.lab.pinned': 'по адресу', 'adm.lab.miss': 'не найден', 'adm.lab.place': '-е место', 'adm.lab.of': 'из',
       'adm.lab.s.ours': 'Найдено у нас', 'adm.lab.s.ds': 'Нашёл DeepSeek', 'adm.lab.s.top': 'DeepSeek топ-3', 'adm.lab.s.fetch': 'Fetch целиком', 'adm.lab.s.req': 'Запросы', 'adm.lab.s.cost': 'Не более',
       'adm.lab.last': 'Последний тест',
+      'adm.mc': 'Сравнение моделей', 'adm.mc.d': 'DeepSeek Flash, GPT-6 Luna и GPT-6.1 Terra на одних вопросах и документах: качество, время, цена',
+      'adm.mc.note': '15 вопросов чата (через настоящую цепочку ответа), 3 анализа договора и 2 юридических заключения на каждой модели. Ответы вслепую оценивает GPT-6.2 Sol. Около 1-1,5 часа; цена около $2-4. Работает от вашей сессии; клиентов не затрагивает.',
+      'adm.mc.run': 'Запустить сравнение', 'adm.mc.running': 'Идёт', 'adm.mc.none': 'Сравнение ещё не запускалось.', 'adm.mc.nokey': 'В Render нет GPT_API_KEY.',
+      'adm.mc.dl': 'Скачать отчёт (JSON)', 'adm.mc.cap': 'не более', 'adm.mc.spent': 'Потрачено', 'adm.mc.step': 'Сейчас', 'adm.mc.last': 'Последнее сравнение',
+      'adm.mc.org': 'Организация OpenAI (владелец ключа)', 'adm.mc.proj': 'Проект', 'adm.mc.listed': 'Модели, доступные ключу', 'adm.mc.stopped': 'Остановлено',
+      'adm.mc.chat': 'Вопросы чата', 'adm.mc.con': 'Анализ договора (7 специально вставленных рискованных пунктов)', 'adm.mc.op': 'Юридическое заключение', 'adm.mc.month': 'В месяц (объём последних 30 дней, всё на одной модели)',
+      'adm.mc.model': 'Модель', 'adm.mc.ans': 'Ответов', 'adm.mc.own': 'Ответила сама', 'adm.mc.usd': 'Средняя цена', 'adm.mc.ms': 'Время (медиана)',
+      'adm.mc.acc': 'Точность', 'adm.mc.cit': 'Ссылки', 'adm.mc.full': 'Полнота', 'adm.mc.lang': 'Язык', 'adm.mc.best': 'Лучший', 'adm.mc.guard': 'Проверка подтвердила',
+      'adm.mc.planted': 'Найдено рискованных пунктов', 'adm.mc.find': 'Находки / с местом', 'adm.mc.sections': 'Полная структура', 'adm.mc.chars': 'Длина',
+      'adm.mc.vol': 'Запросы (30 дней)', 'adm.mc.total': 'Итого', 'adm.mc.judgeNote': 'Оценка 1-5, судья GPT-6.2 Sol. Судья из семейства OpenAI и может ему благоволить: прочитайте несколько ответов сами.',
       'adm.lab.how': 'Наш поиск: страницы поиска lex.uz (термины AI-планировщика, фильтр кодекс/закон), место в общем списке. DeepSeek: с site:lex.uz, место среди 10 результатов.',
       'adm.offers': 'Скидки', 'adm.offers.d': 'Индивидуальные тарифные предложения',
       'adm.tg': 'Telegram-агент', 'adm.tg.d': 'Диалоги, режим оператора, Hermes',
@@ -158,7 +178,7 @@
       'nav.admin': 'Admin', 'adm.sub': 'Platform management: requests, costs, corpus, users.', 'adm.back': 'Admin',
       'adm.old': 'Open in the old dashboard', 'adm.refresh': 'Refresh', 'adm.empty': 'No data',
       'adm.ai': 'AI requests', 'adm.spend': 'Spend', 'adm.reg': 'Applications & plans', 'adm.fb': 'Quality', 'adm.src': 'Suggested sources',
-      'adm.cov': 'Corpus coverage', 'adm.audit': 'Audit log', 'adm.landing': 'Landing', 'adm.lab': 'DeepSeek search test', 'adm.offers': 'Discounts', 'adm.tg': 'Telegram agent',
+      'adm.cov': 'Corpus coverage', 'adm.audit': 'Audit log', 'adm.landing': 'Landing', 'adm.lab': 'DeepSeek search test', 'adm.mc': 'Model comparison', 'adm.offers': 'Discounts', 'adm.tg': 'Telegram agent',
       'adm.pilot': 'CustDev pilot', 'adm.pilot.d': 'Student agents, offer links, 14-day pilot requests', 'adm.t.pilot': 'Pilot requests',
       'adm.att': 'Lawyers', 'adm.svc': 'Paid services', 'adm.more': 'Still in the old dashboard', 'adm.today': 'Today', 'adm.buy': 'One-time purchases', 'adm.g.daily': 'Daily work', 'adm.g.money': 'Plans and spend', 'adm.g.catalog': 'Lawyers and sources', 'adm.g.tech': 'Technical', 'adm.del': 'Deletion requests'
     }
@@ -192,7 +212,7 @@
     ['sifat', 'flag', 'adm.fb', 'daily'], ['telegram', 'tg', 'adm.tg', 'daily'],
     ['xaridlar', 'tg', 'adm.buy', 'money'], ['chegirmalar', 'spark', 'adm.offers', 'money'], ['ai', 'chat', 'adm.ai', 'money'],
     ['advokatlar', 'scale', 'adm.att', 'catalog'], ['manbalar', 'book', 'adm.src', 'catalog'], ['plenum', 'scale', 'adm.plenum', 'catalog'],
-    ['korpus', 'search', 'adm.cov', 'tech'], ['audit', 'shield', 'adm.audit', 'tech'], ['kirish', 'lock', 'adm.acc', 'tech'], ['ovoz', 'mic', 'adm.vc', 'tech'], ['landing', 'globe', 'adm.landing', 'tech'], ['sinov', 'spark', 'adm.lab', 'tech']
+    ['korpus', 'search', 'adm.cov', 'tech'], ['audit', 'shield', 'adm.audit', 'tech'], ['kirish', 'lock', 'adm.acc', 'tech'], ['ovoz', 'mic', 'adm.vc', 'tech'], ['landing', 'globe', 'adm.landing', 'tech'], ['sinov', 'spark', 'adm.lab', 'tech'], ['modellar', 'spark', 'adm.mc', 'tech']
   ];
   var GROUPS = [['daily', 'adm.g.daily'], ['money', 'adm.g.money'], ['catalog', 'adm.g.catalog'], ['tech', 'adm.g.tech']];
 
@@ -988,6 +1008,74 @@
     });
   }
 
+  /* ---------- Model solishtirish (2026-12-19): DeepSeek Flash / GPT-6 Luna / GPT-6.1 Terra ---------- */
+  var MC_LABEL = { 'deepseek/deepseek-flash': 'DeepSeek Flash', 'openai/gpt-6-luna': 'GPT-6 Luna', 'openai/gpt-6.1-terra': 'GPT-6.1 Terra', 'openai/gpt-6-sol': 'GPT-6 Sol (hozir)', 'openai/gpt-6.2-sol': 'GPT-6.2 Sol' };
+  function viewMc() {
+    shell('modellar', function (body, again) {
+      body.innerHTML = '<div class="card" style="margin-bottom:16px"><p style="margin:0 0 12px">' + esc(t('adm.mc.note')) + '</p><button class="pill mc-go" type="button">' + esc(t('adm.mc.run')) + '</button> <a class="pill ghost mc-dl" href="/api/admin/model-compare?download=1" download hidden>' + esc(t('adm.mc.dl')) + '</a></div><div class="mc-b">' + skel() + '</div>';
+      var box = $('.mc-b', body), go = $('.mc-go', body), dl = $('.mc-dl', body), timer = null;
+      var lab = function (m) { return MC_LABEL[m] || m; };
+      var sc = function (x) { return x == null ? '—' : Number(x).toFixed(1); };
+      var sec = function (ms) { return ms == null ? '—' : Math.round(ms / 1000) + ' s'; };
+      function show(d) {
+        if (!d.configured.openai && !d.report) { box.innerHTML = '<div class="empty-state">' + esc(t('adm.mc.nokey')) + '</div>'; go.disabled = true; return; }
+        go.disabled = !!d.running;
+        go.textContent = d.running ? t('adm.mc.running') + '… ' + d.done + ' / ' + d.total : t('adm.mc.run');
+        var r = d.report, html = '';
+        if (d.running) html += kv([[t('adm.mc.step'), esc(d.step || '…')], [t('adm.mc.spent'), usd(d.spentUsd) + ' <span class="muted">(' + esc(t('adm.mc.cap')) + ' $' + d.maxUsd + ')</span>']]);
+        if (!r) { box.innerHTML = html + (d.running ? '' : '<div class="empty-state">' + esc(t('adm.mc.none')) + '</div>'); return; }
+        dl.hidden = !!d.running;
+        var p = r.preflight || {};
+        html += '<p class="muted" style="font-size:12.5px;margin:10px 0">' + esc(t('adm.mc.last')) + ': ' + esc(dt(r.startedAt)) + (r.finishedAt ? ' – ' + esc(dt(r.finishedAt)) : '') + (r.spentUsd != null ? ' · ' + esc(t('adm.mc.spent')) + ' ' + usd(r.spentUsd) : '') +
+          (r.stopped ? ' · <b>' + esc(t('adm.mc.stopped')) + ': ' + esc(r.stopped) + '</b>' : '') + (d.error ? ' · ' + esc(d.error) : '') + '</p>';
+        html += kv([[t('adm.mc.org'), esc(p.organization || (p.status ? 'HTTP ' + p.status : '—'))], [t('adm.mc.proj'), esc(p.project || '—')],
+          [t('adm.mc.listed'), esc(Object.keys(p.listed || {}).map(function (k) { return k + (p.listed[k] ? ' ✓' : ' ✗'); }).join(', ') || '—')]]);
+        var s = r.summary;
+        if (s && s.chat) {
+          html += '<h3 style="font-size:16px;margin:22px 0 10px">' + esc(t('adm.mc.chat')) + '</h3>' +
+            table([t('adm.mc.model'), t('adm.mc.ans'), t('adm.mc.own'), t('adm.mc.usd'), t('adm.mc.ms'), t('adm.mc.acc'), t('adm.mc.cit'), t('adm.mc.full'), t('adm.mc.lang'), t('adm.mc.best'), t('adm.mc.guard')], Object.keys(s.chat).map(function (m) {
+              var x = s.chat[m];
+              return '<tr>' + td(lab(m)) + td(x.answered + ' / ' + x.asked) + td(String(x.answeredByModel)) + td(usd(x.avgUsd)) + td(sec(x.medianMs)) + td(sc(x.judge.accuracy)) + td(sc(x.judge.citations)) + td(sc(x.judge.completeness)) + td(sc(x.judge.language)) + td(String(x.judgeBest)) + td(String(x.guardVerified)) + '</tr>';
+            })) + '<p class="muted" style="font-size:12.5px;margin:8px 0 0">' + esc(t('adm.mc.judgeNote')) + '</p>';
+          html += '<h3 style="font-size:16px;margin:22px 0 10px">' + esc(t('adm.mc.con')) + '</h3>' +
+            table([t('adm.mc.model'), t('adm.mc.planted'), t('adm.mc.find'), t('adm.mc.usd'), t('adm.mc.ms')], Object.keys(s.contracts).map(function (m) {
+              var x = s.contracts[m];
+              return '<tr>' + td(lab(m)) + td(x.plantedFound + ' / ' + x.planted) + td(x.findings + ' / ' + x.placed) + td(usd(x.avgUsd)) + td(sec(x.medianMs)) + '</tr>';
+            }));
+          html += '<h3 style="font-size:16px;margin:22px 0 10px">' + esc(t('adm.mc.op')) + '</h3>' +
+            table([t('adm.mc.model'), t('adm.mc.ans'), t('adm.mc.own'), t('adm.mc.sections'), t('adm.mc.usd'), t('adm.mc.ms'), t('adm.mc.chars')], Object.keys(s.opinions).map(function (m) {
+              var x = s.opinions[m];
+              return '<tr>' + td(lab(m)) + td(x.written + ' / ' + x.docs) + td(String(x.answeredByModel)) + td(String(x.allSections)) + td(usd(x.avgUsd)) + td(sec(x.medianMs)) + td(n0(x.avgChars)) + '</tr>';
+            }));
+          if (s.monthly) {
+            var v = r.volumes || {};
+            html += '<h3 style="font-size:16px;margin:22px 0 10px">' + esc(t('adm.mc.month')) + '</h3><p class="muted" style="font-size:12.5px;margin:0 0 8px">' + esc(t('adm.mc.vol')) + ': chat ' + n0(v.chat) + ' · Telegram ' + n0(v.telegram) + ' · ' + esc(t('adm.mc.con').split(' (')[0]) + ' ' + n0(v.analysis) + ' · ' + esc(t('adm.mc.op')) + ' ' + n0(v.opinion) + '</p>' +
+              table([t('adm.mc.model'), 'Chat + Telegram', t('adm.mc.con').split(' (')[0], t('adm.mc.op'), t('adm.mc.total')], Object.keys(s.monthly).map(function (m) {
+                var x = s.monthly[m];
+                return '<tr>' + td(lab(m)) + td(usd(x.chat)) + td(usd(x.analysis)) + td(usd(x.opinion)) + td('<b>' + usd(x.total) + '</b>', true) + '</tr>';
+              }));
+          }
+        }
+        box.innerHTML = html;
+      }
+      function load() {
+        J.api('/api/admin/model-compare').then(function (r) {
+          if (!r.ok) { box.innerHTML = errBox(r); return; }
+          show(r.data);
+          clearTimeout(timer);
+          if (r.data.running && document.body.contains(box)) timer = setTimeout(load, 15000);
+        });
+      }
+      load();
+      go.onclick = async function () {
+        busy(go, true); go.textContent = t('adm.mc.running') + '…';
+        var x = await J.api('/api/admin/model-compare', { method: 'POST' });
+        if (!x.ok) { busy(go, false); go.textContent = t('adm.mc.run'); box.innerHTML = errBox(x); return; }
+        load();
+      };
+    });
+  }
+
   /* ---------- marshrutlar ---------- */
   /* ---------- Kirish jurnali (data_access_log, src/privacy/access-log.js) ---------- */
   var accDays = 7;
@@ -1123,7 +1211,7 @@
     $$('[data-l]', m.body).forEach(function (b) { b.onclick = function () { m.close(); openDecision(id, b.dataset.l); }; });
   }
 
-  var VIEWS = { plenum: viewPlenum, ovoz: viewVc, kirish: viewAcc, pilot: viewPilot, sinov: viewLab, ai: viewAi, xaridlar: viewBuy, qabul: viewReg, sifat: viewFb, manbalar: viewSrc, korpus: viewCov, audit: viewAudit, landing: viewLanding, chegirmalar: viewOffers, telegram: viewTg, advokatlar: viewAtt, xizmatlar: viewSvc, ochirish: viewDel };
+  var VIEWS = { plenum: viewPlenum, ovoz: viewVc, kirish: viewAcc, pilot: viewPilot, sinov: viewLab, modellar: viewMc, ai: viewAi, xaridlar: viewBuy, qabul: viewReg, sifat: viewFb, manbalar: viewSrc, korpus: viewCov, audit: viewAudit, landing: viewLanding, chegirmalar: viewOffers, telegram: viewTg, advokatlar: viewAtt, xizmatlar: viewSvc, ochirish: viewDel };
   function guard(fn) { return function () { if (!J.isMaster()) { J.go('#/'); return; } fn.apply(null, arguments); }; }
   J.route(/^\/boshqaruv$/, guard(function () { J.viewAdmin(); }));
   J.route(/^\/boshqaruv\/([a-z]+)$/, guard(function (k) { (VIEWS[k] || J.viewAdmin)(); }));

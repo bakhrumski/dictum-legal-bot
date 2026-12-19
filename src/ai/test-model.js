@@ -28,6 +28,9 @@ const TEST_MODELS = Object.freeze([
   { id: 'deepseek/deepseek-v4-pro', label: 'DeepSeek V4 Pro' },
   { id: 'openai/gpt-6-luna', label: 'GPT-6 Luna' },
   { id: 'openai/gpt-6-sol', label: 'GPT-6 Sol' },
+  // 2026-12-19, owner: try Terra (and the newer Sol) before any switch
+  { id: 'openai/gpt-6.1-terra', label: 'GPT-6.1 Terra' },
+  { id: 'openai/gpt-6.2-sol', label: 'GPT-6.2 Sol' },
 ]);
 const ALLOWED = new Set(TEST_MODELS.map(m => m.id));
 
@@ -70,7 +73,7 @@ function createMiddleware({ verifyMaster, onApplied = () => {} }) {
     if (!ok) return next();
     res.setHeader('X-JAI-Test-Model', model);
     res.setHeader('Cache-Control', 'no-store');
-    try { onApplied(model, req); } catch (_) { /* annotation must not block the request */ }
+    try { onApplied(model, req, res); } catch (_) { /* annotation must not block the request */ }
     return als.run({ model }, next);
   };
 }

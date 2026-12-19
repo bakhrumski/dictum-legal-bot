@@ -23,6 +23,14 @@ const MODEL_PRICING = Object.freeze({
   'gpt-6-astra':      Object.freeze({ in: 10.00, out: 50.00, cached: 1.00 }),
   'gpt-6-sol':        Object.freeze({ in:  2.00, out: 10.00, cached: 0.20 }),
   'gpt-6-luna':       Object.freeze({ in:  0.10, out:  0.50, cached: 0.01 }),
+  // The later GPT-6 versions (developers.openai.com/api/docs/pricing, read
+  // 2026-12-19), Standard, short context (up to 272 000 input tokens; above
+  // that the long rate bills the whole request).
+  'gpt-6.1-terra':    Object.freeze({ in:  1.00, out:  5.00, cached: 0.05 }),
+  'gpt-6.1-sol':      Object.freeze({ in:  2.00, out: 10.00, cached: 0.10 }),
+  'gpt-6.2-sol':      Object.freeze({ in:  2.00, out: 10.00, cached: 0.10 }),
+  'gpt-6.2-astra':    Object.freeze({ in:  8.00, out: 40.00, cached: 0.40 }),
+  'gpt-6.3-astra':    Object.freeze({ in:  8.00, out: 40.00, cached: 0.40 }),
   'text-embedding-3-small': Object.freeze({ in: 0.02, out: 0, cached: 0.02 }),
   // VoiceLab list prices from the VoiceLab console, checked 2026-09-23. These
   // are the undiscounted rates on purpose: a trial bought at a discount has to
@@ -124,6 +132,7 @@ function calculateTokenCost(model, { inTokens = 0, outTokens = 0, cachedTokens =
 const PRICING_SOURCES = Object.freeze({
   openai_2026_08_11: { source: 'https://developers.openai.com/api/docs/models/compare', effectiveFrom: null, checkedAt: '2026-08-11', confirmation: 'official_list' },
   openai_2026_09_23: { source: 'OpenAI pricing page, Standard processing, short context', effectiveFrom: null, checkedAt: '2026-09-23', confirmation: 'official_list' },
+  openai_2026_12_19: { source: 'https://developers.openai.com/api/docs/pricing (Standard, short context: up to 272 000 input tokens)', effectiveFrom: null, checkedAt: '2026-12-19', confirmation: 'official_list' },
   gemini_2026_08_11: { source: 'https://ai.google.dev/gemini-api/docs/pricing (paid tier; the free tier bills $0)', effectiveFrom: null, checkedAt: '2026-08-11', confirmation: 'official_list' },
   voicelab_2026_09_23: { source: 'VoiceLab console list prices', effectiveFrom: null, checkedAt: '2026-09-23', confirmation: 'provider_console' },
   zai_2026_10_12: { source: 'https://docs.z.ai/guides/overview/pricing', effectiveFrom: null, checkedAt: '2026-10-12', confirmation: 'official_list' },
@@ -136,6 +145,7 @@ const PRICE_SOURCE_OF = Object.freeze({
   'gpt-5.6-sol': 'openai_2026_08_11', 'gpt-5.6': 'openai_2026_08_11', 'gpt-5.6-terra': 'openai_2026_08_11', 'gpt-5.6-luna': 'openai_2026_08_11',
   'gemini-2.5-flash': 'gemini_2026_08_11',
   'gpt-6-astra': 'openai_2026_09_23', 'gpt-6-sol': 'openai_2026_09_23', 'gpt-6-luna': 'openai_2026_09_23',
+  'gpt-6.1-terra': 'openai_2026_12_19', 'gpt-6.1-sol': 'openai_2026_12_19', 'gpt-6.2-sol': 'openai_2026_12_19', 'gpt-6.2-astra': 'openai_2026_12_19', 'gpt-6.3-astra': 'openai_2026_12_19',
   'text-embedding-3-small': 'openai_2026_08_11',
   'voicelab/aisha-comet': 'voicelab_2026_09_23', 'voicelab/aisha-orbit': 'voicelab_2026_09_23', 'voicelab/aisha-halo': 'voicelab_2026_09_23',
   'deepseek/deepseek-flash': 'deepseek_2026_10_12', 'deepseek/deepseek-v4-pro': 'deepseek_2026_10_12', 'deepseek/deepseek-flash-thinking': 'deepseek_2026_10_12',
