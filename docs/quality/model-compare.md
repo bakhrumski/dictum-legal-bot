@@ -27,6 +27,16 @@ Hisobot server xotirasida turadi: qayta ishga tushirishdan (deploy) keyin yo'qol
 - **Hakam:** GPT-6.2 Sol savolni, bizning qidiruv topgan lex.uz parchalarini va javoblarni aralashtirilgan harflar ostida ko'radi. OpenAI oilasidan bo'lgani uchun o'z oilasiga moyil bo'lishi mumkin — bir nechta javobni yurist o'qishi kerak.
 - **Oylik:** oxirgi 30 kun so'rovlari soni (`ai_requests`) × o'rtacha narx, hammasi bitta modelda. Telegram javobi veb javob narxida, muharrir tekshiruvi bitta sintetik shartnoma narxida — rejalashtirish raqami.
 
+## Birinchi ishga tushirish (2026-12-19) va undan keyingi o'zgarish
+
+Birinchi sinov 77 qadamdan 10-sida to'xtadi: server 5 soniyadan uzoq javob bermadi, Render'ning sog'liq tekshiruvi (health check) o'tmadi va xizmat qayta ishga tushirildi (12:48–12:50 Toshkent vaqti, sayt taxminan 2 daqiqa ishlamadi). Hisobot faqat xotirada edi va yo'qoldi.
+
+Shundan keyin:
+- hisobot har qadamdan oldin va keyin `model_compare_runs` jadvaliga yoziladi (migratsiya 055); qayta ishga tushgandan keyin sahifa oxirgi holatni "server qayta ishga tushdi" deb ko'rsatadi va **Davom ettirish** keyingi qadamdan boshlaydi;
+- har qadamda server qancha qotgani (event loop, `perf_hooks.monitorEventLoopDelay`), qadam vaqti va xotira yoziladi; sahifada eng uzun qotishlar jadvali bor;
+- xotira `MODEL_COMPARE_MAX_RSS_MB` (standart 400 MB) dan oshsa, sinov 90 soniya kutadi, keyin "xotira" deb to'xtaydi va keyin davom ettiriladi;
+- shartnoma tekshiruvi bir vaqtda 2 qism bilan ishlaydi (avval 4), qadamlar orasida 5 soniya tanaffus.
+
 ## Cheklovlar
 
 - Byudjet: `MODEL_COMPARE_MAX_USD` (standart $8); o'lchangan sarf yetganda keyingi qadam boshlanmaydi. Kutilgan sarf taxminan $2–4 (OpenAI qismi kreditdan, agar kalit kredit olgan tashkilotniki bo'lsa).

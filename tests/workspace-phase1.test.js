@@ -374,6 +374,7 @@ function transactionalPool(handler) {
       '20261212_052_doc_editor_confidential.sql',
       '20261216_053_doc_editor_hide_list.sql',
       '20261218_054_bot_master_stats.sql',
+      '20261219_055_model_compare_runs.sql',
     ]);
     assert.strictEqual(stripOuterTransaction('BEGIN;\nSELECT 1;\nCOMMIT;'), 'SELECT 1;');
   });
