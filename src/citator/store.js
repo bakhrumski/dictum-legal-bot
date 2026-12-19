@@ -27,12 +27,13 @@ function lexIdOf(url) {
 }
 
 /** One read page -> its row (or null when it is not a current act page). Pure. */
-function rowOf(url, html, parsed = {}) {
+function rowOf(url, html, parsed = {}, precomputed = {}) {
   const id = lexIdOf(url);
   if (!id || /[?&]ONDATE=/iu.test(String(url))) return null;
   const meta = parsed.metadata || {};
   if (meta.snapshot_date) return null;
-  const c = parseChanges(html);
+  // read in the lex.uz page worker when the page was large (src/rag/lex-parse-pool.js)
+  const c = (precomputed && precomputed.changes) || parseChanges(html);
   const repealed = meta.repealed_date ? require('./changes').isoDate(meta.repealed_date) : null;
   return {
     lex_id: id,
@@ -61,10 +62,10 @@ async function writeRow(db, r) {
 
 /** The page observer for fetch-lex: records in the background, never throws, never waits. */
 function createRecorder(db, { log = (m) => console.warn(m) } = {}) {
-  return function recordPage(url, html, parsed) {
+  return function recordPage(url, html, parsed, precomputed) {
     if (off() || !db) return;
     let row;
-    try { row = rowOf(url, html, parsed); } catch (e) { log(`[CITATOR] parse: ${e.message}`); return; }
+    try { row = rowOf(url, html, parsed, precomputed); } catch (e) { log(`[CITATOR] parse: ${e.message}`); return; }
     if (!row) return;
     const last = recent.get(row.lex_id);
     if (last && Date.now() - last < RECORD_EVERY_MS) return;
