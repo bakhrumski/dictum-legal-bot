@@ -150,6 +150,45 @@ function stubDeps(over = {}) {
     assert.strictEqual(asked.length, 0);
   });
 
+  await test('every step is saved; a restart mid-run is restored as interrupted and resumes from the next step', async () => {
+    const saved = [];
+    const { deps, asked } = stubDeps({ save: async (rep, status) => { saved.push({ status, rep: JSON.parse(JSON.stringify(rep)) }); } });
+    await mc.createModelCompare(deps).run({ maxUsd: 100 });
+    assert.ok(saved.length > 77, 'saved before and after every step');
+    assert.strictEqual(saved[saved.length - 1].status, 'done');
+    // the process dies in the middle: the last row it wrote is a running one, here the 21st
+    const lastRunning = saved.filter(x => x.status === 'running' && x.rep.current)[10];
+    assert.ok(lastRunning.rep.current, 'the step in flight is named');
+    // a new process after the restart: the last row still says running
+    const second = mc.createModelCompare({ ...stubDeps().deps, load: async () => ({ status: 'running', report: lastRunning.rep }) });
+    const restored = await second.restore();
+    assert.strictEqual(restored.stopped, 'interrupted');
+    assert.ok(second.resumable(restored));
+    const before = asked.length;
+    const doneBefore = restored.chat.reduce((k, r) => k + Object.values(r.models).filter(x => x.ok || x.http).length, 0);
+    assert.ok(doneBefore > 0 && doneBefore < 45);
+    const { deps: d2, asked: asked2 } = stubDeps();
+    const third = mc.createModelCompare(d2);
+    const rep = await third.run({ maxUsd: 100, resumeFrom: restored });
+    assert.strictEqual(rep.stopped, null);
+    // nothing done before is asked again: 45 chat in all, minus what the first run finished
+    assert.strictEqual(asked2.filter(a => a.p === '/api/legal-chat').length, 45 - doneBefore);
+    assert.ok(before > 0 && rep.resumedAt.length === 1);
+    assert.strictEqual(rep.chat.length, 15);
+  });
+
+  await test('high memory: the run waits, then stops as memory and can go on; stalls are recorded per step', async () => {
+    const { deps, asked } = stubDeps({ memoryMb: () => 500, maxRssMb: 400, memoryWaitMs: 5 });
+    const rep = await mc.createModelCompare(deps).run({ maxUsd: 100 });
+    assert.strictEqual(rep.stopped, 'memory');
+    assert.strictEqual(asked.length, 0);
+    let mb = 100;
+    const { deps: d2 } = stubDeps({ memoryMb: () => mb, maxRssMb: 400, loopDelay: { reset() {}, maxMs: () => 6200 } });
+    const rep2 = await mc.createModelCompare(d2).run({ maxUsd: 100 });
+    assert.strictEqual(rep2.stopped, null);
+    assert.ok(rep2.memory.length >= 77 && rep2.memory.every(x => x.maxStallMs === 6200 && x.rssMb === 100 && x.ms >= 0));
+  });
+
   await test('server: master-only routes, the request id only on a master test model, the key never returned', () => {
     const src = fs.readFileSync(path.join(__dirname, '../src/api/server.js'), 'utf8');
     assert.ok(/app\.get\('\/api\/admin\/model-compare', requireMasterAdmin,/u.test(src));
@@ -169,6 +208,7 @@ function stubDeps(over = {}) {
     assert.ok(/modellar: viewMc/u.test(js));
     assert.ok((js.match(/'adm\.mc\.run':/gu) || []).length >= 2);
     assert.ok(/\/api\/admin\/model-compare\?download=1/u.test(js));
+    assert.ok(/body: resume \? \{ resume: true \}/u.test(js));
   });
 
   if (failed) { console.error(`${failed} failed`); process.exit(1); }

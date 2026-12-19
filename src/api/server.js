@@ -1352,7 +1352,7 @@ const modelCompare = require('../services/model-compare').createModelCompare({
     }
   }),
   callModel: (messages, options) => callOpenAI(messages, { ...options, userId: modelCompareAdminId }),
-  legalCheck: (text, opts) => require('../editor/legal-check').check(text, { ...opts, adminId: modelCompareAdminId, endpoint: '/api/admin/model-compare/contract' }),
+  legalCheck: (text, opts) => require('../editor/legal-check').check(text, { ...opts, concurrency: 2, adminId: modelCompareAdminId, endpoint: '/api/admin/model-compare/contract' }),
   retrieve: async (question, topic) => {
     const r = await retrieveLegalContext(question, LEGAL_TOPICS[topic] ? topic : null, null, { noWebFallback: true });
     return typeof r === 'string' ? r : (r && r.context) || '';
@@ -1388,6 +1388,31 @@ const modelCompare = require('../services/model-compare').createModelCompare({
          FROM ai_requests WHERE started_at > now() - interval '30 days'`);
     return { days: 30, ...(r.rows[0] || {}) };
   },
+  // the report after every step (migration 055), so a restart loses nothing and the run goes on
+  save: async (report, status) => {
+    if (modelCompareRowId) {
+      await pool.query(`UPDATE model_compare_runs SET report = $2, status = $3, updated_at = now() WHERE id = $1`, [modelCompareRowId, JSON.stringify(report), status]);
+    } else {
+      const r = await pool.query(`INSERT INTO model_compare_runs (report, status) VALUES ($1, $2) RETURNING id`, [JSON.stringify(report), status]);
+      modelCompareRowId = r.rows[0].id;
+    }
+  },
+  load: async () => {
+    const r = await pool.query(`SELECT id, status, report FROM model_compare_runs ORDER BY id DESC LIMIT 1`);
+    if (!r.rows[0]) return null;
+    modelCompareRowId = r.rows[0].id;
+    return { status: r.rows[0].status, report: r.rows[0].report };
+  },
+  // the instance has 512 MB: above MODEL_COMPARE_MAX_RSS_MB (default 400) the run waits, then stops to go on later
+  memoryMb: () => process.memoryUsage().rss / 1048576,
+  // how long the event loop was stuck: a stall of 5 s fails Render's health check (2026-12-19)
+  loopDelay: (() => {
+    const h = require('perf_hooks').monitorEventLoopDelay({ resolution: 50 });
+    h.enable();
+    return { reset: () => h.reset(), maxMs: () => h.max / 1e6 };
+  })(),
+  maxRssMb: Number(process.env.MODEL_COMPARE_MAX_RSS_MB) || 400,
+  pauseMs: 5000,
   dailyRoom: async () => {
     const budgetUsd = Number(process.env.LLM_DAILY_BUDGET_USD || 0);
     if (!budgetUsd) return null;
@@ -1398,8 +1423,10 @@ const modelCompare = require('../services/model-compare').createModelCompare({
 // the master who started the run: its requests go to the server as that session
 let modelCompareCookie = null;
 let modelCompareAdminId = null;
-app.get('/api/admin/model-compare', requireMasterAdmin, (req, res) => {
+let modelCompareRowId = null;
+app.get('/api/admin/model-compare', requireMasterAdmin, async (req, res) => {
   res.set('Cache-Control', 'no-store');
+  await modelCompare.restore();
   const st = modelCompare.status();
   if (req.query.download === '1') {
     if (!st.report) return res.status(404).json({ error: "Hali hisobot yo'q." });
@@ -1408,7 +1435,7 @@ app.get('/api/admin/model-compare', requireMasterAdmin, (req, res) => {
   }
   // the page gets the summary; the answers are in the download
   const rep = st.report ? { ...st.report, chat: undefined, contracts: undefined, opinions: undefined } : null;
-  res.json({ ...st, report: rep, configured: { openai: !!process.env.GPT_API_KEY, deepseek: !!process.env.DEEPSEEK_API_KEY },
+  res.json({ ...st, report: rep, resumable: !st.running && modelCompare.resumable(st.report), configured: { openai: !!process.env.GPT_API_KEY, deepseek: !!process.env.DEEPSEEK_API_KEY },
     maxUsd: Number(process.env.MODEL_COMPARE_MAX_USD) || require('../services/model-compare').DEFAULT_MAX_USD });
 });
 app.post('/api/admin/model-compare', require('../auth/same-origin').requireSameOrigin, requireMasterAdmin, async (req, res) => {
@@ -1418,10 +1445,14 @@ app.post('/api/admin/model-compare', require('../auth/same-origin').requireSameO
   modelCompareCookie = req.get('cookie') || '';
   modelCompareAdminId = req.session.adminId;
   const maxUsd = Number(process.env.MODEL_COMPARE_MAX_USD) || require('../services/model-compare').DEFAULT_MAX_USD;
+  // "Davom ettirish": the saved run goes on from its next step; otherwise a new run (a new saved row)
+  const saved = await modelCompare.restore();
+  const resumeFrom = req.body && req.body.resume === true && modelCompare.resumable(saved) ? saved : null;
+  if (!resumeFrom) modelCompareRowId = null;
   // a check that refuses (daily ceiling) answers now; the run itself goes on in the background
   let started;
   const done = usageLedger.runWithRequest({ service: 'web', kind: 'model-compare', userIdOf: () => modelCompareAdminId }, () =>
-    modelCompare.run({ maxUsd, startedBy: req.session.adminId, onStart: () => started && started() }));
+    modelCompare.run({ maxUsd, startedBy: req.session.adminId, resumeFrom, onStart: () => started && started() }));
   const first = await Promise.race([done.then(() => 'done', (e) => e), new Promise(r => { started = () => r('started'); setTimeout(() => r('started'), 1500); })]);
   if (first instanceof Error) return res.status(first.code === 'DAILY_BUDGET' ? 409 : 500).json({ error: first.message, code: first.code || 'ERROR' });
   done.catch(e => console.error('[MODEL-COMPARE] failed:', usageLedger.safeMessage(e)));

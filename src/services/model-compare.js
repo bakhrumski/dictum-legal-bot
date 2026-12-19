@@ -111,7 +111,7 @@ const median = xs => { const v = xs.filter(x => x != null && Number.isFinite(Num
  */
 function createModelCompare(deps) {
   const d = { pauseMs: 3000, spendWaitMs: 1500, retryWaitMs: 65000, ...deps };
-  const state = { running: false, startedAt: null, step: null, done: 0, total: 0, spentUsd: 0, report: null, error: null };
+  const state = { running: false, startedAt: null, step: null, done: 0, total: 0, spentUsd: 0, report: null, error: null, rssMb: null };
 
   const total = () => CHAT_CASES.length * CHAT_MODELS.length + CHAT_CASES.length + CONTRACT_DOCS.length * CHAT_MODELS.length + OPINION_DOCS.length * OPINION_MODELS.length;
 
@@ -267,62 +267,124 @@ function createModelCompare(deps) {
     return s;
   }
 
-  async function run({ maxUsd = DEFAULT_MAX_USD, startedBy = null, onStart = null } = {}) {
+  /** Steps already done in a saved report (a resumed run skips them). */
+  const doneChat = (rep, id, m) => { const r = rep.chat.find(x => x.id === id); return !!(r && r.models[m] && (r.models[m].ok || r.models[m].http)); };
+  const doneJudge = (rep, id) => { const r = rep.chat.find(x => x.id === id); return !!(r && r.judge); };
+  const doneDoc = (list, id, m) => { const r = list.find(x => x.id === id); return !!(r && r.models[m]); };
+  const countDone = (rep) => rep.chat.reduce((n, r) => n + Object.keys(r.models).length + (r.judge ? 1 : 0), 0)
+    + rep.contracts.reduce((n, r) => n + Object.keys(r.models).length, 0) + rep.opinions.reduce((n, r) => n + Object.keys(r.models).length, 0);
+
+  async function save(rep, status) {
+    if (!d.save) return;
+    try { await d.save(rep, status); } catch (_) { /* the run goes on; the report is still in memory */ }
+  }
+
+  /**
+   * Before each step: the server's memory (rss). Above the limit the run waits for it to fall
+   * (up to memoryWaitMs), then stops as 'memory' rather than take the site down: the report is
+   * saved and the run goes on later from the next step.
+   */
+  async function memoryOk() {
+    if (!d.memoryMb) return true;
+    const limit = d.maxRssMb || 400;
+    const until = Date.now() + (d.memoryWaitMs == null ? 90000 : d.memoryWaitMs);
+    for (;;) {
+      const mb = d.memoryMb();
+      state.rssMb = mb;
+      if (mb == null || mb < limit) return true;
+      if (Date.now() >= until) return false;
+      await sleep(Math.min(10000, Math.max(1, d.memoryWaitMs || 10000)));
+    }
+  }
+
+  async function run({ maxUsd = DEFAULT_MAX_USD, startedBy = null, onStart = null, resumeFrom = null } = {}) {
     if (state.running) { const e = new Error('A comparison is already running.'); e.code = 'RUNNING'; throw e; }
     const room = d.dailyRoom ? await d.dailyRoom() : null;
     if (room && room.budgetUsd > 0 && room.budgetUsd - room.spentUsd < maxUsd + 1) {
       const e = new Error(`The daily AI ceiling ($${room.budgetUsd}) has $${Math.max(0, room.budgetUsd - room.spentUsd).toFixed(2)} left today; this run may spend up to $${maxUsd}. Customers would fall back to the free tier. Run it tomorrow or raise LLM_DAILY_BUDGET_USD.`);
       e.code = 'DAILY_BUDGET'; throw e;
     }
-    Object.assign(state, { running: true, startedAt: new Date().toISOString(), step: 'preflight', done: 0, total: total(), spentUsd: 0, error: null });
-    const rep = { version: 1, startedAt: state.startedAt, startedBy, maxUsd, models: { chat: CHAT_MODELS, opinions: OPINION_MODELS, judge: JUDGE_MODEL },
-      preflight: null, volumes: null, chat: [], contracts: [], opinions: [], stopped: null };
+    const rep = resumeFrom
+      ? { ...resumeFrom, stopped: null, finishedAt: null, resumedAt: [...(resumeFrom.resumedAt || []), new Date().toISOString()], chat: resumeFrom.chat || [], contracts: resumeFrom.contracts || [], opinions: resumeFrom.opinions || [], memory: resumeFrom.memory || [] }
+      : { version: 2, startedAt: new Date().toISOString(), startedBy, maxUsd, models: { chat: CHAT_MODELS, opinions: OPINION_MODELS, judge: JUDGE_MODEL },
+        preflight: null, volumes: null, chat: [], contracts: [], opinions: [], memory: [], stopped: null };
+    rep.maxUsd = maxUsd;
+    Object.assign(state, { running: true, startedAt: rep.startedAt, step: 'preflight', done: countDone(rep), total: total(), spentUsd: Number(rep.spentUsd) || 0, error: null });
     state.report = rep;
     if (typeof onStart === 'function') { try { onStart(); } catch (_) { /* the caller's notice only */ } }
+    const step = async (label, fn) => {
+      if (over(maxUsd)) { rep.stopped = 'budget'; return false; }
+      if (!(await memoryOk())) { rep.stopped = 'memory'; return false; }
+      state.step = label;
+      // saved before the step too: after a restart the report says which step was running
+      rep.current = label;
+      rep.memory.push({ step: label, at: new Date().toISOString(), rssMb: state.rssMb == null ? null : Math.round(state.rssMb) });
+      if (rep.memory.length > 200) rep.memory.shift();
+      await save(rep, 'running');
+      const t0 = Date.now();
+      if (d.loopDelay) d.loopDelay.reset();
+      await fn();
+      // the longest the server's event loop was stuck during this step: Render restarts the
+      // service when its health check gets no answer for 5 s (the first run, 2026-12-19)
+      const last = rep.memory[rep.memory.length - 1];
+      if (d.loopDelay) last.maxStallMs = Math.round(d.loopDelay.maxMs());
+      last.ms = Date.now() - t0;
+      state.done++;
+      rep.current = null;
+      rep.spentUsd = round(state.spentUsd, 4);
+      await save(rep, 'running');
+      return true;
+    };
     try {
       rep.preflight = await d.preflight();
       if (!rep.preflight || !rep.preflight.ok) { rep.stopped = 'openai_unreachable'; return rep; }
-      try { rep.volumes = d.volumes ? await d.volumes() : null; } catch (_) { rep.volumes = null; }
+      if (!rep.volumes) { try { rep.volumes = d.volumes ? await d.volumes() : null; } catch (_) { rep.volumes = null; } }
+      await save(rep, 'running');
       const cases = d.cases().filter(c => CHAT_CASES.includes(c.id));
       for (const c of cases) {
-        const row = { id: c.id, topic: c.topic, lang: c.lang, question: c.question, models: {}, judge: null };
-        rep.chat.push(row);
+        let row = rep.chat.find(x => x.id === c.id);
+        if (!row) { row = { id: c.id, topic: c.topic, lang: c.lang, question: c.question, models: {}, judge: null }; rep.chat.push(row); }
         for (const m of CHAT_MODELS) {
-          if (over(maxUsd)) { rep.stopped = 'budget'; return rep; }
-          state.step = `chat ${c.id} ${short(m)}`;
-          row.models[m] = await chatOne(c, m).catch(e => ({ ok: false, error: String(e.message || e).slice(0, 200) }));
-          state.done++;
+          if (doneChat(rep, c.id, m)) continue;
+          const go = await step(`chat ${c.id} ${short(m)}`, async () => {
+            row.models[m] = await chatOne(c, m).catch(e => ({ ok: false, error: String(e.message || e).slice(0, 200) }));
+          });
+          if (!go) return rep;
           if (row.models[m].http === 401 || row.models[m].http === 403) { rep.stopped = 'session'; return rep; }
           await sleep(d.pauseMs);
         }
-        if (over(maxUsd)) { rep.stopped = 'budget'; return rep; }
-        state.step = `judge ${c.id}`;
-        row.judge = await judgeOne(c, row.models).catch(e => ({ error: String(e.message || e).slice(0, 200) }));
-        state.done++;
+        if (doneJudge(rep, c.id)) continue;
+        const go = await step(`judge ${c.id}`, async () => {
+          row.judge = await judgeOne(c, row.models).catch(e => ({ error: String(e.message || e).slice(0, 200) }));
+        });
+        if (!go) return rep;
       }
       const docs = d.contracts();
       for (const id of CONTRACT_DOCS) {
         const doc = docs.find(x => x.id === id);
         if (!doc) continue;
-        const row = { id, type: doc.type, lang: doc.lang, pages: doc.pages, models: {} };
-        rep.contracts.push(row);
+        let row = rep.contracts.find(x => x.id === id);
+        if (!row) { row = { id, type: doc.type, lang: doc.lang, pages: doc.pages, models: {} }; rep.contracts.push(row); }
         for (const m of CHAT_MODELS) {
-          if (over(maxUsd)) { rep.stopped = 'budget'; return rep; }
-          state.step = `contract ${id} ${short(m)}`;
-          row.models[m] = await contractOne(doc, m).catch(e => ({ ok: false, error: String(e.message || e).slice(0, 200) }));
-          state.done++;
+          if (doneDoc(rep.contracts, id, m)) continue;
+          const go = await step(`contract ${id} ${short(m)}`, async () => {
+            row.models[m] = await contractOne(doc, m).catch(e => ({ ok: false, error: String(e.message || e).slice(0, 200) }));
+          });
+          if (!go) return rep;
+          await sleep(d.pauseMs);
         }
       }
       for (const id of OPINION_DOCS) {
         const doc = docs.find(x => x.id === id);
         if (!doc) continue;
-        const row = { id, type: doc.type, lang: doc.lang, pages: doc.pages, models: {} };
-        rep.opinions.push(row);
+        let row = rep.opinions.find(x => x.id === id);
+        if (!row) { row = { id, type: doc.type, lang: doc.lang, pages: doc.pages, models: {} }; rep.opinions.push(row); }
         for (const m of OPINION_MODELS) {
-          if (over(maxUsd)) { rep.stopped = 'budget'; return rep; }
-          state.step = `opinion ${id} ${short(m)}`;
-          row.models[m] = await opinionOne(doc, m).catch(e => ({ ok: false, error: String(e.message || e).slice(0, 200) }));
-          state.done++;
+          if (doneDoc(rep.opinions, id, m)) continue;
+          const go = await step(`opinion ${id} ${short(m)}`, async () => {
+            row.models[m] = await opinionOne(doc, m).catch(e => ({ ok: false, error: String(e.message || e).slice(0, 200) }));
+          });
+          if (!go) return rep;
           if (row.models[m].http === 401 || row.models[m].http === 403) { rep.stopped = 'session'; return rep; }
           await sleep(d.pauseMs);
         }
@@ -338,15 +400,33 @@ function createModelCompare(deps) {
       rep.summary = summarize(rep);
       state.running = false;
       state.step = null;
+      await save(rep, rep.stopped ? 'stopped' : 'done');
     }
   }
-
   function status() {
     return { running: state.running, startedAt: state.startedAt, step: state.step, done: state.done, total: state.total || total(),
-      spentUsd: round(state.spentUsd, 4), error: state.error, report: state.report };
+      spentUsd: round(state.spentUsd, 4), error: state.error, rssMb: state.rssMb == null ? null : Math.round(state.rssMb), report: state.report };
   }
 
-  return { run, status, _internal: { summarize, plantedHits, answeredBy, shuffled, parseJson, total } };
+  /** The last saved report when this process has none (after a restart). A run saved as running was cut off. */
+  async function restore() {
+    if (state.report || !d.load) return state.report;
+    try {
+      const saved = await d.load();
+      if (saved && saved.report) {
+        state.report = { ...saved.report, stopped: saved.status === 'running' ? 'interrupted' : saved.report.stopped };
+        if (!state.report.summary) state.report.summary = summarize(state.report);
+        state.done = countDone(state.report);
+        state.spentUsd = Number(state.report.spentUsd) || 0;
+      }
+    } catch (_) { /* nothing saved, or the table is not there yet */ }
+    return state.report;
+  }
+
+  /** A run can go on from its next step: stopped by memory, a restart, the budget or an error, and not finished. */
+  const resumable = (rep) => !!(rep && rep.stopped && ['memory', 'interrupted', 'error', 'budget'].includes(rep.stopped) && countDone(rep) < total());
+
+  return { run, status, restore, resumable, _internal: { summarize, plantedHits, answeredBy, shuffled, parseJson, total } };
 }
 
 module.exports = { createModelCompare, CHAT_CASES, CHAT_MODELS, CONTRACT_DOCS, OPINION_DOCS, OPINION_MODELS, JUDGE_MODEL, DEFAULT_MAX_USD, JUDGE_SYSTEM };
