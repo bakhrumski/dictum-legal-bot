@@ -1412,6 +1412,10 @@ const modelCompare = require('../services/model-compare').createModelCompare({
     return { reset: () => h.reset(), maxMs: () => h.max / 1e6 };
   })(),
   maxRssMb: Number(process.env.MODEL_COMPARE_MAX_RSS_MB) || 400,
+  // what kept the thread busy in each step, and how lex.uz pages were read (2026-12-19:
+  // stalls of 4-17 s stayed after PR 645)
+  profiler: require('../services/block-profiler').createBlockProfiler(),
+  parseStats: () => require('../rag/fetch-lex').takePageStats(),
   pauseMs: 5000,
   dailyRoom: async () => {
     const budgetUsd = Number(process.env.LLM_DAILY_BUDGET_USD || 0);

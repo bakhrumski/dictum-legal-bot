@@ -142,12 +142,28 @@ function observePage(url, html, parsed, precomputed) {
  * the citator's change notes are read there too. Returns { parsed, changes }
  * (changes null when read here: the citator reads them itself).
  */
+// pages read since the last takePageStats() (the model comparison records them per step)
+const pageStats = () => ({ here: 0, hereMaxMs: 0, hereMaxKb: 0, worker: 0, workerMaxMs: 0, failed: 0 });
+let pages = pageStats();
+function takePageStats() { const out = pages; pages = pageStats(); return out; }
+
 async function readPage(html, url, signal) {
   const pool = require('./lex-parse-pool');
-  if (!pool.useWorker(html)) return { parsed: parseLexHtml(html, url), changes: null };
   const started = Date.now();
-  const out = await pool.lexParsePool().parse(html, url, { signal, changes: !!pageObserver });
-  console.log(`[FETCH-LEX] Read ${(html.length / 1024).toFixed(0)} KB off the main thread in ${Date.now() - started} ms`);
+  if (!pool.useWorker(html)) {
+    const parsed = parseLexHtml(html, url);
+    const ms = Date.now() - started;
+    pages.here++;
+    if (ms > pages.hereMaxMs) { pages.hereMaxMs = ms; pages.hereMaxKb = Math.round(html.length / 1024); }
+    return { parsed, changes: null };
+  }
+  let out;
+  try { out = await pool.lexParsePool().parse(html, url, { signal, changes: !!pageObserver }); }
+  catch (e) { pages.failed++; throw e; }
+  const ms = Date.now() - started;
+  pages.worker++;
+  pages.workerMaxMs = Math.max(pages.workerMaxMs, ms);
+  console.log(`[FETCH-LEX] Read ${(html.length / 1024).toFixed(0)} KB off the main thread in ${ms} ms`);
   return out;
 }
 
@@ -587,4 +603,4 @@ function formatForIngestion(doc, opts = {}) {
   return `${header}\n\n${doc.body}`;
 }
 
-module.exports = { isLexUrl, allowHostForTests, fetchLexDocument, parseLexHtml, formatForIngestion, extractTitleMetadata, httpGet, inferDocLanguage, setPageObserver };
+module.exports = { isLexUrl, allowHostForTests, fetchLexDocument, parseLexHtml, formatForIngestion, extractTitleMetadata, httpGet, inferDocLanguage, setPageObserver, takePageStats };
