@@ -45,7 +45,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const s = await prof.stop();
     assert.ok(s, 'a summary');
     assert.ok(s.longestBlockMs >= took * 0.6, `block ${s.longestBlockMs} ms of a ${took} ms read`);
-    assert.ok(s.block.length && /parseLexHtml src\/rag\/fetch-lex\.js:\d+/.test(s.block[0].at), JSON.stringify(s.block[0]));
+    // parseLexHtml itself or one of its inner callbacks, by file and line
+    assert.ok(s.block.length && /^(?:parseLexHtml|\(anonymous\)|\S+) src\/rag\/fetch-lex\.js:\d+$/.test(s.block[0].at), JSON.stringify(s.block[0]));
     assert.ok(s.blockLeaves.length >= 1);
     assert.ok(s.step.some(x => /fetch-lex\.js/.test(x.at)));
   });

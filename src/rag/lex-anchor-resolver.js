@@ -118,7 +118,15 @@ async function fetchAnchorIndex(sourceUrl) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     try {
-      const html = await httpGet(url, 5, controller.signal);
+      // a cited act is often a code (2-4 MB): its two DOMs were built in the
+      // server's own thread, for every cited act at once (2026-12-20 report:
+      // 5-15 s stalls and most of the garbage collection). A large page is
+      // read in the lex.uz page worker (lex-parse-pool.js); the page size is
+      // bounded like any act page (LEX_PAGE_MAX_KB).
+      const maxBytes = Math.max(256, Number(process.env.LEX_PAGE_MAX_KB) || 7000) * 1024;
+      const html = await httpGet(url, 5, controller.signal, maxBytes);
+      const pool = require('./lex-parse-pool');
+      if (pool.useWorker(html)) return pool.lexParsePool().anchors(html, url, { signal: controller.signal });
       return buildAnchorIndexFromHtml(html, url);
     } finally {
       clearTimeout(timer);

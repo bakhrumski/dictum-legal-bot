@@ -24,11 +24,18 @@
  * - If worker threads cannot start, or LEX_PARSE_WORKER=off, every page is
  *   read in this thread as before.
  *
- * Memory: the worker's heap is capped at LEX_PARSE_WORKER_MAX_MB (224; a 4 MB
- * page needs about 160, so pages up to about 6 MB fit) with a small young
- * generation, and the worker is ended after LEX_PARSE_WORKER_IDLE_MS (10 s)
- * with nothing to read, so its memory is not held between questions. A page
- * past the cap fails like any page that could not be read; the instance does not.
+ * Memory: the worker's heap is capped at LEX_PARSE_WORKER_MAX_MB (176; a 4.5 MB
+ * page fits) with a small young generation, and the worker is ended after
+ * LEX_PARSE_WORKER_IDLE_MS (10 s) with nothing to read, so its memory is not
+ * held between questions. Before a page is sent, the server's memory is
+ * checked against LEX_PARSE_MAX_RSS_MB (280; 'off' turns it off): the instance
+ * has 512 MB and Render restarted it three times for memory on 2026-12-19/20.
+ * A page past the cap or the limit fails like any page that could not be
+ * read; the instance does not.
+ *
+ * Two kinds of work go here (2026-12-21): 'page' (fetch-lex: the act's text)
+ * and 'anchors' (lex-anchor-resolver: the article / part / band ids for links
+ * to a cited act, which built two DOMs of every cited code in this thread).
  */
 
 const path = require('path');
@@ -41,7 +48,9 @@ const minBytes = () => num(process.env.LEX_PARSE_WORKER_MIN_KB, 200) * 1024;
 const timeoutMs = () => num(process.env.LEX_PARSE_TIMEOUT_MS, 30000);
 const off = () => String(process.env.LEX_PARSE_WORKER || '').toLowerCase() === 'off';
 
-function createPool({ file = WORKER_FILE, timeout = timeoutMs, maxOldMb = () => num(process.env.LEX_PARSE_WORKER_MAX_MB, 224), idleMs = () => num(process.env.LEX_PARSE_WORKER_IDLE_MS, 10000), log = console } = {}) {
+function createPool({ file = WORKER_FILE, timeout = timeoutMs, maxOldMb = () => num(process.env.LEX_PARSE_WORKER_MAX_MB, 176), idleMs = () => num(process.env.LEX_PARSE_WORKER_IDLE_MS, 10000),
+  maxRssMb = () => (String(process.env.LEX_PARSE_MAX_RSS_MB || '').toLowerCase() === 'off' ? 0 : num(process.env.LEX_PARSE_MAX_RSS_MB, 280)),
+  rssMb = () => process.memoryUsage().rss / 1048576, log = console } = {}) {
   let worker = null, seq = 0, busy = null, idleTimer = null;
   const queue = [];
 
@@ -54,7 +63,7 @@ function createPool({ file = WORKER_FILE, timeout = timeoutMs, maxOldMb = () => 
     w.on('message', (m) => {
       if (!busy || busy.id !== (m && m.id)) return;
       const job = busy; busy = null;
-      if (m.ok) finish(job, { parsed: m.parsed, changes: m.changes || null });
+      if (m.ok) finish(job, job.kind === 'anchors' ? Object.assign(Object.create(null), m.index || {}) : { parsed: m.parsed, changes: m.changes || null });
       else fail(job, Object.assign(new Error(m.error || 'lex.uz page could not be read'), { code: 'LEX_PARSE_FAILED' }));
       pump();
     });
@@ -87,6 +96,26 @@ function createPool({ file = WORKER_FILE, timeout = timeoutMs, maxOldMb = () => 
       return;
     }
     clearTimeout(idleTimer);
+    // memory: a code page's DOM needs 150-250 MB more; the instance has 512 MB
+    // (2026-12-20: three restarts for memory). Above LEX_PARSE_MAX_RSS_MB the
+    // idle worker is ended first (its heap is the likeliest to give back); if
+    // that is not enough the page is not read and fails like an unreadable page.
+    const limit = maxRssMb();
+    if (limit && rssMb() > limit) {
+      if (worker && !busy) { const old = worker; worker = null; old.terminate().catch(() => {}); }
+      if (!job.memoryRetried) {
+        job.memoryRetried = true;
+        queue.unshift(job);
+        setTimeout(pump, 300);
+        return;
+      }
+      if (rssMb() > limit) {
+        fail(job, Object.assign(new Error(`not read: the server uses ${Math.round(rssMb())} MB (limit ${limit})`), { code: 'LEX_PARSE_MEMORY' }));
+        log.warn(`[FETCH-LEX] page not read, memory ${Math.round(rssMb())} MB > ${limit} MB: ${job.url}`);
+        pump();
+        return;
+      }
+    }
     if (!worker) worker = start();
     const w = worker;
     busy = job; job.worker = w;
@@ -99,14 +128,18 @@ function createPool({ file = WORKER_FILE, timeout = timeoutMs, maxOldMb = () => 
       w.terminate().catch(() => {});
       pump();
     }, timeout());
-    w.postMessage({ id: job.id, html: job.html, url: job.url, changes: job.changes });
+    w.postMessage({ id: job.id, kind: job.kind, html: job.html, url: job.url, changes: job.changes });
     job.html = null; // the worker has its copy
   }
 
   /** (html, url, { signal, changes }) -> Promise<{ parsed, changes }>, read in the worker. */
-  function parse(html, url, { signal, changes = false } = {}) {
+  function parse(html, url, opts = {}) { return submit('page', html, url, opts); }
+  /** (html, url, { signal }) -> Promise<anchor index> (lex-anchor-resolver), read in the worker. */
+  function anchors(html, url, opts = {}) { return submit('anchors', html, url, opts); }
+
+  function submit(kind, html, url, { signal, changes = false } = {}) {
     return new Promise((resolve, reject) => {
-      const job = { id: ++seq, html: String(html || ''), url, changes: !!changes, resolve, reject, done: false, timer: null, worker: null, cleanup: () => {} };
+      const job = { id: ++seq, kind, html: String(html || ''), url, changes: !!changes, resolve, reject, done: false, timer: null, worker: null, cleanup: () => {} };
       if (signal) {
         if (signal.aborted) { reject(Object.assign(new Error('cancelled before the page was read'), { name: 'AbortError' })); return; }
         const onAbort = () => {
@@ -128,7 +161,7 @@ function createPool({ file = WORKER_FILE, timeout = timeoutMs, maxOldMb = () => 
     if (w) await w.terminate();
   }
 
-  return { parse, close, get waiting() { return queue.filter(j => !j.done).length + (busy ? 1 : 0); } };
+  return { parse, anchors, close, get waiting() { return queue.filter(j => !j.done).length + (busy ? 1 : 0); } };
 }
 
 let shared = null;
