@@ -97,7 +97,7 @@ async function docxXml(html, opts) {
     assert.ok(find.includes('ed.commands.setFindRanges(list, cur)'), 'hits are decorations, never in the text');
     assert.ok(/for \(var i = all\.length - 1; i >= 0; i--\) p\.tr\.insertText/.test(find), 'replace all: one step, from the end');
     assert.ok(/o\.canWrite \? '<div class="ed-frow ed-frep"/.test(find), 'replace only for editors');
-    assert.ok(/<script src="\/app\/editor-find\.js\?v=\d+"><\/script>\s*<script src="\/app\/editor\.js/.test(read('public', 'app', 'index.html')));
+    assert.ok(/<script src="\/app\/editor-find\.js\?v=\d+"><\/script>\s*(<script src="\/app\/editor-pages\.js\?v=\d+"><\/script>\s*)?<script src="\/app\/editor\.js/.test(read('public', 'app', 'index.html')));
   });
 
   await test('cards: a click marks the place in light blue (J.editorSpot), no separate "show" button', () => {
