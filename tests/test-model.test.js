@@ -100,7 +100,8 @@ const through = (mw, { header, session, master = true }) => new Promise((resolve
       const chain = body.indexOf(`${fn}Chain(`);
       assert.ok(/options = testModel\.apply\(options\);/u.test(body) && chain > 0 && body.indexOf('testModel.apply') < chain, fn);
     }
-    assert.ok(/if \(testModel\.current\(\)\) opinionModel = testModel\.current\(\);/u.test(src));
+    // the request's model: a master's test model, or the plan's model (src/ai/plan-model.js, 2026-12-22)
+    assert.ok(/if \(testModel\.requestModel\(\)\) opinionModel = testModel\.requestModel\(\);/u.test(src));
     assert.ok(/callOpenAI, testModel: testModel\.current,/u.test(src), 'explanation router');
     assert.ok(/app\.get\('\/api\/admin\/test-models', requireMasterAdmin,/u.test(src));
     assert.ok(/const cacheable = process\.env\.ANSWER_CACHE !== 'off'\s*&& !testModel\.current\(\)/u.test(src), 'a test model neither reads nor writes the answer cache');

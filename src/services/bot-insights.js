@@ -232,13 +232,15 @@ async function refreshMembership(db, ids, check, { concurrency = 4 } = {}) {
 async function report(db, { now = new Date(), users = null, channelCount = null } = {}) {
   const day = dayStart(now);
   const month = monthStart(now);
-  const [questions, cost, votes, channel] = await Promise.all([
+  const [questions, cost, votes, channel, ai] = await Promise.all([
     questionStats(db, { day, month }).catch(tolerate(null)),
     costStats(db, { day, month }).catch(tolerate(null)),
     voteStats(db, { month }).catch(tolerate(null)),
     channelStats(db, { month }).catch(tolerate(null)),
+    // the whole platform's AI spend and the OpenAI credit (src/services/ai-credit.js, 2026-12-22)
+    require('./ai-credit').report(db, { now }).catch(() => null),
   ]);
-  return { users, questions, cost, votes, channel, channelCount, generatedAt: now };
+  return { users, questions, cost, votes, channel, channelCount, ai, generatedAt: now };
 }
 
 // ── The message (Telegram HTML) ─────────────────────────────────────────────
@@ -293,6 +295,8 @@ function formatReport(rep, { channel = '' } = {}) {
     if (c.monthUnknownCalls || c.totalUnknownCalls) lines.push(`Narxi noma'lum chaqiruvlar (hisobga kirmagan): ${c.monthUnknownCalls} / ${c.totalUnknownCalls}`);
     lines.push('');
   } else lines.push('💵 AI xarajati: hisob jadvali hali yo\'q.', '');
+
+  if (rep.ai) lines.push('💳 <b>Butun platforma va OpenAI krediti</b>', esc(require('./ai-credit').statsLine(rep.ai)), '');
 
   const ch = rep.channel;
   lines.push(`📢 <b>Kanal</b>${channel ? ` (${esc(channel)})` : ''}`);

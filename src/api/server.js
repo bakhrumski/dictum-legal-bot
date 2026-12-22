@@ -484,6 +484,15 @@ app.use('/api/', testModel.createMiddleware({
     if (store && res && !res.headersSent) res.setHeader('X-JAI-Request-Id', store.requestId);
   },
 }));
+// The production model by plan (owner, 2026-12-22, src/ai/plan-model.js):
+// paid plans GPT-6.1 Terra, everyone else GPT-6 Luna, for web chat, contract
+// analysis and the legal opinion; DeepSeek Flash when OpenAI fails.
+// MODEL_BY_PLAN=off restores the old routing.
+app.use('/api/', require('../ai/plan-model').createMiddleware({
+  getUserPlan: (id) => tariffModule.getUserPlan(id),
+  runWithPlanModel: testModel.runWithPlanModel,
+  onApplied: (model) => usageLedger.annotate({ planModel: model }),
+}));
 // Data protection E4: a master turns the legal-answer pipeline's redaction on
 // or off for one request (header X-JAI-Redact: on | off; the role read from
 // the database), so scripts/redaction-eval.js can ask the same question both
@@ -1096,6 +1105,13 @@ app.get('/api/admin/margin-report', requireMasterAdmin, async (req, res) => {
     console.error('[Margin Report]', e.message);
     res.status(500).json({ error: e.message });
   }
+});
+
+// AI spend at a glance: today, this month, by provider and model, and the
+// OpenAI credit's spent / left / run-out date (src/services/ai-credit.js, 2026-12-22)
+app.get('/api/admin/ai-credit', requireMasterAdmin, async (req, res) => {
+  try { res.json(await require('../services/ai-credit').report(pool)); }
+  catch (err) { console.error('[ai-credit]', err.message); res.status(500).json({ error: 'AI xarajatini o\'qib bo\'lmadi' }); }
 });
 
 app.get('/api/admin/spend-report', requireMasterAdmin, async (req, res) => {
@@ -4333,9 +4349,15 @@ async function callOpenAIStreamChain(messages, options, onToken) {
     const viaVoiceLab = await tryVoiceLab(messages, options, options.model || MODELS.standard, onToken);
     if (viaVoiceLab) return viaVoiceLab;
     const model = openaiModelFor(options);
-    return usageLedger.track({ provider: 'openai', model, endpoint: options.endpoint || '/api/legal-chat/stream', userId: options.userId || null, retryTransient: 0,
-      bound: modelPricing.callCostBound({ model, inputTokensMax: modelPricing.inputTokenBound(messages), outputTokensMax: Number(options.maxTokens) || 8192 }) },
-      (call) => callOpenAIStreamOnce(messages, options, onToken, model, call));
+    try {
+      return await usageLedger.track({ provider: 'openai', model, endpoint: options.endpoint || '/api/legal-chat/stream', userId: options.userId || null, retryTransient: 0,
+        bound: modelPricing.callCostBound({ model, inputTokensMax: modelPricing.inputTokenBound(messages), outputTokensMax: Number(options.maxTokens) || 8192 }) },
+        (call) => callOpenAIStreamOnce(messages, options, onToken, model, call));
+    } catch (err) {
+      const viaFallback = await planModelFallback(messages, options, onToken, err);
+      if (viaFallback) return viaFallback;
+      throw err;
+    }
   });
 }
 
@@ -4373,6 +4395,8 @@ async function callOpenAIStreamOnce(messages, options, onToken, model, call) {
 
   const decoder = new TextDecoder();
   let buf = '', full = '', usage = null;
+  // an error after tokens were shown is marked, so no other provider replays the answer
+  try {
   for await (const chunk of resp.body) {
     buf += decoder.decode(chunk, { stream: true });
     let idx;
@@ -4394,6 +4418,10 @@ async function callOpenAIStreamOnce(messages, options, onToken, model, call) {
         throw new Error(`OpenAI stream error: ${JSON.stringify(ev).substring(0, 200)}`);
       }
     }
+  }
+  } catch (err) {
+    if (full && err && typeof err === 'object') err.partialStream = true;
+    throw err;
   }
   if (!full) throw new Error(`OpenAI stream ${model} returned no text`);
   return { text: full, provider: model };
@@ -4715,13 +4743,33 @@ async function callOpenAIChain(messages, options) {
     const viaVoiceLab = await tryVoiceLab(messages, options, options.model || MODELS.standard);
     if (viaVoiceLab) return viaVoiceLab;
     const model = openaiModelFor(options);
-    return usageLedger.track({ provider: 'openai', model, endpoint: options.endpoint, userId: options.userId || null, detail: options.detail || null,
-      // the most this call can cost (Responses: max_output_tokens caps
-      // reasoning too); a web search tool makes it unbounded
-      bound: modelPricing.callCostBound({ model, inputTokensMax: modelPricing.inputTokenBound(messages),
-        outputTokensMax: Math.max(16, Number(options.maxTokens) || 8192), webSearch: webSearchAllowed(options.useSearch) }) },
-      (call) => callOpenAIOnce(messages, { ...options, model }, call));
+    try {
+      return await usageLedger.track({ provider: 'openai', model, endpoint: options.endpoint, userId: options.userId || null, detail: options.detail || null,
+        // the most this call can cost (Responses: max_output_tokens caps
+        // reasoning too); a web search tool makes it unbounded
+        bound: modelPricing.callCostBound({ model, inputTokensMax: modelPricing.inputTokenBound(messages),
+          outputTokensMax: Math.max(16, Number(options.maxTokens) || 8192), webSearch: webSearchAllowed(options.useSearch) }) },
+        (call) => callOpenAIOnce(messages, { ...options, model }, call));
+    } catch (err) {
+      const viaFallback = await planModelFallback(messages, options, null, err);
+      if (viaFallback) return viaFallback;
+      throw err;
+    }
   });
+}
+
+/**
+ * A plan's OpenAI model failed (src/ai/plan-model.js): DeepSeek Flash answers
+ * instead, before the caller's last resort. Only for the plan model, never
+ * for a master's test model; a stream that already showed tokens is not
+ * replayed. null when DeepSeek is not set up or fails too.
+ */
+async function planModelFallback(messages, options, onToken, err) {
+  if (!options || !options.planModel || options.testModel) return null;
+  if (onToken && err && err.partialStream) return null;
+  if (String(process.env.MODEL_PLAN_FALLBACK || '').trim().toLowerCase() === 'off') return null;
+  console.warn(`[PlanModel] ${options.planModel} failed (${err && err.message}) - DeepSeek Flash answers instead`);
+  return tryDeepSeek(messages, options, 'deepseek/deepseek-flash', onToken);
 }
 
 async function callOpenAIOnce(messages, options, call) {
@@ -7687,7 +7735,10 @@ app.post('/api/legal-chat', requireAuth, markQuestionTrigger, resolveScanDocs, t
           // v5 invalidates answers cached before canonical O'RQ/PQ/PF/VMQ
           // labels became mandatory on every inline legal citation.
           .update('lex-official-id-citations-v5|' + (topic || '') + '|' + message.toLowerCase().replace(/\s+/g, ' ').trim()
-            + '|rev:' + (await corpusRevisionForCache()) + '|policy:' + JSON.stringify(getLegalPolicyVersions()))
+            + '|rev:' + (await corpusRevisionForCache()) + '|policy:' + JSON.stringify(getLegalPolicyVersions())
+            // a plan's model (src/ai/plan-model.js) has its own answers: a free
+            // user's Luna answer is never served as a paid user's Terra answer
+            + (testModel.requestModel() ? '|model:' + testModel.requestModel() : ''))
           .digest('hex')
       : null;
     if (cacheKey) {
@@ -8268,7 +8319,8 @@ app.post('/api/draft/legal-opinion', requireAuth, require('../ai/ai-trigger').re
     if (!opinionModel) opinionModel = paidOpinionModel;
     // a master's test model: named as the requested model, so the log and
     // the downgrade flag compare against what was asked for
-    if (testModel.current()) opinionModel = testModel.current();
+    // and a plan's model (src/ai/plan-model.js) the same way
+    if (testModel.requestModel()) opinionModel = testModel.requestModel();
 
     const lang = lexLangForText(documentText);
     // Relevance diagnostics: if an opinion ever comes out unrelated to the

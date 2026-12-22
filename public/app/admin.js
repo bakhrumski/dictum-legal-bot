@@ -10,7 +10,7 @@
     uz: {
       'nav.admin': 'Boshqaruv', 'adm.sub': "Bugungi ishlar tepada; bo'limlar guruhlarga ajratilgan.",
       'adm.back': 'Boshqaruv', 'adm.old': 'Eski dashboardda ochish', 'adm.refresh': 'Yangilash', 'adm.empty': "Ma'lumot yo'q",
-      'adm.ai': "AI so'rovlar", 'adm.ai.d': "Har so'rov: modellar, usage, xarajat",
+      'adm.cr.h': 'OpenAI krediti va AI xarajati', 'adm.cr.spent': 'Ishlatildi', 'adm.cr.left': 'Qoldi', 'adm.cr.pace': "Sur'at (oxirgi 7 kun)", 'adm.cr.day': 'kun', 'adm.cr.month': 'oy', 'adm.cr.today': 'Bugun', 'adm.cr.thismonth': 'Shu oy', 'adm.cr.expired': 'muddati tugagan', 'adm.cr.runsout': "shu sur'atda tugaydi:", 'adm.cr.lasts': 'muddatigacha yetadi:', 'adm.cr.note': "Platformaning o'z hisobi (llm_spend_log): provayder hisob-fakturasiga yaqin, lekin uning o'zi emas. Narxi noma'lum chaqiruvlar alohida sanaladi.", 'adm.ai': "AI so'rovlar", 'adm.ai.d': "Har so'rov: modellar, usage, xarajat",
       'adm.spend': 'Xarajat', 'adm.spend.d': 'Oylik API sarfi: provayder, model, foydalanuvchi',
       'adm.reg': 'Qabul va tarif', 'adm.reg.d': 'Advokat/student arizalari, tarif berish',
       'adm.fb': 'Sifat', 'adm.fb.d': 'Javob xatolari va tekshiruv',
@@ -114,7 +114,7 @@
       'adm.plenum.amend': 'изменяющее', 'adm.plenum.none': 'Постановлений пока нет — нажмите «Загрузить».', 'adm.plenum.preamble': 'Преамбула', 'adm.plenum.refs': 'Статьи', 'adm.plenum.failedList': 'Не прочитаны', 'adm.plenum.partial': 'Список прочитан не полностью',
       'nav.admin': 'Управление', 'adm.sub': 'Управление платформой: запросы, расходы, корпус, пользователи.',
       'adm.back': 'Управление', 'adm.old': 'Открыть в старом дашборде', 'adm.refresh': 'Обновить', 'adm.empty': 'Нет данных',
-      'adm.ai': 'AI-запросы', 'adm.ai.d': 'Каждый запрос: модели, usage, стоимость',
+      'adm.cr.h': 'Кредит OpenAI и расходы на AI', 'adm.cr.spent': 'Потрачено', 'adm.cr.left': 'Осталось', 'adm.cr.pace': 'Темп (последние 7 дней)', 'adm.cr.day': 'день', 'adm.cr.month': 'мес.', 'adm.cr.today': 'Сегодня', 'adm.cr.thismonth': 'В этом месяце', 'adm.cr.expired': 'срок истёк', 'adm.cr.runsout': 'при таком темпе закончится:', 'adm.cr.lasts': 'хватит до конца срока:', 'adm.cr.note': 'Собственный учёт платформы (llm_spend_log): близок к счёту провайдера, но не сам счёт. Вызовы с неизвестной ценой считаются отдельно.', 'adm.ai': 'AI-запросы', 'adm.ai.d': 'Каждый запрос: модели, usage, стоимость',
       'adm.spend': 'Расходы', 'adm.spend.d': 'Расход API за месяц: провайдер, модель, пользователь',
       'adm.reg': 'Заявки и тарифы', 'adm.reg.d': 'Заявки юристов/студентов, выдача тарифа',
       'adm.fb': 'Качество', 'adm.fb.d': 'Ошибки в ответах и проверка',
@@ -181,7 +181,7 @@
     en: {
       'nav.admin': 'Admin', 'adm.sub': 'Platform management: requests, costs, corpus, users.', 'adm.back': 'Admin',
       'adm.old': 'Open in the old dashboard', 'adm.refresh': 'Refresh', 'adm.empty': 'No data',
-      'adm.ai': 'AI requests', 'adm.spend': 'Spend', 'adm.reg': 'Applications & plans', 'adm.fb': 'Quality', 'adm.src': 'Suggested sources',
+      'adm.cr.h': 'OpenAI credit and AI spend', 'adm.cr.spent': 'Spent', 'adm.cr.left': 'Left', 'adm.cr.pace': 'Pace (last 7 days)', 'adm.cr.day': 'day', 'adm.cr.month': 'month', 'adm.cr.today': 'Today', 'adm.cr.thismonth': 'This month', 'adm.cr.expired': 'expired', 'adm.cr.runsout': 'runs out at this pace on', 'adm.cr.lasts': 'lasts until it expires on', 'adm.cr.note': "The platform's own ledger (llm_spend_log): close to the provider's bill, not the bill itself. Calls of unknown cost are counted apart.", 'adm.ai': 'AI requests', 'adm.spend': 'Spend', 'adm.reg': 'Applications & plans', 'adm.fb': 'Quality', 'adm.src': 'Suggested sources',
       'adm.cov': 'Corpus coverage', 'adm.audit': 'Audit log', 'adm.landing': 'Landing', 'adm.lab': 'DeepSeek search test', 'adm.mc': 'Model comparison', 'adm.offers': 'Discounts', 'adm.tg': 'Telegram agent',
       'adm.pilot': 'CustDev pilot', 'adm.pilot.d': 'Student agents, offer links, 14-day pilot requests', 'adm.t.pilot': 'Pilot requests',
       'adm.att': 'Lawyers', 'adm.svc': 'Paid services', 'adm.more': 'Still in the old dashboard', 'adm.today': 'Today', 'adm.buy': 'One-time purchases', 'adm.g.daily': 'Daily work', 'adm.g.money': 'Plans and spend', 'adm.g.catalog': 'Lawyers and sources', 'adm.g.tech': 'Technical', 'adm.del': 'Deletion requests'
@@ -278,6 +278,7 @@
   function viewAi() {
     shell('ai', function (body, again) {
       body.innerHTML = '<div class="filters"><span class="seg">' + [['day', 'adm.day'], ['month', 'adm.month']].map(function (p) { return '<button type="button" data-p="' + p[0] + '" class="' + (aiState.period === p[0] ? 'on' : '') + '">' + esc(t(p[1])) + '</button>'; }).join('') + '</span></div>' +
+        '<div class="ai-credit">' + skel() + '</div>' +
         '<div class="ai-rep">' + skel() + '</div><h3 style="font-size:18px;margin:26px 0 6px">' + esc(QL('h')) + '</h3><p class="muted" style="font-size:13px;margin:0 0 12px">' + esc(QL('lead')) + '</p><div class="ai-q">' + skel() + '</div>' +
         '<h3 style="font-size:18px;margin:26px 0 6px">' + esc(GL('h')) + '</h3><p class="muted" style="font-size:13px;margin:0 0 12px">' + esc(GL('lead')) + '</p><div class="ai-ag">' + skel() + '</div>' +
         '<h3 style="font-size:18px;margin:26px 0 12px">' + esc(t('adm.calls.t')) + '</h3>' +
@@ -287,6 +288,20 @@
       $('.ai-days', body).onchange = function () { aiState.days = Number(this.value); loadReq(); loadQuality(); loadAgents(); };
       $('.ai-svc', body).onchange = function () { aiState.service = this.value; loadReq(); };
       J.selects(body);
+      // the OpenAI credit and today's / this month's spend by provider (2026-12-22, owner: always in view)
+      J.api('/api/admin/ai-credit').then(function (r) {
+        var box = $('.ai-credit', body); if (!r.ok) { box.innerHTML = errBox(r); return; }
+        var d = r.data, c = d.credit || {};
+        var end = c.expired ? t('adm.cr.expired') : (c.runsOutOn ? t('adm.cr.runsout') + ' ' + c.runsOutOn : t('adm.cr.lasts') + ' ' + c.until);
+        box.innerHTML = '<h3 style="font-size:18px;margin:0 0 10px">' + esc(t('adm.cr.h')) + '</h3>' + kv([
+          [t('adm.cr.spent'), usd(c.spentUsd) + ' / ' + usd(c.creditUsd) + (c.usedPct == null ? '' : ' (' + c.usedPct + ' %)')],
+          [t('adm.cr.left'), usd(c.leftUsd) + ' · ' + end],
+          [t('adm.cr.pace'), usd(c.perDayUsd) + ' / ' + t('adm.cr.day') + ' · ' + usd(c.perMonthUsd) + ' / ' + t('adm.cr.month')],
+          [t('adm.cr.today'), usd(d.todayUsd) + ' · ' + t('adm.cr.thismonth') + ' ' + usd(d.monthUsd)]
+        ]) + table([t('adm.provider'), t('adm.cr.today'), t('adm.cr.thismonth'), t('adm.calls'), t('adm.unknown')], (d.providers || []).map(function (p) {
+          return '<tr>' + td(p.provider) + td(usd(p.todayUsd)) + td(usd(p.monthUsd)) + td(n0(p.calls)) + td(n0(p.unknownCalls)) + '</tr>';
+        })) + '<p class="note">' + esc(t('adm.cr.note')) + '</p>';
+      });
       J.api('/api/admin/ai-usage/report?period=' + aiState.period).then(function (r) {
         var box = $('.ai-rep', body); if (!r.ok) { box.innerHTML = errBox(r); return; }
         var ps = (r.data.periods || []).slice().reverse(), last = ps[0] || {};
