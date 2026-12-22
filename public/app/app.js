@@ -45,14 +45,17 @@
     if (J.markBottomNav) J.markBottomNav();
     $$('#hist a').forEach(function (a) { a.classList.toggle('on', h === '#/c/' + a.dataset.id); });
   }
+  // S1 (2026-12-22): the side list of chats is gone - "Davom ettirish" on the home page, Ctrl/⌘K and #/suhbatlar find them
   function drawHist() {
+    var box = $('#hist'); if (!box) { markNav(); return; }
     var list = (J.S.sessions || []).slice(0, 14);
-    $('#hist').innerHTML = list.length ? list.map(function (s) { return '<a href="#/c/' + esc(s.id) + '" data-id="' + esc(s.id) + '" title="' + esc(s.title || '') + '">' + esc(s.title || s.first_message || '—') + '</a>'; }).join('')
+    box.innerHTML = list.length ? list.map(function (s) { return '<a href="#/c/' + esc(s.id) + '" data-id="' + esc(s.id) + '" title="' + esc(s.title || '') + '">' + esc(s.title || s.first_message || '—') + '</a>'; }).join('')
       : '<div class="empty">' + esc(t('hist.empty')) + '</div>';
     markNav();
   }
   function drawUsage() {
     var box = $('#usage'), b = J.balance();
+    box.classList.remove('usage-one');
     if (J.isStaff()) { box.innerHTML = '<div class="usage-h"><b>' + esc(t('usage.unlimited')) + '</b></div>'; return; }
     // U2: no plan yet, the one-time Sinov still there - it starts with the first question; nothing to choose
     if (J.trialWaiting && J.trialWaiting()) {
@@ -62,9 +65,10 @@
     } else {
       // U4: in plain words - what is left this period, not "0 / 0"; a document unit says what it is
       var c = J.svc('chat') || { used: 0, limit: 0, remaining: 0 }, an = J.svc('analysis'), pct = c.limit ? Math.min(100, Math.round(100 * c.used / c.limit)) : 0;
-      box.innerHTML = '<div class="usage-h"><b>' + esc(J.planLabel()) + '</b>' + (b.endsAt ? '<span class="muted">' + esc(t('usage.until', { d: J.fmtDate(b.endsAt) })) + '</span>' : '') + '</div><div class="meter"><i style="width:' + pct + '%"></i></div>' +
-        '<small>' + esc(t(b.kind === 'trial' ? 'usage.left.trial' : 'usage.left', { n: J.fmtNum(c.remaining) })) + (an ? ' · ' + esc(t('usage.left.an', { n: J.fmtNum(an.remaining) })) : '') + '</small>' +
-        (an ? '<small class="muted">' + esc(t('usage.unit')) + '</small>' : '') +
+      // S1 (2026-12-22): one line - what is left this month; the plan, its end date and the unit are on Hisob
+      box.classList.add('usage-one');
+      box.innerHTML = '<a class="usage-line" href="#/hisob" title="' + esc(J.planLabel() + (b.endsAt ? ' · ' + t('usage.until', { d: J.fmtDate(b.endsAt) }) : '') + (an ? ' · ' + t('usage.unit') : '')) + '">' +
+        esc(t(b.kind === 'trial' ? 'usage.left.trial' : 'usage.left', { n: J.fmtNum(c.remaining) })) + (an ? ' · ' + esc(t('usage.left.an', { n: J.fmtNum(an.remaining) })) : '') + '</a>' +
         (b.kind === 'trial' || c.remaining <= Math.ceil(c.limit * 0.1) ? '<button class="pill sm" data-a="plans">' + esc(t('usage.upgrade')) + '</button>' : '');
     }
     var p = $('[data-a=plans]', box); if (p) p.onclick = function () { J.openPlans({ ended: J.trialEnded() }); };
@@ -131,10 +135,13 @@
     markNav();
     var team = /^\/jamoa/.test(h);
     $$('#scope button').forEach(function (b) { b.classList.toggle('on', (b.dataset.s === 'team') === team); });
-    // a citizen's view has no team to switch to: the switch shows for the other views and on the team pages themselves
-    var sc = document.getElementById('scope');
-    if (sc) sc.hidden = !team && !!J.roleView && J.roleView() === 'citizen';
+    markScope(team);
   });
+  // S1 (2026-12-22): "Shaxsiy / Jamoa" only for someone in an active team (Workspace), and on the team pages themselves
+  function markScope(team) {
+    var sc = document.getElementById('scope');
+    if (sc) sc.hidden = !team && !J.S.hasTeam;
+  }
   J.on('sessions', drawHist);
   J.on('tariff', function () { drawUsage(); drawNav(); });
 
@@ -162,6 +169,10 @@
     try { var inv = sessionStorage.getItem('juristai-workspace-invite'); if (inv) { sessionStorage.removeItem('juristai-workspace-invite'); location.href = '/workspace-invite.html?token=' + encodeURIComponent(inv); return; } } catch (e) {}
     document.body.classList.toggle('role-view', !!J.roleView());
     drawMe(); drawNav(); drawUsage(); drawHist();
+    J.api('/api/workspaces').then(function (r) {
+      J.S.hasTeam = !!(r && r.ok && ((r.data && r.data.workspaces) || []).some(function (w) { return w.is_active; }));
+      markScope(/^#\/jamoa/.test(location.hash || ''));
+    });
     document.body.classList.remove('booting');
     J.render();
     J.loadSessions();
