@@ -9,7 +9,7 @@
   var J = G.JAI, $ = J.$, $$ = J.$$, esc = J.esc;
   var S = {
     uz: { btn: 'Tekshiruv', title: 'Tekshiruv', rules: 'Texnik xatolar', free: 'bepul', clean: 'Texnik xato topilmadi.', show: 'Ko‘rsatish', fix: 'Tuzatish', fixAll: 'Hammasini tuzatish ({n})',
-      fixed: 'Tuzatildi', changed: 'Matn o‘zgargan — qayta tekshirildi.', noFix: 'Buni avtomatik tuzatib bo‘lmaydi — qo‘lda tekshiring.', readonly: 'Tuzatishni faqat tahrirlovchi kirita oladi.',
+      fixed: 'Tuzatildi', changed: 'Matn o‘zgargan — qayta tekshirildi.', noFix: 'Buni avtomatik tuzatib bo‘lmaydi — qo‘lda tekshiring.', weak: 'Tekshirib ko‘ring:', readonly: 'Tuzatishni faqat tahrirlovchi kirita oladi.',
       k: { mixed_script: 'So‘z ichida lotin va kirill harf', alphabet_mix: 'Eski va yangi alifbo aralash', numbering: 'Raqamlash uzilgan', amount_words: 'Summa raqamda va so‘zda farq qiladi',
         term_case: 'Ta’riflangan atama boshqacha yozilgan', date_format: 'Sana har xil yozilgan', unpaired: 'Qo‘shtirnoq yoki qavs juftsiz', repeat_word: 'So‘z takrorlangan',
         double_space: 'Ortiqcha bo‘sh joy', space_punct: 'Tinish belgisidan oldin bo‘sh joy' },
@@ -26,7 +26,7 @@
       verLabel: 'Imlo tuzatishidan oldin', done: 'Qabul qilindi',
       pv: 'Rekvizitlar bo‘limi yuborilmaydi; tomonlar nomi va siz qo‘shgan so‘zlar yashirib yuboriladi.', pvConf: 'Maxfiy hujjat: DeepSeek’ga yuborilmaydi.', pvHeld: 'Rekvizitlar bo‘limi tekshirilmadi: {n} ta xatboshi yuborilmadi.', tooLong: '{n} ta xatboshi 5 000 belgidan uzun — tekshirilmadi (bo‘lib yozsangiz, tekshiriladi).' },
     ru: { btn: 'Проверка', title: 'Проверка', rules: 'Технические ошибки', free: 'бесплатно', clean: 'Технических ошибок нет.', show: 'Показать', fix: 'Исправить', fixAll: 'Исправить все ({n})',
-      fixed: 'Исправлено', changed: 'Текст изменился — проверено заново.', noFix: 'Автоматически не исправить — проверьте вручную.', readonly: 'Исправлять может только редактор.',
+      fixed: 'Исправлено', changed: 'Текст изменился — проверено заново.', noFix: 'Автоматически не исправить — проверьте вручную.', weak: 'Проверьте:', readonly: 'Исправлять может только редактор.',
       k: { mixed_script: 'Латиница и кириллица в одном слове', alphabet_mix: 'Старый и новый алфавит вперемешку', numbering: 'Нумерация нарушена', amount_words: 'Сумма цифрами и прописью не совпадает',
         term_case: 'Определённый термин написан иначе', date_format: 'Даты в разном формате', unpaired: 'Непарная кавычка или скобка', repeat_word: 'Повтор слова',
         double_space: 'Лишний пробел', space_punct: 'Пробел перед знаком препинания' },
@@ -52,14 +52,22 @@
     var out = [];
     ed.state.doc.descendants(function (node, pos) {
       if (!node.isTextblock) return true;
-      var text = '', map = [];
+      var text = '', map = [], cell = null;
+      // a paragraph in a table cell: its table and column, so a list is counted per column (doc-check.js numbering)
+      try {
+        var $p = ed.state.doc.resolve(pos);
+        for (var d = $p.depth; d > 1; d--) {
+          var nm = $p.node(d).type.name;
+          if (nm === 'tableCell' || nm === 'tableHeader') { cell = { table: $p.before(d - 2), col: $p.index(d - 1) }; break; }
+        }
+      } catch (e) { cell = null; }
       node.forEach(function (child, off) {
         var at = pos + 1 + off;
         if (child.isText) { for (var i = 0; i < child.text.length; i++) { text += child.text[i]; map.push(at + i); } }
         else { text += '\n'; map.push(at); }
       });
       map.push(pos + 1 + node.content.size);
-      out.push({ text: text.replace(/ /g, ' '), raw: text, map: map, pos: pos });
+      out.push({ text: text.replace(/ /g, ' '), raw: text, map: map, pos: pos, cell: cell });
       return false;
     });
     return out;
@@ -75,7 +83,7 @@
     function msg(x) {
       var p = x.params || {}, M = s('m');
       return (M[x.kind] || '').replace('{w}', x.found).replace('{to}', p.to === 'old' ? s('old') : s('neu')).replace('{prev}', p.prev).replace('{n}', p.n).replace('{want}', p.want)
-        .replace('{d}', J.fmtNum ? J.fmtNum(p.digits) : p.digits).replace('{s}', J.fmtNum ? J.fmtNum(p.words) : p.words).replace('{t}', p.term).replace('{f}', (s('fmt') || {})[p.main] || p.main)
+        .replace('{d}', (J.fmtNum ? J.fmtNum(p.digits) : p.digits) + (p.cents != null ? ',' + p.cents : '')).replace('{s}', (J.fmtNum ? J.fmtNum(p.words) : p.words) + (p.wcents != null ? ',' + (p.wcents < 10 ? '0' : '') + p.wcents : (p.cents != null ? ',' + p.cents : ''))).replace('{t}', p.term).replace('{f}', (s('fmt') || {})[p.main] || p.main)
         .replace('{c}', p.c).replace('{p}', p.p);
     }
     function snippet(x) {
@@ -110,7 +118,7 @@
 
     function run() {
       blocks = blocksOf(ed);
-      issues = G.JAIDocCheck ? G.JAIDocCheck.run(blocks.map(function (b) { return b.text; })) : [];
+      issues = G.JAIDocCheck ? G.JAIDocCheck.run(blocks.map(function (b) { return b.text; }), blocks.map(function (b) { return b.cell; })) : [];
       if (!side.hidden) draw();
       // F1b: the dock shows the count on its "Tekshiruv" tab and marks every place (editor.js)
       if (o.onRun) o.onRun();
@@ -128,7 +136,7 @@
       var host = $('.ed-chk-g', side);
       (G.JAIDocCheck ? G.JAIDocCheck.KINDS : []).forEach(function (kind) {
         var list = groups[kind]; if (!list) return;
-        var fixable = list.filter(function (x) { return x.edits.length; });
+        var fixable = list.filter(function (x) { return x.edits.length && !x.weak; }); // a "please check" is never fixed in bulk
         var g = J.h('<div class="ed-chk-grp"><div class="ed-chk-gh"><b></b><span class="muted"></span>' +
           (o.canWrite && SAFE_ALL[kind] && fixable.length > 1 ? '<button type="button" class="link" data-a="all">' + esc(s('fixAll', { n: fixable.length })) + '</button>' : '') + '</div></div>');
         $('b', g).textContent = s('k')[kind] || kind; $('.muted', g).textContent = '(' + list.length + ')';
@@ -141,7 +149,7 @@
           var c = J.h('<div class="ed-card ed-chk-c ed-go" tabindex="0" title="' + esc(s('show')) + '"><p class="ed-chk-s"></p><p class="ed-chk-m"></p><div class="ed-ca">' +
             (o.canWrite && x.edits.length ? '<button type="button" class="link" data-a="fix">' + esc(s('fix')) + (x.edits.length === 1 && x.edits[0].text ? ' → «' + esc(x.edits[0].text.slice(0, 40)) + '»' : '') + '</button>' : '') + '</div></div>');
           $('.ed-chk-s', c).innerHTML = snippet(x);
-          $('.ed-chk-m', c).textContent = msg(x) + (x.edits.length ? '' : ' ' + s('noFix'));
+          $('.ed-chk-m', c).textContent = (x.weak ? s('weak') + ' ' : '') + msg(x) + (x.edits.length ? '' : ' ' + s('noFix'));
           // U5a: a click on the card (not on "Tuzatish") marks the place
           c.addEventListener('click', function (e) { if (e.target.closest('button, a')) return; show(x); });
           c.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target === c) { e.preventDefault(); show(x); } });

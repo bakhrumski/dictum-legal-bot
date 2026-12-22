@@ -98,9 +98,21 @@
   }
 
   /* ---------- 6. raqamlash uzilishi (xatboshi boshidagi "N." yoki "N)") ---------- */
-  function numbering(blocks, out) {
-    var run = [];
-    var flush = function () {
+  /* A list is counted in its own lane (the owner 2026-12-22, a two-language contract): a table column is one lane
+     (an Uzbek | Russian table repeats "2." across the row), and Latin and Cyrillic paragraphs are two lanes (a
+     bilingual text that alternates the two languages paragraph by paragraph). */
+  function scriptOf(text) {
+    var lat = 0, cyr = 0;
+    for (var i = 0; i < text.length && i < 400; i++) { var c = text[i]; if (CYR.test(c)) cyr++; else if (LAT.test(c)) lat++; }
+    return cyr > lat ? 'c' : 'l';
+  }
+  function laneOf(text, where) {
+    var w = where && where.table != null ? 't' + where.table + ':' + (where.col || 0) : 'body';
+    return w + ':' + scriptOf(text);
+  }
+  function numbering(blocks, out, info) {
+    var runs = {};
+    var flush = function (run) {
       for (var i = 1; i < run.length; i++) {
         if (run[i].n === run[i - 1].n + 1) continue;
         // from the first break on, the run is renumbered in one fix
@@ -110,16 +122,15 @@
         out.push(issue('numbering', x.b, x.at, x.at + String(x.n).length, blocks[x.b], edits, { prev: run[i - 1].n, n: x.n, want: run[i - 1].n + 1 }));
         break;
       }
-      run = [];
     };
     blocks.forEach(function (text, b) {
       var m = /^(\s*)(\d{1,3})([.)])\s/.exec(text);
       if (!m || /^\s*\d+\.\d/.test(text)) return;
-      var n = parseInt(m[2], 10);
-      if (n === 1 && run.length) flush();
+      var n = parseInt(m[2], 10), k = laneOf(text, info && info[b]), run = runs[k] || (runs[k] = []);
+      if (n === 1 && run.length) { flush(run); runs[k] = run = []; }
       run.push({ b: b, n: n, at: m[1].length });
     });
-    flush();
+    Object.keys(runs).forEach(function (k) { flush(runs[k]); });
   }
 
   /* ---------- 7. so'z ketma-ket takrorlangan ---------- */
@@ -130,6 +141,8 @@
         var a = ws[i - 1], c = ws[i];
         if (c.w.length < 2 || a.w.toLowerCase() !== c.w.toLowerCase()) continue;
         if (!/^\s+$/.test(text.slice(a.at + a.w.length, c.at))) continue;
+        // "Ko-investor Investor": the first is the end of a hyphenated word, not the same word twice
+        if (/[-‐‑–]$/.test(text.slice(0, a.at))) continue;
         out.push(issue('repeat_word', b, a.at, c.at + c.w.length, text, [edit(b, a.at + a.w.length, c.at + c.w.length, '')], { w: c.w }));
       }
     });
@@ -213,17 +226,30 @@
     return parts.join(' ').replace(/\s+/g, ' ').trim();
   };
   D.parseWords = parseWords;
+  /* The whole figure, decimals too: "1 111 111,11 (bir million ... so'm va o'n bir tiyin)" is one sum - the
+     words are read up to the currency word, and the tiyin after it are compared when both sides give them. */
+  var CUR = /^\s*(?:so[ʻ‘'`ʼ’]?m|söm|сўм|сум|рубл\S*|dollar\S*|доллар\S*|evro|евро|aqsh|usd|uzs)/i;
   function amounts(blocks, out) {
     blocks.forEach(function (text, b) {
-      var re = /(\d{1,3}(?:[  ]\d{3})+|\d{2,})\s*\(([^()]{3,160})\)/g, m;
+      var re = /(^|[^\d.,])(\d{1,3}(?:[ \u00A0\u202F]\d{3})+|\d{1,3}(?:\.\d{3})+(?=,\d)|\d{2,})(?:[.,](\d{1,2}))?\s*\(([^()]{3,160})\)/g, m;
       while ((m = re.exec(text))) {
-        var digits = parseInt(m[1].replace(/[  ]/g, ''), 10), inner = m[2], p = parseWords(inner);
-        if (!p || p.value === digits) continue;
+        var at = m.index + m[1].length;
+        var digits = parseInt(m[2].replace(/[ \u00A0\u202F.]/g, ''), 10), cents = m[3] != null ? parseInt(m[3], 10) : null, inner = m[4], p = parseWords(inner);
+        if (!p) continue;
+        var bad = p.value !== digits, wcents = null;
+        if (!bad && cents != null) {
+          var rest = inner.slice(p.end), cur = CUR.exec(rest);
+          if (cur) {
+            var tail = rest.slice(cur[0].length).replace(/^\s*(?:va|и|,)\s*/i, ''), q = /tiyin|тийин|тийн|коп|cent|цент/i.test(tail) ? parseWords(tail) : null;
+            if (q && q.value !== cents) { bad = true; wcents = q.value; }
+          }
+        }
+        if (!bad) continue;
         var innerAt = m.index + m[0].indexOf('(') + 1;
         var lead = inner.length - inner.replace(/^\s+/, '').length;
-        var good = D.uzWords(digits);
-        out.push(issue('amount_words', b, m.index, m.index + m[0].length, text,
-          good ? [edit(b, innerAt + lead, innerAt + p.end, good)] : [], { digits: digits, words: p.value }));
+        var good = p.value !== digits ? D.uzWords(digits) : '';
+        out.push(issue('amount_words', b, at, m.index + m[0].length, text,
+          good ? [edit(b, innerAt + lead, innerAt + p.end, good)] : [], { digits: digits, cents: m[3] != null ? m[3] : null, words: p.value, wcents: wcents }));
       }
     });
   }
@@ -244,7 +270,14 @@
           var at = m.index + m[1].length, w = m[2];
           if (b === d.b && at === d.at) continue;
           if (w === t) continue;
-          out.push(issue('term_case', b, at, at + w.length, text, [edit(b, at, at + w.length, t)], { term: t }));
+          // not a slip: a heading in capitals, a part of a hyphenated word ("Ko-investor")
+          if (w === w.toUpperCase() && /\p{Ll}/u.test(t)) continue;
+          if (/[-‐‑–]$/.test(text.slice(0, at))) continue;
+          // the word goes on ("инвестора", "investorga"): a case ending or another word - flagged softly, never in "fix all"
+          var after = text.slice(at + w.length, at + w.length + 1), weak = /\p{L}/u.test(after);
+          var x = issue('term_case', b, at, at + w.length, text, [edit(b, at, at + w.length, t)], { term: t });
+          if (weak) x.weak = true;
+          out.push(x);
         }
       });
     });
@@ -252,12 +285,13 @@
 
   D.KINDS = ['mixed_script', 'alphabet_mix', 'numbering', 'amount_words', 'term_case', 'date_format', 'unpaired', 'repeat_word', 'double_space', 'space_punct'];
 
-  /** blocks: the document's paragraphs as plain text. Issues sorted by kind (the list order), then place. */
-  D.run = function (blocks) {
+  /** blocks: the document's paragraphs as plain text; info (optional): per block { table, col } when it stands in a
+      table cell. Issues sorted by kind (the list order), then place. A weak issue (x.weak) is a "please check". */
+  D.run = function (blocks, info) {
     var out = [];
     blocks = (blocks || []).map(function (t) { return String(t == null ? '' : t); });
     mixedScript(blocks, out); alphabetMix(blocks, out); spaces(blocks, out); unpaired(blocks, out);
-    numbering(blocks, out); repeats(blocks, out); dates(blocks, out); amounts(blocks, out); terms(blocks, out);
+    numbering(blocks, out, info); repeats(blocks, out); dates(blocks, out); amounts(blocks, out); terms(blocks, out);
     out.forEach(function (x, i) { x.id = x.kind + ':' + x.block + ':' + x.from + ':' + i; });
     return out.sort(function (a, c) { return D.KINDS.indexOf(a.kind) - D.KINDS.indexOf(c.kind) || a.block - c.block || a.from - c.from; });
   };
