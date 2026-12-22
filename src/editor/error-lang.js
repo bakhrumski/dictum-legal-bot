@@ -48,6 +48,13 @@ const RU = new Map([
   ['Fikrni yuborib bo‘lmadi.', 'Не удалось отправить отзыв.'],
   ["Savolni tayyorlab bo'lmadi — hech narsa yuborilmadi.", 'Не удалось подготовить вопрос — ничего не отправлено.'],
   ['Imlo tekshiruvi bajarilmadi — birlik qaytarildi.', 'Проверка орфографии не выполнена — единица возвращена.'],
+  // the AI second look at the free check's findings (check-review.js)
+  ["Maxfiy hujjat: AI'ga yuborilmaydi.", 'Конфиденциальный документ: в ИИ не отправляется.'],
+  ["Ko'rib chiqiladigan topilma yo'q (matn saqlangandan keyin o'zgargan bo'lishi mumkin).", 'Нечего перепроверять (текст мог измениться после сохранения).'],
+  ["Bugungi AI qayta ko'rish chegarasi tugadi. Ertaga yana ishlaydi.", 'Дневной лимит перепроверки ИИ исчерпан. Завтра снова заработает.'],
+  ["Maxfiylik qoidalarini qo'llab bo'lmadi — hech narsa yuborilmadi.", 'Не удалось применить правила конфиденциальности — ничего не отправлено.'],
+  ["AI javobini o'qib bo'lmadi. Qayta urinib ko'ring.", 'Не удалось прочитать ответ ИИ. Попробуйте ещё раз.'],
+  ["AI qayta ko'rish bajarilmadi.", 'Перепроверка ИИ не выполнена.'],
   ["Hujjat bo'sh.", 'Документ пуст.'],
   // the draft card (POST /api/draft/ai-generate)
   ["Hujjat turi va ma'lumotlar kerak", 'Нужны вид документа и сведения'],
