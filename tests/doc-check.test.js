@@ -121,7 +121,8 @@ test('bilingual contract: a list per table column and per script; no "2 after 2"
   assert.deepStrictEqual(one(b, 'numbering'), [], 'alternating languages, no table info');
   const t = ['2. Predmet', '2. Predmet (en)', '3. Narx', '3. Price'];
   assert.deepStrictEqual(D.run(t, t.map((x, i) => ({ table: 5, col: i % 2 }))).filter(i => i.kind === 'numbering'), [], 'one script, two columns');
-  assert.strictEqual(D.run(t).filter(i => i.kind === 'numbering').length, 1, 'without the columns it is still a break');
+  assert.strictEqual(D.run(t).filter(i => i.kind === 'numbering').length, 0, 'without the columns: two languages in turn (2, 2, 3, 3), each its own list');
+  assert.strictEqual(one(['2. a', '2. b', '3. c', '5. d'], 'numbering').length, 1, 'not every number twice: a break');
   assert.strictEqual(one(['1. a', '2. b', '4. c'], 'numbering').length, 1, 'a real break is still found');
 });
 
