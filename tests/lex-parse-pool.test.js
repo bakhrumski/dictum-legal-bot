@@ -46,7 +46,7 @@ const fixture = name => path.join(__dirname, 'fixtures', 'lex-parse', name);
   console.log = (...a) => { if (!String(a[0]).startsWith('[FETCH-LEX]')) realLog(...a); };
 
   await test('the worker reads a page exactly as this thread does, change notes included', async () => {
-    const pool = createPool({ log: quiet });
+    const pool = createPool({ log: quiet, maxRssMb: () => 0 });
     try {
       const out = await pool.parse(big, url, { changes: true });
       assert.deepStrictEqual(out.parsed, parseLexHtml(big, url));
@@ -57,7 +57,7 @@ const fixture = name => path.join(__dirname, 'fixtures', 'lex-parse', name);
 
   await test('the server keeps answering while a large page is read', async () => {
     const page = codePage(2500);
-    const pool = createPool({ log: quiet });
+    const pool = createPool({ log: quiet, maxRssMb: () => 0 });
     try {
       await pool.parse(codePage(250), url); // the worker is started and warm
       let last = Date.now(), worst = 0;
@@ -72,7 +72,7 @@ const fixture = name => path.join(__dirname, 'fixtures', 'lex-parse', name);
   });
 
   await test('pages wait their turn and all come back, in any number', async () => {
-    const pool = createPool({ log: quiet });
+    const pool = createPool({ log: quiet, maxRssMb: () => 0 });
     try {
       const pages = [codePage(220), codePage(300), codePage(260)];
       const out = await Promise.all(pages.map((p, i) => pool.parse(p, `${url}?${i}`)));
@@ -82,16 +82,16 @@ const fixture = name => path.join(__dirname, 'fixtures', 'lex-parse', name);
 
   await test('a page still being read after the time limit fails; the next page starts a new worker', async () => {
     let n = 0;
-    const pool = createPool({ log: quiet, timeout: () => 200, file: fixture('silent-worker.js') });
+    const pool = createPool({ log: quiet, maxRssMb: () => 0, timeout: () => 200, file: fixture('silent-worker.js') });
     await assert.rejects(pool.parse(big, url), e => e.code === 'LEX_PARSE_TIMEOUT');
     await pool.close();
-    const good = createPool({ log: quiet });
+    const good = createPool({ log: quiet, maxRssMb: () => 0 });
     try { n = (await good.parse(big, url)).parsed.body.length; } finally { await good.close(); }
     assert.ok(n > 0);
   });
 
   await test('the pages queued behind a stuck page still get their own time', async () => {
-    const pool = createPool({ log: quiet, timeout: () => 150, file: fixture('silent-worker.js') });
+    const pool = createPool({ log: quiet, maxRssMb: () => 0, timeout: () => 150, file: fixture('silent-worker.js') });
     const started = Date.now();
     const results = await Promise.allSettled([pool.parse(big, url), pool.parse(big, url)]);
     await pool.close();
@@ -100,13 +100,13 @@ const fixture = name => path.join(__dirname, 'fixtures', 'lex-parse', name);
   });
 
   await test('a worker that leaves fails its page instead of hanging', async () => {
-    const pool = createPool({ log: quiet, file: fixture('exit-worker.js') });
+    const pool = createPool({ log: quiet, maxRssMb: () => 0, file: fixture('exit-worker.js') });
     await assert.rejects(pool.parse(big, url), e => e.code === 'LEX_PARSE_FAILED');
     await pool.close();
   });
 
   await test('a page whose request was cancelled while waiting is not read', async () => {
-    const pool = createPool({ log: quiet, timeout: () => 300, file: fixture('silent-worker.js') });
+    const pool = createPool({ log: quiet, maxRssMb: () => 0, timeout: () => 300, file: fixture('silent-worker.js') });
     const first = pool.parse(big, url).catch(e => e);
     const ctl = new AbortController();
     const second = pool.parse(big, url, { signal: ctl.signal });
@@ -118,6 +118,50 @@ const fixture = name => path.join(__dirname, 'fixtures', 'lex-parse', name);
     await assert.rejects(pool.parse(big, url, { signal: pre.signal }), e => e.name === 'AbortError');
     await first;
     await pool.close();
+  });
+
+  await test('the link anchors of a cited act are built in the worker exactly as here (article, part, band)', async () => {
+    const { buildAnchorIndexFromHtml } = require('../src/rag/lex-anchor-resolver');
+    const rows = ['<div class="ACT_TITLE"><a id="6000000">Mehnat kodeksi</a></div><div id="divCont">'];
+    for (let n = 1; n <= 400; n++) {
+      rows.push(`<div class="lx_elem CLAUSE_DEFAULT"><a id="${7000000 + n * 10}">${n}-modda. Ish haqi</a></div>`,
+        `<div class="lx_elem ACT_TEXT"><a id="${7000000 + n * 10 + 1}">Birinchi qism.</a></div>`,
+        `<div class="lx_elem ACT_TEXT"><a id="${7000000 + n * 10 + 2}">Ikkinchi qism.</a></div>`,
+        `<div class="ACT_TEXT lx_elem"><div id="-${8000000 + n}">${n}. Band matni.</div></div>`);
+    }
+    rows.push('</div>');
+    const html = rows.join('\n');
+    const here = buildAnchorIndexFromHtml(html, url);
+    assert.ok(Object.keys(here).length > 800 && here['253'] === '7002530' && here['253:2'] === '7002532' && here['band:7'] === '-8000007');
+    const pool = createPool({ log: quiet, maxRssMb: () => 0 });
+    try {
+      const got = await pool.anchors(html, url);
+      assert.strictEqual(Object.getPrototypeOf(got), null, 'the same kind of object as the resolver builds');
+      assert.deepStrictEqual({ ...got }, { ...here });
+    } finally { await pool.close(); }
+    const src = require('fs').readFileSync(path.join(__dirname, '..', 'src', 'rag', 'lex-anchor-resolver.js'), 'utf8');
+    assert.ok(/pool\.useWorker\(html\)\) return pool\.lexParsePool\(\)\.anchors\(html, url/.test(src));
+    assert.ok(/httpGet\(url, 5, controller\.signal, maxBytes\)/.test(src), 'the anchor page is bounded like any act page');
+  });
+
+  await test('memory: above LEX_PARSE_MAX_RSS_MB the idle worker is ended first; a page is not read only if that is not enough', async () => {
+    let rss = 200;
+    const warned = [];
+    const pool = createPool({ log: { warn: (m) => warned.push(m) }, maxRssMb: () => 280, rssMb: () => rss });
+    try {
+      assert.ok((await pool.parse(big, url)).parsed.body.length > 0);
+      rss = 400; // the server itself is above the limit
+      await assert.rejects(pool.parse(big, url), e => e.code === 'LEX_PARSE_MEMORY');
+      assert.ok(warned.some(w => /not read, memory 400 MB > 280 MB/.test(w)));
+      // the worker's own heap was the excess: ending it brings the server back under the limit
+      rss = 400;
+      const p = pool.parse(big, url);
+      setTimeout(() => { rss = 220; }, 50);
+      assert.ok((await p).parsed.body.length > 0);
+    } finally { await pool.close(); }
+    process.env.LEX_PARSE_MAX_RSS_MB = 'off';
+    const off = createPool({ log: quiet, rssMb: () => 5000 });
+    try { assert.ok((await off.parse(big, url)).parsed); } finally { await off.close(); delete process.env.LEX_PARSE_MAX_RSS_MB; }
   });
 
   await test('only pages of LEX_PARSE_WORKER_MIN_KB (200) or more go to the worker; LEX_PARSE_WORKER=off keeps all here', () => {
