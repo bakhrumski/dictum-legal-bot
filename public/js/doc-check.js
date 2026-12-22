@@ -82,6 +82,9 @@
       var stack = [];
       for (var i = 0; i < text.length; i++) {
         var c = text[i];
+        // Russian / German low-high quotes: „...“ (the “ closes an open „ before it opens anything)
+        if (c === '„') { stack.push({ c: c, at: i }); continue; }
+        if (c === '“') { var lq = stack.length - 1; while (lq >= 0 && stack[lq].c !== '„') lq--; if (lq >= 0) { stack.splice(lq, 1); continue; } }
         if (PAIRS[c]) { stack.push({ c: c, at: i }); continue; }
         if (!CLOSE[c]) continue;
         // an enumerator: "1)", "a)", "2.1)" at the start or after a space / ; / :
@@ -123,14 +126,28 @@
         break;
       }
     };
+    /* a list given in two or three languages paragraph by paragraph in the same script (Uzbek and English in Latin,
+       Uzbek Cyrillic and Russian): every number comes k times in a row - each language is its own list */
+    var parallel = function (run) {
+      for (var k = 2; k <= 3; k++) {
+        if (run.length < 2 * k || run.length % k) continue;
+        // groups of k with one number each; one group may differ (a slip in one language, which is then found)
+        var groups = run.length / k, same = 0;
+        for (var g = 0; g < groups; g++) { var gs = run.slice(g * k, g * k + k); if (gs.every(function (x) { return x.n === gs[0].n; })) same++; }
+        if (same >= Math.max(2, groups - 1)) { var out = []; for (var j = 0; j < k; j++) out.push(run.filter(function (x, i) { return i % k === j; })); return out; }
+      }
+      return [run];
+    };
+    var done = function (run) { parallel(run).forEach(flush); };
     blocks.forEach(function (text, b) {
       var m = /^(\s*)(\d{1,3})([.)])\s/.exec(text);
       if (!m || /^\s*\d+\.\d/.test(text)) return;
       var n = parseInt(m[2], 10), k = laneOf(text, info && info[b]), run = runs[k] || (runs[k] = []);
-      if (n === 1 && run.length) { flush(run); runs[k] = run = []; }
+      // a new list starts at 1 - unless the one before it is a 1 too (the same item in a second language)
+      if (n === 1 && run.length && !run.every(function (x) { return x.n === 1; })) { done(run); runs[k] = run = []; }
       run.push({ b: b, n: n, at: m[1].length });
     });
-    Object.keys(runs).forEach(function (k) { flush(runs[k]); });
+    Object.keys(runs).forEach(function (k) { done(runs[k]); });
   }
 
   /* ---------- 7. so'z ketma-ket takrorlangan ---------- */
@@ -174,6 +191,9 @@
         while ((m = re.exec(text))) {
           var v = dateOf(kind, m);
           if (v.mo < 1 || v.mo > 12 || v.d < 1 || v.d > 31) continue;
+          // the document's own date line at its top ("Toshkent shahri, 2026-yil 15-dekabr") is written in words by
+          // custom, whatever the body uses: not a mixed format
+          if (kind === 'long' && b < 5 && text.trim().length <= 60 && !/\d/.test(text.slice(0, m.index + m[1].length) + text.slice(m.index + m[0].length))) continue;
           var from = m.index + m[1].length, to = kind === 'long' ? from + m[0].length - m[1].length : from + m[0].length - m[1].length;
           found.push({ kind: kind, b: b, from: from, to: to, v: v });
         }
