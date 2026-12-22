@@ -12,6 +12,10 @@ lists them with versions (license texts are kept at the end of the bundle).
 Since S3 (`?b=5`, 2026-12-22) it also shows a proposed change in the text (`setPreview`: old words struck through, new
 words after them, optional ✓ / ✕ that fire a `jai-preview` event on the editor's element) - decorations only.
 
+Since S4 (`?b=6`, 2026-12-22) it also draws the space between A4 sheets (`setPageGaps`, a decoration list that
+`public/app/editor-pages.js` measures and sends). Built from the same folder and overrides as b=5: rebuilding the
+b=5 `entry.js` there gives a byte-identical copy of the b=5 bundle, so b=6 differs only by the new code.
+
 The b=5 build pins the ProseMirror packages to the versions in `LICENSES.txt` with npm `overrides` (without them npm
 takes newer patch versions). The output is not byte-identical to the earlier build (esbuild names differ), so it was
 checked by behaviour instead: the same edits on the old and the new bundle in jsdom give the same HTML and highlights.

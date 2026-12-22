@@ -62,8 +62,8 @@ test('S3 preview: the bundle (b=5) shows a proposed change as decorations; the s
   const entry = read('public', 'vendor', 'editor', 'entry.js'), bundle = read('public', 'vendor', 'editor', 'editor-3.31.4.js'), chk = read('public', 'app', 'editor-check.js');
   assert.ok(entry.includes('setPreview: list =>') && entry.includes("new CustomEvent('jai-preview'") && entry.includes(".setMeta('addToHistory', false)"));
   assert.ok(entry.includes('b.pos - a.pos !== p.to - p.from ? null'), 'a change whose words were edited is dropped');
-  assert.ok(bundle.includes('ed-pv-del') && bundle.includes('jai-preview') && bundle.includes('build:5'), 'built');
-  assert.ok(/editor-3\.31\.4\.js\?b=5'/.test(ed));
+  assert.ok(bundle.includes('ed-pv-del') && bundle.includes('jai-preview') && /build:(\d+)/.test(bundle) && +bundle.match(/build:(\d+)/)[1] >= 5, 'built');
+  assert.ok(+((ed.match(/editor-3\.31\.4\.js\?b=(\d+)'/) || [])[1]) >= 5);
   assert.ok(chk.includes('if (!ed.commands.setPreview) return;') && chk.includes("ed.view.dom.addEventListener('jai-preview'"));
   assert.ok(chk.includes('if (spell && !side.hidden && document.body.contains(side))'), 'only while the panel is open');
   assert.ok(css.includes('.ed-doc .ed-pv-ins{background:#DCE8FD'), 'light blue (owner\'s rule)');

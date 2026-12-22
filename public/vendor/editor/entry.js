@@ -152,7 +152,61 @@ const Spots = Extension.create({
       setFindRanges: (find, cur) => ({ tr, dispatch }) => { if (dispatch) tr.setMeta(spotsKey, { find: find || [], cur: cur == null ? -1 : cur }).setMeta('addToHistory', false); return true; },
       setSpot: r => ({ tr, dispatch }) => { if (dispatch) tr.setMeta(spotsKey, { spot: r || null }).setMeta('addToHistory', false); return true; },
       /** S3: [{ id, from, to, text, buttons, okLabel, noLabel }] - shown as decorations only (never saved, shared or printed) */
-      setPreview: list => ({ tr, dispatch }) => { if (dispatch) tr.setMeta(spotsKey, { preview: Array.isArray(list) ? list.slice(0, 300) : [] }).setMeta('addToHistory', false); return true; },
+      setPreview: list => ({ tr, dispatch }) => { if (dispatch) tr.setMeta(spotsKey, { preview: Array.isArray(list) ? list.slice(0, 300) : [] }).setMeta('addToHistory', false).setMeta('jaiLayout', true); return true; },
+    };
+  },
+});
+
+// S4 page view: the space between A4 sheets, shown as decorations (never saved, shared, printed or sent to Word).
+// The page measures where each sheet ends (public/app/editor-pages.js) and sends the list:
+// [{ pos, kind: 'block' | 'line', h, band }] - 'block' goes before a block, 'line' at the start of a line inside one;
+// h is the space in px, band the height of the sheet edge drawn at its bottom (bottom margin + gap + top margin).
+const pagesKey = new PluginKey('jaiPages');
+function pageGap(g) {
+  const el = document.createElement(g.kind === 'line' ? 'span' : 'div');
+  el.className = 'ed-pgap' + (g.kind === 'line' ? ' ln' : '');
+  el.contentEditable = 'false'; el.setAttribute('aria-hidden', 'true'); el.style.height = g.h + 'px';
+  if (g.band > 0) {
+    const b = document.createElement('span'); b.className = 'ed-pgap-b';
+    b.style.height = g.band + 'px'; b.style.marginTop = (g.h - g.band) + 'px';
+    if (g.gap > 0) { b.style.setProperty('--pg-top', (g.bottom || 0) + 'px'); b.style.setProperty('--pg-gap', g.gap + 'px'); }
+    el.appendChild(b);
+  }
+  return el;
+}
+const Pages = Extension.create({
+  name: 'jaiPages',
+  addProseMirrorPlugins() {
+    return [new Plugin({
+      key: pagesKey,
+      state: {
+        init: () => [],
+        apply(tr, v) {
+          const meta = tr.getMeta(pagesKey);
+          if (meta) return meta;
+          if (!tr.docChanged || !v.length) return v;
+          const out = [];
+          v.forEach(g => { const r = tr.mapping.mapResult(g.pos, -1); if (!r.deleted) out.push({ ...g, pos: r.pos }); });
+          return out;
+        },
+      },
+      props: {
+        decorations(state) {
+          const v = pagesKey.getState(state), size = state.doc.content.size;
+          if (!v || !v.length) return DecorationSet.empty;
+          const list = [];
+          v.forEach(g => {
+            if (!(g.pos >= 0 && g.pos <= size && g.h > 0)) return;
+            list.push(Decoration.widget(g.pos, () => pageGap(g), { side: -1, ignoreSelection: true, stopEvent: () => true, key: 'pg-' + g.kind + '-' + g.h + '-' + (g.band || 0) }));
+          });
+          return list.length ? DecorationSet.create(state.doc, list) : DecorationSet.empty;
+        },
+      },
+    })];
+  },
+  addCommands() {
+    return {
+      setPageGaps: list => ({ tr, dispatch }) => { if (dispatch) tr.setMeta(pagesKey, Array.isArray(list) ? list.slice(0, 5000) : []).setMeta('addToHistory', false); return true; },
     };
   },
 });
@@ -168,7 +222,7 @@ function extensions({ placeholder = '', live = null } = {}) {
     Placeholder.configure({ placeholder }),
     CharacterCount,
     Comment,
-    Subscript, Superscript, ParagraphFormat, PageBreak, Spots,
+    Subscript, Superscript, ParagraphFormat, PageBreak, Spots, Pages,
   ];
   if (live) {
     list.push(Collaboration.configure({ document: live.doc }));
@@ -240,4 +294,4 @@ class LiveDoc {
   }
 }
 
-window.JAIEditorKit = { Editor, extensions, LiveDoc, version: '3.31.4', build: 5, LINE_HEIGHTS };
+window.JAIEditorKit = { Editor, extensions, LiveDoc, version: '3.31.4', build: 6, LINE_HEIGHTS };

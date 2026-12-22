@@ -6,7 +6,7 @@
 (function (G) {
   'use strict';
   var J = G.JAI, $ = J.$, $$ = J.$$, esc = J.esc;
-  var BUNDLE = '/vendor/editor/editor-3.31.4.js?b=5'; // b=2: D2 comment mark, b=3: D3 live co-editing, b=4: U5a Word set 1, b=5: S3 preview
+  var BUNDLE = '/vendor/editor/editor-3.31.4.js?b=6'; // b=2: D2 comment mark, b=3: D3 live co-editing, b=4: U5a Word set 1, b=5: S3 preview, b=6: S4 page view
   var S = {
     uz: { pn: { title: 'Yordamchi', back: 'Panel', ph: 'Hujjat haqida so‘rang', send: 'Yuborish', hint: 'Har savol — 1 savol. Matndan joy belgilasangiz, savol o‘sha joy haqida bo‘ladi.',
         acts: 'Amallar', hist: 'Tarix', allVer: 'Barcha versiyalar', saveNow: 'Hozir saqlash', noHist: 'Hali versiya yo‘q. Har 10 daqiqada va AI tuzatishidan oldin o‘zi saqlanadi.',
@@ -347,6 +347,7 @@
       G.removeEventListener('hashchange', off); G.removeEventListener('beforeunload', beforeUnload);
       document.body.classList.remove('ed-on');
       if (dirty || titleDirty) save(); // the last edits are sent even when leaving
+      if (pager) pager.stop();
       setTimeout(function () { try { ed.destroy(); } catch (e) { /* allaqachon */ } if (live) live.destroy(); }, 2000);
     });
 
@@ -411,11 +412,14 @@
 
     /* sahifa va belgi soni (A4 balandligi bo'yicha, taxminan — Word'da sahifa chegaralari biroz farq qilishi mumkin) */
     var scroller = $('.ed-scroll', v);
+    /* S4: separate A4 sheets with their margins, as in Word (editor-pages.js); narrow screens keep one long sheet */
+    var pager = null;
     /* U5a: masshtab (shu brauzerda eslab qolinadi); sahifa soni sahifa uzilishlarini ham hisobga oladi */
     var zoom = 100; try { zoom = +localStorage.getItem('jai-ed-zoom') || 100; } catch (e) { /* bo'lmasa 100 */ }
     if (ZOOMS.indexOf(zoom) < 0) zoom = 100;
     var zs = $('.ed-zoom', v); zs.value = String(zoom);
-    function applyZoom() { paper.style.zoom = zoom === 100 ? '' : String(zoom / 100); counts(); }
+    function applyZoom() { paper.style.zoom = zoom === 100 ? '' : String(zoom / 100); counts(); if (pager) pager.refresh(); }
+    if (G.JEDPAGES) pager = G.JEDPAGES.attach(ed, paper, { scroller: scroller, zoom: function () { return zoom; }, onPages: function () { counts(); } });
     zs.onchange = function () { zoom = +zs.value; try { localStorage.setItem('jai-ed-zoom', String(zoom)); } catch (e) { /* bo'lmasa ham */ } applyZoom(); };
     function pageMap() {
       // the sheet measured on screen and scaled back to 100 %, cut at each page break: every piece starts a new page
@@ -425,8 +429,12 @@
       return { pieces: out.map(function (h) { return Math.max(1, Math.ceil(h / PAGE_PX)); }), z: z };
     }
     function counts() {
-      var pm = pageMap(), m = pm.pieces.reduce(function (a, b) { return a + b; }, 0);
-      var n = Math.min(m, Math.max(1, Math.floor((scroller.scrollTop / pm.z + scroller.clientHeight / 3 / pm.z) / PAGE_PX) + 1));
+      var m, n, pg = pager && pager.pages(), z = zoom / 100;
+      if (pg) { m = pg; n = pager.pageAt(scroller.scrollTop / z + scroller.clientHeight / 3 / z); } // the sheets as drawn
+      else {
+        var pm = pageMap(); m = pm.pieces.reduce(function (a, b) { return a + b; }, 0);
+        n = Math.min(m, Math.max(1, Math.floor((scroller.scrollTop / pm.z + scroller.clientHeight / 3 / pm.z) / PAGE_PX) + 1));
+      }
       $('.ed-pg', v).textContent = s('page', { n: n, m: m });
       var st0 = ed.storage.characterCount;
       $('.ed-cc', v).textContent = s('chars', { n: J.fmtNum(st0 ? st0.characters() : ed.getText().length) });
@@ -471,7 +479,7 @@
       if (!x3.ok) { J.toast(J.errMsg(x3.data)); return false; }
       if (done) done();
       if (live) { J.viewEditor(id); return true; } // everyone live reopens from the restored text
-      rev = x3.data.revision; ed.commands.setContent(x3.data.html || '<p></p>', { emitUpdate: false }); dirty = false; status('saved'); counts();
+      rev = x3.data.revision; ed.commands.setContent(x3.data.html || '<p></p>', { emitUpdate: false }); dirty = false; status('saved'); counts(); if (pager) pager.refresh();
       J.toast(s('restored'));
       return true;
     }
