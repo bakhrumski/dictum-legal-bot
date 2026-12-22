@@ -8,7 +8,11 @@
   var J = G.JAI, $ = J.$, $$ = J.$$, esc = J.esc;
   var BUNDLE = '/vendor/editor/editor-3.31.4.js?b=4'; // b=2: D2 comment mark, b=3: D3 live co-editing, b=4: U5a Word set 1
   var S = {
-    uz: { title: 'Muharrir', docs: 'Muharrirdagi hujjatlar', none: 'Hali hujjat yo‘q. Bo‘sh hujjat oching yoki Word / PDF faylni yuklang.',
+    uz: { pn: { title: 'Yordamchi', back: 'Panel', ph: 'Hujjat haqida so‘rang', send: 'Yuborish', hint: 'Har savol — 1 savol. Matndan joy belgilasangiz, savol o‘sha joy haqida bo‘ladi.',
+        acts: 'Amallar', hist: 'Tarix', allVer: 'Barcha versiyalar', saveNow: 'Hozir saqlash', noHist: 'Hali versiya yo‘q. Har 10 daqiqada va AI tuzatishidan oldin o‘zi saqlanadi.',
+        a: { check: ['Tekshirish', 'Bo‘sh joy, raqamlash, summa raqam va so‘zda', 'Bepul'], spell: ['Imloni tuzatish', 'Imlo va ikki alifbo aralashuvi, taklif sifatida', 'Narxi oldin ko‘rsatiladi'],
+          legal: ['Xavflarni topish', 'Xavfli va yetishmayotgan bandlar, lex.uz normasi bilan', 'Narxi oldin ko‘rsatiladi'], kb: ['Firma bandlari', 'Tayyor bandni kursor turgan joyga qo‘yish', 'Bepul'] } },
+      title: 'Muharrir', docs: 'Muharrirdagi hujjatlar', none: 'Hali hujjat yo‘q. Bo‘sh hujjat oching yoki Word / PDF faylni yuklang.',
       blank: 'Bo‘sh hujjat', open: 'Word / PDF ochish', openHint: 'Word (.docx) formatlash bilan ochiladi; PDF — matn sifatida.',
       inEditor: 'Muharrirda ochish', untitled: 'Nomsiz hujjat', saving: 'Saqlanmoqda…', saved: 'Saqlandi', unsaved: 'Saqlanmadi — qayta urinilmoqda',
       stale: 'Bu hujjat boshqa oynada o‘zgartirilgan. Yo‘qotmaslik uchun saqlash to‘xtatildi.', reload: 'Qayta yuklash',
@@ -36,7 +40,11 @@
         invTitle: 'Hujjatga taklif', invText: '{o} sizni «{t}» hujjatiga taklif qildi: {r}.', join: 'Qo‘shilish', open: 'Hujjatni ochish', gone: 'Havola eskirgan yoki bekor qilingan.',
         shared: '{o} ulashgan', live: 'Jonli', offline: 'Jonli aloqa ulanmadi — hujjat faqat shu oynada saqlanadi.', reload: 'Hujjat yangilandi — qayta ochilmoqda',
         removed: 'Sizning bu hujjatga kirishingiz o‘zgardi.', readonly: { commenter: 'Siz bu hujjatga faqat izoh qoldira olasiz.', viewer: 'Siz bu hujjatni faqat o‘qiy olasiz.', editor: 'Jonli aloqa yo‘q — tahrir to‘xtatildi.' }, waiting: 'Hujjat tahrirlovchi ochguncha saqlangan ko‘rinishi ko‘rsatilmoqda.' } },
-    ru: { title: 'Редактор', docs: 'Документы в редакторе', none: 'Документов пока нет. Создайте пустой или откройте файл Word / PDF.',
+    ru: { pn: { title: 'Помощник', back: 'Панель', ph: 'Спросите о документе', send: 'Отправить', hint: 'Каждый вопрос — 1 вопрос. Выделите место в тексте — вопрос будет о нём.',
+        acts: 'Действия', hist: 'История', allVer: 'Все версии', saveNow: 'Сохранить сейчас', noHist: 'Версий пока нет. Сохраняются сами каждые 10 минут и перед правкой ИИ.',
+        a: { check: ['Проверить', 'Пробелы, нумерация, сумма цифрами и прописью', 'Бесплатно'], spell: ['Исправить орфографию', 'Орфография и смешение алфавитов, как предложения', 'Цена видна заранее'],
+          legal: ['Найти риски', 'Рискованные и недостающие пункты, с нормой lex.uz', 'Цена видна заранее'], kb: ['Пункты фирмы', 'Вставить готовый пункт на место курсора', 'Бесплатно'] } },
+      title: 'Редактор', docs: 'Документы в редакторе', none: 'Документов пока нет. Создайте пустой или откройте файл Word / PDF.',
       blank: 'Пустой документ', open: 'Открыть Word / PDF', openHint: 'Word (.docx) открывается с форматированием; PDF — как текст.',
       inEditor: 'Открыть в редакторе', untitled: 'Документ без названия', saving: 'Сохранение…', saved: 'Сохранено', unsaved: 'Не сохранено — повторяем',
       stale: 'Документ изменён в другой вкладке. Сохранение остановлено, чтобы ничего не потерять.', reload: 'Обновить',
@@ -455,6 +463,18 @@
       if (!x.ok) { J.toast(J.errMsg(x.data)); return; }
       J.go('#/hujjatlarim?muharrir');
     };
+    /* restore one saved version (the modal and the panel's "Tarix" both use it); the present text is kept as a version first (server) */
+    async function restoreVer(n, done) {
+      if (!(await J.confirm(s('restoreQ'), s('restore')))) return false;
+      await flush();
+      var x3 = await J.api('/api/editor/docs/' + encodeURIComponent(id) + '/versions/' + encodeURIComponent(n) + '/restore', { method: 'POST' });
+      if (!x3.ok) { J.toast(J.errMsg(x3.data)); return false; }
+      if (done) done();
+      if (live) { J.viewEditor(id); return true; } // everyone live reopens from the restored text
+      rev = x3.data.revision; ed.commands.setContent(x3.data.html || '<p></p>', { emitUpdate: false }); dirty = false; status('saved'); counts();
+      J.toast(s('restored'));
+      return true;
+    }
     $('[data-a=ver]', v).onclick = async function () {
       await flush();
       var m = J.modal({ html: '<h2>' + esc(s('versions')) + '</h2>' + (canWrite ? '<div class="ed-vn"><input class="inp" maxlength="120" data-f="vl" placeholder="' + esc(s('verLabel')) + '"><button class="pill sm" type="button" data-a="vs">' + esc(s('saveVer')) + '</button></div>' : '') + '<div class="ed-vl"><div class="skel"></div></div>' });
@@ -475,15 +495,7 @@
           };
         });
         $$('[data-rs]', m.body).forEach(function (b) {
-          b.onclick = async function () {
-            if (!(await J.confirm(s('restoreQ'), s('restore')))) return;
-            await flush();
-            var x3 = await J.api('/api/editor/docs/' + encodeURIComponent(id) + '/versions/' + b.dataset.rs + '/restore', { method: 'POST' });
-            if (!x3.ok) { J.toast(J.errMsg(x3.data)); return; }
-            if (live) { m.close(); J.viewEditor(id); return; } // everyone live reopens from the restored text
-            rev = x3.data.revision; ed.commands.setContent(x3.data.html || '<p></p>', { emitUpdate: false }); dirty = false; status('saved'); counts();
-            m.close(); J.toast(s('restored'));
-          };
+          b.onclick = function () { restoreVer(b.dataset.rs, function () { m.close(); }); };
         });
       }
       if ($('[data-a=vs]', m.body)) $('[data-a=vs]', m.body).onclick = async function () {
@@ -529,35 +541,62 @@
       flush: function () { return canWrite ? flush() : Promise.resolve(); },
       changed: function () { if (canWrite) { dirty = true; status('saving'); schedule(); } },
       addComment: function (range, quote, body) { return CM.addFrom(range, quote, body); } }) : null;
-    /* F1b (docs/design/fokus-2-mahsulot.md, the owner 2026-12-04): one right panel. The side panels - the check,
-       the AI analysis, the side chat, the comments, the firm's clauses - sit in one dock under a tab strip:
-       "Tekshiruv" is the free check and the legal check together, then "So'rash" and "Izohlar"; the firm's clauses
-       open from the strip's own button. Whatever shows or hides a panel (a card's "So'rash", the cursor on
-       commented words, the toolbar's comment button), the strip follows it: one tab at a time. A wide screen
-       opens it on "Tekshiruv"; on a narrow one it is a bottom sheet, opened by the top bar's button. */
-    var cmSide = $('.ed-side', v), mainEl = $('.ed-main', v);
+    /* F1b (docs/design/fokus-2-mahsulot.md, the owner 2026-12-04): one right panel for the side panels - the check,
+       the AI analysis, the side chat, the comments, the firm's clauses.
+       S2 (dashboard plan, the owner 2026-12-22 "Qabul qilaman"): no tab strip. The panel's own page has three parts:
+       the chat on top ("Hujjat haqida so'rang": the side chat, about the selected words if any), the actions in the
+       middle (each row: name, what it does, its price; a row opens its panel), the history at the bottom (the saved
+       versions, one tap to restore). The comments open from the header's own button. A panel opened by a row, a
+       card or the cursor (a card's "So'rash", commented words, the toolbar's comment button) shows alone with a
+       "Panel" button back; its own x goes back to the panel's page too. One panel at a time; a wide screen opens on
+       the panel's page; on a narrow one it is a bottom sheet, opened by the top bar's button. */
+    var cmSide = $('.ed-side', v), mainEl = $('.ed-main', v), PN = s('pn');
     var TABS = [
       { k: 'check', label: J.editorCheckLabel ? J.editorCheckLabel() : '', els: [CHK && CHK.el, AI && AI.el].filter(Boolean), open: function () { if (CHK) CHK.open(); if (AI) AI.open(); } },
       { k: 'ask', label: J.editorAskLabel ? J.editorAskLabel() : '', els: [ASK && ASK.el].filter(Boolean), open: function () { ASK.open(); } },
       { k: 'cm', label: s('cm').title, cls: 'ed-cmn', els: [cmSide], open: function () { CM.open(); } },
       { k: 'kb', label: J.editorKbLabel ? J.editorKbLabel() : '', icon: 'layers', els: [KB && KB.el].filter(Boolean), open: function () { KB.open(); } }
     ].filter(function (t) { return t.els.length; });
-    var dock = J.h('<div class="ed-dock" hidden><div class="ed-grab"></div><div class="ed-dtabs"><div class="seg ed-dseg" role="tablist">' +
-      TABS.filter(function (t) { return !t.icon; }).map(function (t) { return '<button type="button" role="tab" data-t="' + t.k + '"><span' + (t.cls ? ' class="' + t.cls + '"' : '') + '>' + esc(t.label) + '</span><i></i></button>'; }).join('') + '</div>' +
-      TABS.filter(function (t) { return t.icon; }).map(function (t) { return '<button type="button" class="ib ed-dmore" data-t="' + t.k + '" title="' + esc(t.label) + '" aria-label="' + esc(t.label) + '">' + J.icon(t.icon) + '</button>'; }).join('') +
-      '<button type="button" class="ed-x" data-a="dock-x" aria-label="×">×</button></div><div class="ed-dbody"></div></div>');
+    var hasTab = function (k) { return TABS.some(function (t) { return t.k === k; }); };
+    // the actions: a row opens its panel; spelling and the legal check live on the check panel, the row goes to its part
+    var ACTS = [
+      { k: 'check', tab: 'check', on: !!CHK },
+      { k: 'spell', tab: 'check', on: !!(CHK && canWrite), part: '.ed-chk-aih' },
+      { k: 'legal', tab: 'check', on: !!(AI && canComment), part: '.ed-ai > *' },
+      { k: 'kb', tab: 'kb', on: !!KB && canWrite }
+    ].filter(function (a) { return a.on && hasTab(a.tab); });
+    var dock = J.h('<div class="ed-dock" hidden><div class="ed-grab"></div><div class="ed-dtabs">' +
+      '<button type="button" class="pill sm ghost ed-dback" data-a="dock-home" hidden>' + J.icon('back') + esc(PN.back) + '</button>' +
+      '<b class="ed-dttl"></b>' +
+      (hasTab('cm') ? '<button type="button" class="pill sm ghost ed-dmore" data-t="cm">' + J.icon('chat') + '<span class="ed-cmn">' + esc(s('cm').title) + '</span></button>' : '') +
+      '<button type="button" class="ed-x" data-a="dock-x" aria-label="×">×</button></div><div class="ed-dbody">' +
+      '<div class="ed-dhome" hidden>' +
+      (ASK ? '<div class="ed-pchat"><textarea class="inp" rows="2" maxlength="4000" placeholder="' + esc(PN.ph) + '"></textarea>' +
+        '<div class="ed-pbar"><small class="muted">' + esc(PN.hint) + '</small><button type="button" class="pill sm" data-a="pask">' + esc(PN.send) + '</button></div></div>' : '') +
+      (ACTS.length ? '<div class="ed-ph">' + esc(PN.acts) + '</div><div class="ed-acts">' + ACTS.map(function (a) {
+        var t = PN.a[a.k];
+        return '<button type="button" class="ed-act" data-act="' + a.k + '"><span class="ed-act-n">' + esc(t[0]) + '<i></i></span><small>' + esc(t[1]) + '</small><span class="ed-act-p">' + esc(t[2]) + '</span></button>';
+      }).join('') + '</div>' : '') +
+      '<details class="ed-hist"><summary>' + J.icon('clock') + esc(PN.hist) + '</summary><div class="ed-hl"></div>' +
+        '<div class="ed-hbar"><button type="button" class="link" data-a="hall">' + esc(PN.allVer) + '</button></div></details>' +
+      '</div></div></div>');
     mainEl.appendChild(dock);
+    var home = $('.ed-dhome', dock), homeOn = false;
     TABS.forEach(function (t) { t.els.forEach(function (el) { $('.ed-dbody', dock).appendChild(el); }); });
     var tabOf = function (el) { return TABS.filter(function (t) { return t.els.indexOf(el) > -1; })[0]; };
     var activeTab = function () { return TABS.filter(function (t) { return t.els.some(function (el) { return !el.hidden; }); })[0] || null; };
     var dockBtn = $('[data-a=dock]', v), syncing = false;
     function syncDock() {
       var cur = activeTab();
-      dock.hidden = !cur; mainEl.classList.toggle('dock-open', !!cur);
-      $$('[data-t]', dock).forEach(function (b) { var on = !!cur && b.dataset.t === cur.k; b.classList.toggle('on', on); if (b.getAttribute('role') === 'tab') b.setAttribute('aria-selected', on ? 'true' : 'false'); });
-      var n = (CHK && CHK.count ? CHK.count() : 0) + (AI && AI.count ? AI.count() : 0);
-      var badge = $('[data-t=check] i', dock); if (badge) badge.textContent = n ? String(n) : '';
-      if (dockBtn) { dockBtn.hidden = !!cur; $('.ed-dockn', dockBtn).textContent = (TABS[0] ? TABS[0].label : '') + (n ? ' (' + n + ')' : ''); }
+      if (cur) homeOn = false;
+      var open = !!cur || homeOn;
+      dock.hidden = !open; mainEl.classList.toggle('dock-open', open); home.hidden = !homeOn;
+      $('[data-a=dock-home]', dock).hidden = !cur;
+      $('.ed-dttl', dock).textContent = cur ? cur.label : PN.title;
+      $$('[data-t]', dock).forEach(function (b) { b.classList.toggle('on', !!cur && b.dataset.t === cur.k); });
+      var nc = CHK && CHK.count ? CHK.count() : 0, na = AI && AI.count ? AI.count() : 0;
+      $$('[data-act]', dock).forEach(function (b) { var n = b.dataset.act === 'check' ? nc : b.dataset.act === 'legal' ? na : 0; $('i', b).textContent = n ? String(n) : ''; });
+      if (dockBtn) { dockBtn.hidden = open; $('.ed-dockn', dockBtn).textContent = PN.title + (nc + na ? ' (' + (nc + na) + ')' : ''); }
       paintMarks();
     }
     function showTab(k) {
@@ -567,20 +606,59 @@
       t.open();
       syncing = false; syncDock();
     }
-    function closeDock() { syncing = true; TABS.forEach(function (x) { x.els.forEach(function (el) { el.hidden = true; }); }); syncing = false; syncDock(); }
-    // a panel shown or hidden by its own code: the others of another tab step back, the strip follows
+    function hideAll() { syncing = true; TABS.forEach(function (x) { x.els.forEach(function (el) { el.hidden = true; }); }); syncing = false; }
+    function showHome() { hideAll(); homeOn = true; syncDock(); if ($('.ed-hist', dock).open) loadHist(); }
+    function closeDock() { hideAll(); homeOn = false; syncDock(); }
+    // a panel shown or hidden by its own code: the others step back; a panel's own x goes back to the panel's page
     if (G.MutationObserver) {
       var mo = new G.MutationObserver(function (list) {
         if (syncing) return;
         var shown = list.map(function (m) { return m.target; }).filter(function (el) { return !el.hidden; })[0];
         if (shown) { var mine = tabOf(shown); syncing = true; TABS.forEach(function (x) { if (x !== mine) x.els.forEach(function (el) { el.hidden = true; }); }); syncing = false; }
+        else if (!activeTab() && !dock.hidden) homeOn = true;
         syncDock();
       });
       TABS.forEach(function (t) { t.els.forEach(function (el) { mo.observe(el, { attributes: true, attributeFilter: ['hidden'] }); }); });
     }
     $$('[data-t]', dock).forEach(function (b) { b.onclick = function () { showTab(b.dataset.t); }; });
     $('[data-a=dock-x]', dock).onclick = closeDock;
-    if (dockBtn) dockBtn.onclick = function () { showTab(TABS[0].k); };
+    $('[data-a=dock-home]', dock).onclick = showHome;
+    if (dockBtn) dockBtn.onclick = showHome;
+    $$('[data-act]', dock).forEach(function (b) {
+      b.onclick = function () {
+        var a = ACTS.filter(function (x) { return x.k === b.dataset.act; })[0]; if (!a) return;
+        showTab(a.tab);
+        // the row's own part of the panel, once the panel has drawn
+        if (a.part) setTimeout(function () { var el = $(a.part, dock); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 120);
+      };
+    });
+    // the chat on top: the question goes to the side chat (editor-ask.js, 1 chat unit), about the selected words if any
+    var pta = $('.ed-pchat textarea', dock);
+    function pask() {
+      var q = (pta.value || '').trim(); if (!q || !ASK) { if (pta) pta.focus(); return; }
+      pta.value = '';
+      syncing = true; TABS.forEach(function (x) { if (x.k !== 'ask') x.els.forEach(function (el) { el.hidden = true; }); }); syncing = false;
+      ASK.ask(q).then(syncDock, syncDock);
+    }
+    if (pta) {
+      $('[data-a=pask]', dock).onclick = function () { pask(); }; // never the click event as an argument
+      pta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); pask(); } });
+    }
+    // the history: the saved versions (auto every 10 min, named, before an AI fix, before a restore), one tap to restore
+    var hl = $('.ed-hl', dock);
+    async function loadHist() {
+      var x = await J.api('/api/editor/docs/' + encodeURIComponent(id) + '/versions');
+      var list = x.ok ? (x.data.versions || []).slice(0, 6) : [];
+      hl.innerHTML = list.length ? list.map(function (o) {
+        var when = new Date(o.created_at), today = new Date().toDateString() === when.toDateString();
+        return '<div class="ed-hrow"><span class="ed-ht">' + esc((today ? '' : J.fmtDate(o.created_at) + ' ') + when.toTimeString().slice(0, 5)) + '</span><span class="ed-hlab"></span>' +
+          (canWrite ? '<button type="button" class="link" data-hr="' + o.number + '">' + esc(s('restore')) + '</button>' : '') + '</div>';
+      }).join('') : '<p class="muted ed-hnone">' + esc(PN.noHist) + '</p>';
+      list.forEach(function (o, i) { var el = $$('.ed-hlab', hl)[i]; if (el) el.textContent = o.label || ((s('kinds') || {})[o.kind] || o.kind); });
+      $$('[data-hr]', hl).forEach(function (b) { b.onclick = async function () { if (await restoreVer(b.dataset.hr)) loadHist(); }; });
+    }
+    $('.ed-hist', dock).addEventListener('toggle', function () { if ($('.ed-hist', dock).open) loadHist(); });
+    $('[data-a=hall]', dock).onclick = function () { $('[data-a=ver]', v).onclick(); };
     // an AI / check card can open the side chat on its own place (editor-ai.js, editor-check.js)
     J.editorAskAt = ASK ? function (quote) { showTab('ask'); ASK.open({ quote: String(quote || '').slice(0, 1500) }); } : null;
 
@@ -600,7 +678,7 @@
     function marksSoon() { clearTimeout(markTimer); markTimer = setTimeout(function () { if (document.body.contains(v)) syncDock(); }, 150); }
     dockChanged = marksSoon; findChanged = paintMarks;
     ed.on('update', function () { clearTimeout(markTimer); markTimer = setTimeout(function () { if (document.body.contains(v)) paintMarks(); }, 900); });
-    if (G.matchMedia && G.matchMedia('(min-width: 1100px)').matches && TABS.length) showTab(TABS[0].k); else syncDock();
+    if (G.matchMedia && G.matchMedia('(min-width: 1100px)').matches && TABS.length) showHome(); else syncDock();
     /* M1 (editor-draft.js): an empty document offers to write the draft from a request, typed or spoken */
     if (J.editorDraft) J.editorDraft(v, ed, { canWrite: canWrite, conf: CONF, docId: id,
       hide: function () { return HIDE.list.slice(0, 20); },

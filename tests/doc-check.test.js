@@ -114,5 +114,33 @@ test('wiring: confirmed, metered in chat units, editors only; the page loads the
   const server = fs.readFileSync(path.join(__dirname, '../src/api/server.js'), 'utf8');
   assert.ok(server.includes("require('../editor/spell').mountEditorSpell(app"));
 });
+
+/* the owner 2026-12-22: a two-language (Uzbek | Russian) contract gave false findings */
+test('bilingual contract: a list per table column and per script; no "2 after 2"', () => {
+  const b = ['1.7. Sotib olish muddati', '1.7. Срок выкупа', '2. SHARTNOMA PREDMETI', '2. ПРЕДМЕТ ДОГОВОРА', '3. INVESTITSIYALAR', '3. ИНВЕСТИЦИИ'];
+  assert.deepStrictEqual(one(b, 'numbering'), [], 'alternating languages, no table info');
+  const t = ['2. Predmet', '2. Predmet (en)', '3. Narx', '3. Price'];
+  assert.deepStrictEqual(D.run(t, t.map((x, i) => ({ table: 5, col: i % 2 }))).filter(i => i.kind === 'numbering'), [], 'one script, two columns');
+  assert.strictEqual(D.run(t).filter(i => i.kind === 'numbering').length, 1, 'without the columns it is still a break');
+  assert.strictEqual(one(['1. a', '2. b', '4. c'], 'numbering').length, 1, 'a real break is still found');
+});
+
+test('amount with tiyin: "1 111 111,11 (... so‘m va o‘n bir tiyin)" is one right sum; a wrong tiyin is found', () => {
+  assert.deepStrictEqual(one(['… (ustav kapitali) 1 111 111,11 (bir million bir yuz o‘n bir ming bir yuz o‘n bir so‘m va o‘n bir tiyin) so‘mni'], 'amount_words'), []);
+  assert.deepStrictEqual(one(['1.000.000,00 (bir million so‘m)', '25 (yigirma besh) foiz'], 'amount_words'), []);
+  const w = one(['1 000,50 (bir ming so‘m va ellik bir tiyin)'], 'amount_words');
+  assert.strictEqual(w.length, 1); assert.strictEqual(w[0].params.cents, '50'); assert.strictEqual(w[0].params.wcents, 51);
+  assert.strictEqual(one(['5 000 000 (besh million ikki yuz ming) so‘m'], 'amount_words').length, 1, 'a wrong sum is still found');
+});
+
+test('defined term: a heading in capitals and a hyphenated word are not slips; a case ending is a soft "please check"', () => {
+  const b = ['Инвестор (далее — «Инвестор»)', '3. ИНВЕСТИЦИИ И ДОЛЯ ИНВЕСТОРА', 'Ko-investor Investor ulushini', 'доля инвестора', 'передает инвестор'];
+  const t = one(b, 'term_case');
+  assert.deepStrictEqual(t.map(x => [x.block, !!x.weak]), [[3, true], [4, false]]);
+  assert.deepStrictEqual(one(b, 'repeat_word'), [], '"Ko-investor Investor" is not a repeated word');
+  const chk = fs.readFileSync(path.join(__dirname, '../public/app/editor-check.js'), 'utf8');
+  assert.ok(chk.includes('return x.edits.length && !x.weak; })'), 'never in "fix all"');
+  assert.ok(chk.includes("blocks.map(function (b) { return b.cell; })"), 'the editor gives each cell\'s column');
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
