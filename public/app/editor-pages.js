@@ -138,22 +138,26 @@
       for (var i = ks.length - 1; i >= 0; i--) { var v = bottom(ks[i]); if (v != null && (best == null || v > best)) best = v; if (n.k === 'seq' && best != null) break; }
       return best;
     }
+    // the lines of a paragraph, read character by character: a page that is not on screen measures the same,
+    // and each line's place in the text comes from its first character (no hit test, which only sees the screen)
     function lines(n) {
-      var d = el(n); if (!d) return [];
-      var rg = document.createRange(); rg.selectNodeContents(d);
-      if (typeof rg.getClientRects !== 'function') return [];
-      var rs = Array.prototype.slice.call(rg.getClientRects()).filter(function (r) { return r.height > 0; });
-      var out = [], cur = null;
-      rs.forEach(function (r) {
-        if (cur && r.top + r.height / 2 < cur.bottom) { if (r.bottom > cur.bottom) cur.bottom = r.bottom; if (r.top < cur.top) cur.top = r.top; return; }
-        cur = { top: r.top, bottom: r.bottom, left: r.left }; out.push(cur);
-      });
+      var d = el(n); if (!d || !document.createTreeWalker) return [];
+      var tw = document.createTreeWalker(d, 4 /* text */), rg = document.createRange(), out = [], cur = null, t;
+      while ((t = tw.nextNode())) {
+        var pe = t.parentElement;
+        if (pe && pe.closest && pe.closest('.ProseMirror-widget')) continue; // a preview's new words are not the text
+        for (var i = 0; i < t.length; i++) {
+          rg.setStart(t, i); rg.setEnd(t, i + 1);
+          var r = rg.getBoundingClientRect();
+          if (!r || !r.height) continue;
+          if (cur && r.top + r.height / 2 < cur.bottom) { if (r.bottom > cur.bottom) cur.bottom = r.bottom; if (r.top < cur.top) cur.top = r.top; continue; }
+          cur = { top: r.top, bottom: r.bottom, node: t, off: i }; out.push(cur);
+        }
+      }
+      var end = n.pos + view.state.doc.nodeAt(n.pos).nodeSize - 1;
       return out.map(function (l, i) {
         var pos = -1;
-        if (i > 0) {
-          var at = view.posAtCoords({ left: l.left + 1, top: (l.top + l.bottom) / 2 });
-          if (at && at.pos > n.pos + 1 && at.pos < n.pos + view.state.doc.nodeAt(n.pos).nodeSize - 1) pos = at.pos;
-        }
+        if (i > 0) { try { pos = view.posAtDOM(l.node, l.off); } catch (e) { pos = -1; } if (!(pos > n.pos + 1 && pos < end)) pos = -1; }
         return { top: (l.top - top0) / z, bottom: (l.bottom - top0) / z, pos: pos };
       });
     }
