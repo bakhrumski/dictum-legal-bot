@@ -59,8 +59,9 @@ test('drop anywhere: the home page into the editor (F1), its question box keeps 
   assert.strictEqual((views.match(/homeDrop\((?:lean, lc, wireDoor\(lean, lc\)|v, cmp, wireDoor\(v, cmp\))\);/g) || []).length, 2);
   assert.ok(views.includes('if (!has(e) || composer.el.contains(e.target)) return;'), 'the composer keeps its own drop');
   assert.ok(views.includes('e.preventDefault(); openFiles(Array.prototype.slice.call(e.dataTransfer.files || []));'));
-  assert.ok(views.includes("if (files.length > 1 || !J.editorImportFile) { composer.addFiles(files);"), 'several files cannot share one editor');
-  assert.ok(views.includes("if (r.error === 'scanned' || (r.error === 'type' && /^image\\//.test(files[0].type || ''))) { composer.addFiles(files);"), 'a scan is read through the question box, where its price is shown');
+  // S1: the question box waits behind its link and opens by itself when a file has to go through it
+  assert.ok(views.includes("if (files.length > 1 || !J.editorImportFile) { showAsk(root, composer); composer.addFiles(files);"), 'several files cannot share one editor');
+  assert.ok(views.includes("if (r.error === 'scanned' || (r.error === 'type' && /^image\\//.test(files[0].type || ''))) { showAsk(root, composer); composer.addFiles(files);"), 'a scan is read through the question box, where its price is shown');
   assert.ok(read('public', 'app', 'editor.js').includes("J.editorImportFile = async function (file) {"));
   const lib = read('public', 'app', 'library.js');
   assert.ok(lib.includes('if (J.bindDocDrop) J.bindDocDrop(v,'));
