@@ -10573,6 +10573,9 @@ require('../editor/ask-privacy').mountEditorAskPrivacy(app, { pool, requireAuth,
 // D5 part B: AI spelling fixes as proposals, paid in chat units (src/editor/spell.js); part A runs in the page
 require('../editor/spell').mountEditorSpell(app, { pool, requireAuth, requireSameOrigin: require('../auth/same-origin').requireSameOrigin,
   requireServiceConfirm: require('../ai/ai-trigger').requireServiceConfirm, tariffModule, callCheapAI, scope: () => usageLedger.current() });
+// the free check's findings, a second look by the cheap model on a button (src/editor/check-review.js; free, capped a day)
+require('../editor/check-review').mountEditorCheckReview(app, { pool, requireAuth, requireSameOrigin: require('../auth/same-origin').requireSameOrigin,
+  callCheapAI, scope: () => usageLedger.current() });
 
 // CustDev stage 4: interview recordings on a Matter, with consent (src/interviews/)
 require('../interviews/routes').mountInterviewRoutes(app, { pool, requireAuth, requireSameOrigin: require('../auth/same-origin').requireSameOrigin,

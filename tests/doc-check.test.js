@@ -139,7 +139,7 @@ test('defined term: a heading in capitals and a hyphenated word are not slips; a
   assert.deepStrictEqual(t.map(x => [x.block, !!x.weak]), [[3, true], [4, false]]);
   assert.deepStrictEqual(one(b, 'repeat_word'), [], '"Ko-investor Investor" is not a repeated word');
   const chk = fs.readFileSync(path.join(__dirname, '../public/app/editor-check.js'), 'utf8');
-  assert.ok(chk.includes('return x.edits.length && !x.weak; })'), 'never in "fix all"');
+  assert.ok(chk.includes('return x.edits.length && !x.weak'), 'never in "fix all"');
   assert.ok(chk.includes("blocks.map(function (b) { return b.cell; })"), 'the editor gives each cell\'s column');
 });
 console.log(`\n${passed} passed, ${failed} failed`);
