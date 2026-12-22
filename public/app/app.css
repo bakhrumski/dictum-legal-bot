@@ -1357,3 +1357,15 @@ html[lang=ru] .ed-doc hr[data-page-break]::after{content:"Разрыв стра�
 .pt-mbox{display:flex;gap:8px;align-items:flex-end;margin-top:8px}
 .pt-mbox textarea{flex:1;min-width:0;resize:vertical}
 .pt-unread{margin-left:auto;flex:none}
+
+/* S4 page view (editor-pages.js): separate A4 sheets with margins on all four sides, as in Word.
+   The space between sheets is a decoration in the text; it is never saved, printed or sent to Word. */
+.ed-paper.ed-paged{background-image:none;position:relative}
+.ed-pgap{display:block;pointer-events:none;user-select:none;-webkit-user-select:none}
+.ed-pgap.ln{display:inline-block;width:100%;vertical-align:top;line-height:0;text-indent:0}
+.ed-pgap-b{position:absolute;left:0;right:0;display:block;background:#fff;z-index:1;pointer-events:none}
+.ed-pgap-b::before{content:"";position:absolute;left:-14px;right:-14px;top:var(--pg-top,94px);height:var(--pg-gap,20px);background:var(--panel);
+  box-shadow:inset 0 7px 8px -7px rgba(0,0,0,.18),inset 0 -7px 8px -7px rgba(0,0,0,.10)}
+.ed-pg-measure .ed-pgap{display:none!important}
+.ed-paper.ed-paged .ed-doc hr[data-page-break]{margin:14px -76px 0;border-top-color:transparent}
+@media print{.ed-pgap{display:none!important}body.ed-on .ed-paper,body.ed-on .ed-doc{min-height:0!important}.ed-paper.ed-paged .ed-doc hr[data-page-break]{margin:0}}
