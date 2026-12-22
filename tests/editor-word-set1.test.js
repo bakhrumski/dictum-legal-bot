@@ -122,7 +122,7 @@ async function docxXml(html, opts) {
     assert.ok(/\{ k: 'check', label: [^\n]*els: \[CHK && CHK\.el, AI && AI\.el\]\.filter\(Boolean\)/.test(ed), 'technical and legal checks share the first tab');
     assert.ok(ed.includes("TABS.forEach(function (x) { if (x !== t) x.els.forEach(function (el) { el.hidden = true; }); });"), 'one tab at a time');
     assert.ok(ed.includes("mo.observe(el, { attributes: true, attributeFilter: ['hidden'] })"), 'the strip follows a panel shown by its own code');
-    assert.ok(ed.includes("G.matchMedia('(min-width: 1100px)').matches && TABS.length) showTab(TABS[0].k); else syncDock();"), 'open on a wide screen, closed on a narrow one');
+    assert.ok(ed.includes("G.matchMedia('(min-width: 1100px)').matches && TABS.length) showHome(); else syncDock();"), 'open on a wide screen (on the panel\'s own page, S2), closed on a narrow one');
     assert.ok(/@media \(max-width:1099px\)\{\s*\.ed-dock\{position:fixed;left:0;right:0;bottom:0;width:100%;height:52vh/.test(css), 'a phone: from below');
     assert.ok(css.includes('.ed-dock .ed-chk:not([hidden]),.ed-dock .ed-ai:not([hidden]){display:contents}') && css.includes('.ed-dock .ed-ai.has-data > *{order:5}'), 'legal findings first once there is a result');
     assert.ok(css.includes('@media print{ body.ed-on .ed-dock{display:none!important} }'), 'never in print');

@@ -218,7 +218,7 @@
       chat.history = (r.data.messages || []).map(function (m) { return { role: m.role === 'user' ? 'user' : 'model', text: m.text || '' }; });
     }
 
-    return {
+    var api = {
       el: side,
       open: async function (context) {
         // the place asked about: given by a card, else the words selected in the text
@@ -231,7 +231,16 @@
         await load();
         draw();
       },
-      hide: function () { side.hidden = true; if (ctrl) { /* the answer may still arrive; nothing is cut */ } }
+      hide: function () { side.hidden = true; if (ctrl) { /* the answer may still arrive; nothing is cut */ } },
+      /** S2: the panel's chat box (editor.js) - the question typed there, about the selected words if any; sent as if typed here */
+      ask: async function (q) {
+        await api.open();
+        var ta = $('textarea', side);
+        if (!ta || busy || confOn()) return;
+        ta.value = String(q || '').slice(0, 4000);
+        send();
+      }
     };
+    return api;
   };
 })(window);

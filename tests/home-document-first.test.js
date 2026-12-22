@@ -49,7 +49,8 @@ test('side panel: no chat list, one usage line, the team switch only for a team'
 test('design: light blue only, no coloured stripes; cache-busters moved', () => {
   assert.ok(css.includes('.door-hero .door-ic{width:60px;height:60px;border-radius:18px;background:var(--accent-soft)'));
   assert.ok(!/\.door-[a-z]+\{[^}]*border-left:\s*\d/.test(css));
-  assert.ok(/views\.js\?v=25/.test(html) && /app\.js\?v=18/.test(html) && /app\.css\?v=63/.test(html));
+  const ver = (f) => Number((new RegExp(f.replace('.', '\\.') + '\\?v=(\\d+)').exec(html) || [])[1] || 0);
+  assert.ok(ver('views.js') >= 25 && ver('app.js') >= 18 && ver('app.css') >= 63, 'cache-busters moved on');
 });
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');

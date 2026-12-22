@@ -870,15 +870,41 @@ textarea.inp{height:auto;min-height:96px;padding:10px 13px;resize:vertical;line-
    tekshiruv, oxirida AI imlo; huquqiy tekshiruv natijasi bo'lsa, u birinchi turadi. Telefonda panel pastdan chiqadi. */
 .ed-dock{width:372px;flex:none;display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line-2);background:var(--surface)}
 .ed-grab{display:none}
-.ed-dtabs{display:flex;align-items:center;gap:4px;padding:10px 10px 6px 14px}
-.ed-dseg{flex:1;display:flex;min-width:0}
-.ed-dseg button{flex:1;padding:0 8px;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
-.ed-dseg button i{font-style:normal;font-size:11px;min-width:17px;height:17px;padding:0 4px;border-radius:99px;display:inline-grid;place-items:center;background:var(--panel);color:var(--fg)}
-.ed-dseg button.on i{background:var(--bg)}
-.ed-dseg button i:empty{display:none}
-.ed-dmore{flex:none;width:30px;height:30px}
+.ed-dtabs{display:flex;align-items:center;gap:8px;padding:12px 12px 8px 16px;min-height:52px}
+/* S2: no tab strip - the panel's own page (chat, actions, history), a panel opened from it has a "Panel" button back */
+.ed-dttl{flex:1;min-width:0;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ed-dback{flex:none;gap:4px;padding-left:8px}
+.ed-dback .i{width:16px;height:16px}
+.ed-dback:not([hidden]) + .ed-dttl{font-weight:500;color:var(--muted)}
+.ed-dmore{flex:none;gap:6px;white-space:nowrap}
+.ed-dmore .i{width:16px;height:16px}
 .ed-dmore.on{background:var(--panel);color:var(--fg)}
-.ed-dbody{flex:1;min-height:0;overflow:auto;padding:2px 14px 20px;display:flex;flex-direction:column}
+.ed-dhome:not([hidden]){display:flex;flex-direction:column;gap:24px;padding-top:8px}
+.ed-pchat{display:flex;flex-direction:column;gap:8px}
+.ed-pchat textarea{resize:vertical;min-height:72px}
+.ed-pbar{display:flex;align-items:flex-start;gap:16px}
+.ed-pbar small{flex:1;line-height:1.4}
+.ed-ph{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:-16px}
+.ed-acts{display:flex;flex-direction:column;border:1px solid var(--line-2);border-radius:12px;overflow:hidden}
+.ed-act{display:grid;grid-template-columns:1fr auto;column-gap:16px;row-gap:2px;align-items:baseline;text-align:left;padding:12px 16px;background:none;border:0;border-top:1px solid var(--line-2);font:inherit;color:var(--fg);cursor:pointer}
+.ed-act:first-child{border-top:0}
+.ed-act:hover{background:var(--accent-soft)}
+.ed-act-n{font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:8px}
+.ed-act-n i{font-style:normal;font-size:11px;min-width:18px;height:18px;padding:0 5px;border-radius:99px;display:inline-grid;place-items:center;background:var(--accent-soft);color:var(--cta)}
+.ed-act-n i:empty{display:none}
+.ed-act small{grid-column:1;color:var(--muted);font-size:12.5px;line-height:1.4}
+.ed-act-p{grid-column:2;grid-row:1;font-size:12.5px;color:var(--muted);white-space:nowrap}
+.ed-hist summary{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;font-weight:600;list-style:none;padding:8px 0}
+.ed-hist summary::-webkit-details-marker{display:none}
+.ed-hist summary .i{width:16px;height:16px;color:var(--muted)}
+.ed-hl{display:flex;flex-direction:column}
+.ed-hrow{display:flex;align-items:baseline;gap:8px;padding:8px 0;border-top:1px solid var(--line-2);font-size:13px}
+.ed-ht{flex:none;color:var(--muted);font-variant-numeric:tabular-nums;min-width:44px}
+.ed-hlab{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ed-hrow .link,.ed-hbar .link{background:none;border:0;padding:0;font:inherit;font-size:13px;color:var(--cta);cursor:pointer}
+.ed-hnone{font-size:13px;margin:0 0 8px}
+.ed-hbar{padding-top:8px}
+.ed-dbody{flex:1;min-height:0;overflow:auto;padding:0 16px 24px;display:flex;flex-direction:column}
 .ed-dock .ed-side{position:static;width:auto;flex:none;border-left:0;background:none;overflow:visible;padding:0;box-shadow:none;z-index:auto}
 .ed-dock .ed-side > .ed-sh{display:none}
 .ed-dock .ed-ask:not([hidden]){flex:1;min-height:0}
