@@ -1081,6 +1081,11 @@ textarea.inp{height:auto;min-height:96px;padding:10px 13px;resize:vertical;line-
 .ed-chk-gh .link{margin-left:auto;font-size:12.5px}
 .ed-chk-c{font-size:13px;cursor:default}
 .ed-chk-c p{margin:4px 0;line-height:1.5;overflow-wrap:anywhere}
+.ed-chk-rv{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:0 0 12px}
+.ed-chk-rv small{flex:1;min-width:160px;line-height:1.4}
+.ed-chk-why{font-size:12.5px;color:var(--muted)}
+.ed-chk-no{opacity:.55}
+.ed-chk-no .ed-chk-hit{background:none;text-decoration:line-through}
 .ed-chk-s{color:var(--muted)}
 .ed-chk-hit{background:var(--accent-soft);color:var(--fg);border-radius:3px;padding:0 1px}
 .ed-chk-d{line-height:1.6}

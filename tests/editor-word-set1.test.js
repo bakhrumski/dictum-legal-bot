@@ -133,7 +133,7 @@ async function docxXml(html, opts) {
     const ed = read('public', 'app', 'editor.js'), ai = read('public', 'app', 'editor-ai.js'), chk = read('public', 'app', 'editor-check.js'), find = read('public', 'app', 'editor-find.js');
     assert.ok(ed.includes("var list = on ? [].concat(AI && AI.marks ? AI.marks() : [], CHK && CHK.marks ? CHK.marks() : []) : [];"), 'only while "Tekshiruv" is the open tab');
     assert.ok(ed.includes('ed.commands.setFindRanges(list.slice(0, 300), -1);') && ed.includes('if (findOpen) return;'));
-    assert.ok(/count: function \(\) \{/.test(ai) && /marks: function \(\) \{/.test(ai) && /count: function \(\) \{ return issues\.length; \}/.test(chk) && /marks: function \(\) \{/.test(chk));
+    assert.ok(/count: function \(\) \{/.test(ai) && /marks: function \(\) \{/.test(ai) && /count: function \(\) \{ return live\(\)\.length; \}/.test(chk) && /marks: function \(\) \{/.test(chk));
     assert.ok(find.includes('if (bar.hidden && o && o.onOpen) o.onOpen();') && find.includes('if (o && o.onClose) o.onClose();'));
     assert.ok(!/\bscore\b/.test(ai.replace(/\/\*[\s\S]*?\*\//g, '')) && !/strengths/.test(ai.replace(/\/\*[\s\S]*?\*\//g, '')), 'no score, no "strengths": neither can be checked by the person');
     assert.ok(read('public', 'app', 'app.css').includes('.ed-doc .ed-find{background:#E8F0FE'), 'light blue (owner\'s rule)');
