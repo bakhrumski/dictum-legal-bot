@@ -37,6 +37,13 @@
       'adm.mc.planted': 'Topilgan xavfli band', 'adm.mc.find': 'Topilmalar / joyi topilgan', 'adm.mc.sections': "To'liq tuzilma", 'adm.mc.chars': 'Uzunlik',
       'adm.mc.resume': 'Davom ettirish', 'adm.mc.stepname': 'Qadam', 'adm.mc.at': "To'xtagan joy", 'adm.mc.stalls': 'Server qotishi (5 soniyadan oshsa, Render qayta ishga tushiradi)', 'adm.mc.stall': 'Eng uzun qotish', 'adm.mc.stepms': 'Qadam vaqti', 'adm.mc.rss': 'Xotira', 'adm.mc.cause': 'Qotgan joy (kod)',
       'adm.mc.why.memory': "server xotirasi to'lib qoldi, keyinroq davom ettiring", 'adm.mc.why.interrupted': 'server qayta ishga tushdi', 'adm.mc.why.budget': 'byudjet chegarasi', 'adm.mc.why.error': 'xato', 'adm.mc.why.session': 'sessiya tugadi', 'adm.mc.why.openai_unreachable': "OpenAI'ga ulanib bo'lmadi",
+      'adm.sa': 'Xavfsizlik auditi', 'adm.sa.d': "GPT-6.3 Astra xavfsizlik kodini o'qiydi: kirish, Telegram, rollar, pul, fayl yuklash, maxfiylik",
+      'adm.sa.note': "Astra 6 guruh kodini ikki bosqichda o'qiydi: avval topilmalar yozadi, keyin har birini rad etishga urinadi. Faqat kod yuboriladi: baza, mijoz ma'lumoti va sirlar yuborilmaydi. Kreditdan pul faqat shu tugma bosilganda sarflanadi, chegara pastda. Topilmalar tekshirilmagan taxmin: har biri qo'lda tekshiriladi va tuzatilguncha hech qayerda ochiq yozilmaydi. Taxminan 30-60 daqiqa.",
+      'adm.sa.run': 'Auditni boshlash', 'adm.sa.running': 'Ishlayapti', 'adm.sa.resume': 'Davom ettirish', 'adm.sa.dl': 'Hisobotni yuklab olish (JSON)', 'adm.sa.none': "Hali audit o'tkazilmagan.", 'adm.sa.nokey': "Render'da GPT_API_KEY yo'q.",
+      'adm.sa.size': 'Yuboriladigan kod', 'adm.sa.tokens': 'token (taxminan)', 'adm.sa.worst': 'Eng yomon holat', 'adm.sa.cap': 'Chegara', 'adm.sa.secrets': "Sirga o'xshash qator", 'adm.sa.spent': 'Sarflandi', 'adm.sa.step': 'Hozir', 'adm.sa.last': 'Oxirgi audit', 'adm.sa.stopped': "To'xtadi",
+      'adm.sa.group': 'Guruh', 'adm.sa.files': 'Fayllar', 'adm.sa.p1': '1-bosqich', 'adm.sa.p2': '2-bosqich', 'adm.sa.found': 'Topilma', 'adm.sa.findings': 'Topilmalar', 'adm.sa.sev': 'Daraja', 'adm.sa.where': 'Joyi', 'adm.sa.what': 'Nima', 'adm.sa.who': 'Kim', 'adm.sa.verdict': '2-bosqich', 'adm.sa.dropped': 'Tashlab yuborilganlar', 'adm.sa.reason': 'Sabab', 'adm.sa.empty': 'Topilma qolmadi.',
+      'adm.sa.v.confirmed': 'tasdiqladi', 'adm.sa.v.uncertain': 'aniq emas', 'adm.sa.v.unchecked': 'tekshirilmagan', 'adm.sa.r.refuted': 'rad etildi', 'adm.sa.r.quote_missing': "iqtibos kodda yo'q",
+      'adm.sa.st.done': 'tayyor', 'adm.sa.st.error': 'xato', 'adm.sa.st.skipped': "topilma yo'q", 'adm.sa.st.running': 'ishlayapti', 'adm.sa.why.budget': 'chegaraga yetdi', 'adm.sa.why.error': "xato bor, Davom ettirish mumkin", 'adm.sa.why.restart': 'server qayta ishga tushdi',
       'adm.mc.vol': "So'rovlar (30 kun)", 'adm.mc.total': 'Jami', 'adm.mc.judgeNote': "Baho 1-5, GPT-6.2 Sol hakam. Hakam OpenAI oilasidan: o'z oilasiga moyil bo'lishi mumkin, bir nechta javobni o'zingiz ham o'qing.",
       'adm.lab.how': "Bizning qidiruv: lex.uz qidiruv sahifalari (AI rejalashtiruvchi atamalari, kodeks/qonun filtri), birlashgan ro'yxatdagi o'rni. DeepSeek: site:lex.uz bilan, 10 ta natija ichidagi o'rni.",
       'adm.offers': 'Chegirmalar', 'adm.offers.d': 'Individual tarif takliflari',
@@ -141,6 +148,13 @@
       'adm.mc.planted': 'Найдено рискованных пунктов', 'adm.mc.find': 'Находки / с местом', 'adm.mc.sections': 'Полная структура', 'adm.mc.chars': 'Длина',
       'adm.mc.resume': 'Продолжить', 'adm.mc.stepname': 'Шаг', 'adm.mc.at': 'Где остановилось', 'adm.mc.stalls': 'Зависания сервера (больше 5 секунд - Render перезапускает)', 'adm.mc.stall': 'Самое долгое зависание', 'adm.mc.stepms': 'Время шага', 'adm.mc.rss': 'Память', 'adm.mc.cause': 'Где зависло (код)',
       'adm.mc.why.memory': 'не хватило памяти сервера, продолжите позже', 'adm.mc.why.interrupted': 'сервер перезапустился', 'adm.mc.why.budget': 'лимит бюджета', 'adm.mc.why.error': 'ошибка', 'adm.mc.why.session': 'сессия закончилась', 'adm.mc.why.openai_unreachable': 'нет связи с OpenAI',
+      'adm.sa': 'Аудит безопасности', 'adm.sa.d': 'GPT-6.3 Astra читает код безопасности: вход, Telegram, роли, деньги, загрузка файлов, приватность',
+      'adm.sa.note': 'Astra читает код 6 групп в два этапа: сначала находки, затем пытается опровергнуть каждую. Отправляется только код: база, данные клиентов и секреты не отправляются. Кредит тратится только по этой кнопке, лимит ниже. Находки — непроверенные гипотезы: каждая проверяется вручную и до исправления нигде не публикуется. Около 30-60 минут.',
+      'adm.sa.run': 'Запустить аудит', 'adm.sa.running': 'Идёт', 'adm.sa.resume': 'Продолжить', 'adm.sa.dl': 'Скачать отчёт (JSON)', 'adm.sa.none': 'Аудит ещё не запускался.', 'adm.sa.nokey': 'В Render нет GPT_API_KEY.',
+      'adm.sa.size': 'Отправляемый код', 'adm.sa.tokens': 'токенов (примерно)', 'adm.sa.worst': 'Худший случай', 'adm.sa.cap': 'Лимит', 'adm.sa.secrets': 'Строк, похожих на секрет', 'adm.sa.spent': 'Потрачено', 'adm.sa.step': 'Сейчас', 'adm.sa.last': 'Последний аудит', 'adm.sa.stopped': 'Остановлен',
+      'adm.sa.group': 'Группа', 'adm.sa.files': 'Файлы', 'adm.sa.p1': 'Этап 1', 'adm.sa.p2': 'Этап 2', 'adm.sa.found': 'Находок', 'adm.sa.findings': 'Находки', 'adm.sa.sev': 'Уровень', 'adm.sa.where': 'Место', 'adm.sa.what': 'Что', 'adm.sa.who': 'Кто', 'adm.sa.verdict': 'Этап 2', 'adm.sa.dropped': 'Отброшенные', 'adm.sa.reason': 'Причина', 'adm.sa.empty': 'Находок не осталось.',
+      'adm.sa.v.confirmed': 'подтвердил', 'adm.sa.v.uncertain': 'неясно', 'adm.sa.v.unchecked': 'не проверено', 'adm.sa.r.refuted': 'опровергнуто', 'adm.sa.r.quote_missing': 'цитаты нет в коде',
+      'adm.sa.st.done': 'готово', 'adm.sa.st.error': 'ошибка', 'adm.sa.st.skipped': 'находок нет', 'adm.sa.st.running': 'идёт', 'adm.sa.why.budget': 'достигнут лимит', 'adm.sa.why.error': 'есть ошибка, можно продолжить', 'adm.sa.why.restart': 'сервер перезапустился',
       'adm.mc.vol': 'Запросы (30 дней)', 'adm.mc.total': 'Итого', 'adm.mc.judgeNote': 'Оценка 1-5, судья GPT-6.2 Sol. Судья из семейства OpenAI и может ему благоволить: прочитайте несколько ответов сами.',
       'adm.lab.how': 'Наш поиск: страницы поиска lex.uz (термины AI-планировщика, фильтр кодекс/закон), место в общем списке. DeepSeek: с site:lex.uz, место среди 10 результатов.',
       'adm.offers': 'Скидки', 'adm.offers.d': 'Индивидуальные тарифные предложения',
@@ -182,6 +196,13 @@
       'nav.admin': 'Admin', 'adm.sub': 'Platform management: requests, costs, corpus, users.', 'adm.back': 'Admin',
       'adm.old': 'Open in the old dashboard', 'adm.refresh': 'Refresh', 'adm.empty': 'No data',
       'adm.cr.h': 'OpenAI credit and AI spend', 'adm.cr.spent': 'Spent', 'adm.cr.left': 'Left', 'adm.cr.pace': 'Pace (last 7 days)', 'adm.cr.day': 'day', 'adm.cr.month': 'month', 'adm.cr.today': 'Today', 'adm.cr.thismonth': 'This month', 'adm.cr.expired': 'expired', 'adm.cr.runsout': 'runs out at this pace on', 'adm.cr.lasts': 'lasts until it expires on', 'adm.cr.note': "The platform's own ledger (llm_spend_log): close to the provider's bill, not the bill itself. Calls of unknown cost are counted apart.", 'adm.ai': 'AI requests', 'adm.spend': 'Spend', 'adm.reg': 'Applications & plans', 'adm.fb': 'Quality', 'adm.src': 'Suggested sources',
+      'adm.sa': 'Security audit', 'adm.sa.d': 'GPT-6.3 Astra reads the security code: sign-in, Telegram, roles, money, uploads, privacy',
+      'adm.sa.note': 'Astra reads 6 groups of code in two passes: findings first, then it tries to refute each one. Only code is sent: no database, client data or secrets. Credit is spent only when this button is pressed; the cap is below. Findings are unchecked leads: each is checked by hand and published nowhere until fixed. About 30-60 minutes.',
+      'adm.sa.run': 'Start the audit', 'adm.sa.running': 'Running', 'adm.sa.resume': 'Resume', 'adm.sa.dl': 'Download the report (JSON)', 'adm.sa.none': 'No audit yet.', 'adm.sa.nokey': 'GPT_API_KEY is not set on Render.',
+      'adm.sa.size': 'Code to send', 'adm.sa.tokens': 'tokens (approx.)', 'adm.sa.worst': 'Worst case', 'adm.sa.cap': 'Cap', 'adm.sa.secrets': 'Secret-like lines', 'adm.sa.spent': 'Spent', 'adm.sa.step': 'Now', 'adm.sa.last': 'Last audit', 'adm.sa.stopped': 'Stopped',
+      'adm.sa.group': 'Group', 'adm.sa.files': 'Files', 'adm.sa.p1': 'Pass 1', 'adm.sa.p2': 'Pass 2', 'adm.sa.found': 'Findings', 'adm.sa.findings': 'Findings', 'adm.sa.sev': 'Severity', 'adm.sa.where': 'Where', 'adm.sa.what': 'What', 'adm.sa.who': 'Who', 'adm.sa.verdict': 'Pass 2', 'adm.sa.dropped': 'Dropped', 'adm.sa.reason': 'Reason', 'adm.sa.empty': 'No findings left.',
+      'adm.sa.v.confirmed': 'confirmed', 'adm.sa.v.uncertain': 'uncertain', 'adm.sa.v.unchecked': 'unchecked', 'adm.sa.r.refuted': 'refuted', 'adm.sa.r.quote_missing': 'quote not in the code',
+      'adm.sa.st.done': 'done', 'adm.sa.st.error': 'error', 'adm.sa.st.skipped': 'no findings', 'adm.sa.st.running': 'running', 'adm.sa.why.budget': 'cap reached', 'adm.sa.why.error': 'an error, can be resumed', 'adm.sa.why.restart': 'server restarted',
       'adm.cov': 'Corpus coverage', 'adm.audit': 'Audit log', 'adm.landing': 'Landing', 'adm.lab': 'DeepSeek search test', 'adm.mc': 'Model comparison', 'adm.offers': 'Discounts', 'adm.tg': 'Telegram agent',
       'adm.pilot': 'CustDev pilot', 'adm.pilot.d': 'Student agents, offer links, 14-day pilot requests', 'adm.t.pilot': 'Pilot requests',
       'adm.att': 'Lawyers', 'adm.svc': 'Paid services', 'adm.more': 'Still in the old dashboard', 'adm.today': 'Today', 'adm.buy': 'One-time purchases', 'adm.g.daily': 'Daily work', 'adm.g.money': 'Plans and spend', 'adm.g.catalog': 'Lawyers and sources', 'adm.g.tech': 'Technical', 'adm.del': 'Deletion requests'
@@ -216,7 +237,7 @@
     ['sifat', 'flag', 'adm.fb', 'daily'], ['telegram', 'tg', 'adm.tg', 'daily'],
     ['xaridlar', 'tg', 'adm.buy', 'money'], ['chegirmalar', 'spark', 'adm.offers', 'money'], ['ai', 'chat', 'adm.ai', 'money'],
     ['advokatlar', 'scale', 'adm.att', 'catalog'], ['manbalar', 'book', 'adm.src', 'catalog'], ['plenum', 'scale', 'adm.plenum', 'catalog'],
-    ['korpus', 'search', 'adm.cov', 'tech'], ['audit', 'shield', 'adm.audit', 'tech'], ['kirish', 'lock', 'adm.acc', 'tech'], ['ovoz', 'mic', 'adm.vc', 'tech'], ['landing', 'globe', 'adm.landing', 'tech'], ['sinov', 'spark', 'adm.lab', 'tech'], ['modellar', 'spark', 'adm.mc', 'tech']
+    ['korpus', 'search', 'adm.cov', 'tech'], ['audit', 'shield', 'adm.audit', 'tech'], ['kirish', 'lock', 'adm.acc', 'tech'], ['ovoz', 'mic', 'adm.vc', 'tech'], ['landing', 'globe', 'adm.landing', 'tech'], ['sinov', 'spark', 'adm.lab', 'tech'], ['modellar', 'spark', 'adm.mc', 'tech'], ['xavfsizlik', 'shield', 'adm.sa', 'tech']
   ];
   var GROUPS = [['daily', 'adm.g.daily'], ['money', 'adm.g.money'], ['catalog', 'adm.g.catalog'], ['tech', 'adm.g.tech']];
 
@@ -1108,6 +1129,64 @@
     });
   }
 
+
+  /* ---------- Xavfsizlik auditi (2026-12-22): GPT-6.3 Astra, src/services/security-audit.js ---------- */
+  function viewSa() {
+    shell('xavfsizlik', function (body) {
+      body.innerHTML = '<div class="card" style="margin-bottom:16px"><p style="margin:0 0 12px">' + esc(t('adm.sa.note')) + '</p><button class="pill sa-go" type="button">' + esc(t('adm.sa.run')) + '</button> <button class="pill ghost sa-re" type="button" hidden>' + esc(t('adm.sa.resume')) + '</button> <a class="pill ghost sa-dl" href="/api/admin/security-audit?download=1" download hidden>' + esc(t('adm.sa.dl')) + '</a></div><div class="sa-b">' + skel() + '</div>';
+      var box = $('.sa-b', body), go = $('.sa-go', body), re = $('.sa-re', body), dl = $('.sa-dl', body), timer = null;
+      var st = function (x) { return x && x.status ? t('adm.sa.st.' + x.status) + (x.error ? ' (' + x.error + ')' : '') + (x.usd != null ? ' · ' + usd(x.usd) : '') : '—'; };
+      function show(d) {
+        var pv = d.preview || {}, r = d.report, html = '';
+        if (!d.configured.openai && !r) { box.innerHTML = '<div class="empty-state">' + esc(t('adm.sa.nokey')) + '</div>'; go.disabled = true; return; }
+        go.disabled = !!d.running || pv.secrets > 0;
+        re.hidden = !d.resumable;
+        dl.hidden = !r || !!d.running;
+        go.textContent = d.running ? t('adm.sa.running') + '… ' + d.done + ' / ' + d.total : t('adm.sa.run');
+        html += kv([[t('adm.sa.size'), n0(pv.estTokens) + ' <span class="muted">' + esc(t('adm.sa.tokens')) + '</span>'], [t('adm.sa.worst'), usd(pv.worstUsd)], [t('adm.sa.cap'), usd(d.maxUsd)], [t('adm.sa.secrets'), n0(pv.secrets)]]);
+        if (d.running) html += kv([[t('adm.sa.step'), esc(d.step || '…')], [t('adm.sa.spent'), usd(d.spentUsd)]]);
+        if (!r) { box.innerHTML = html + (d.running ? '' : '<div class="empty-state">' + esc(t('adm.sa.none')) + '</div>'); return; }
+        html += '<p class="muted" style="font-size:12.5px;margin:10px 0">' + esc(t('adm.sa.last')) + ': ' + esc(dt(r.startedAt)) + (r.finishedAt ? ' – ' + esc(dt(r.finishedAt)) : '') + ' · ' + esc(t('adm.sa.spent')) + ' ' + usd(r.spentUsd) +
+          (r.stopped ? ' · <b>' + esc(t('adm.sa.stopped')) + ': ' + esc(t('adm.sa.why.' + r.stopped)) + '</b>' : '') + (d.error ? ' · ' + esc(d.error) : '') + '</p>';
+        html += table([t('adm.sa.group'), t('adm.sa.files'), t('adm.sa.p1'), t('adm.sa.found'), t('adm.sa.p2')], (r.groups || []).map(function (g) {
+          return '<tr>' + td(g.name) + td(String((g.files || []).length)) + td(st(g.p1)) + td(g.findings ? String(g.findings.length) : '—') + td(st(g.p2)) + '</tr>';
+        }));
+        if (!d.running && r.finishedAt) {
+          var f = r.findings || [];
+          html += '<h3 style="font-size:16px;margin:22px 0 10px">' + esc(t('adm.sa.findings')) + (r.counts ? ' <span class="muted">(C ' + (r.counts.C || 0) + ' · H ' + (r.counts.H || 0) + ' · M ' + (r.counts.M || 0) + ' · L ' + (r.counts.L || 0) + ')</span>' : '') + '</h3>';
+          html += f.length ? table([t('adm.sa.sev'), t('adm.sa.where'), t('adm.sa.what'), t('adm.sa.who'), t('adm.sa.verdict')], f.map(function (x) {
+            var what = '<b>' + esc(x.title) + '</b><details><summary class="muted">…</summary><p>' + esc(x.scenario) + '</p><p class="muted">' + esc(x.whyNotBlocked) + '</p><pre style="white-space:pre-wrap;font-size:12px">' + esc(x.quote) + '</pre><p>' + esc(x.fix) + '</p></details>';
+            return '<tr>' + td(x.severity) + td(x.file + (x.line ? ':' + x.line : '')) + td(what, true) + td(x.attacker) + td(t('adm.sa.v.' + x.verdict) + (x.verdictReason ? ' — ' + x.verdictReason : '')) + '</tr>';
+          })) : '<p class="muted">' + esc(t('adm.sa.empty')) + '</p>';
+          if ((r.dropped || []).length) {
+            html += '<h3 style="font-size:16px;margin:22px 0 10px">' + esc(t('adm.sa.dropped')) + '</h3>' + table([t('adm.sa.what'), t('adm.sa.reason')], r.dropped.map(function (x) {
+              return '<tr>' + td(x.id + ' · ' + x.title) + td(t('adm.sa.r.' + x.reason) + (x.why ? ' — ' + x.why : '')) + '</tr>';
+            }));
+          }
+        }
+        box.innerHTML = html;
+      }
+      function load() {
+        J.api('/api/admin/security-audit').then(function (r) {
+          if (!r.ok) { box.innerHTML = errBox(r); return; }
+          show(r.data);
+          clearTimeout(timer);
+          if (r.data.running && document.body.contains(box)) timer = setTimeout(load, 15000);
+        });
+      }
+      load();
+      async function start(resume) {
+        busy(go, true); busy(re, true); go.textContent = t('adm.sa.running') + '…';
+        var x = await J.api('/api/admin/security-audit', { method: 'POST', body: resume ? { resume: true } : {} });
+        busy(re, false);
+        if (!x.ok) { busy(go, false); go.textContent = t('adm.sa.run'); box.innerHTML = errBox(x); return; }
+        load();
+      }
+      go.onclick = function () { start(false); };
+      re.onclick = function () { start(true); };
+    });
+  }
+
   /* ---------- marshrutlar ---------- */
   /* ---------- Kirish jurnali (data_access_log, src/privacy/access-log.js) ---------- */
   var accDays = 7;
@@ -1243,7 +1322,7 @@
     $$('[data-l]', m.body).forEach(function (b) { b.onclick = function () { m.close(); openDecision(id, b.dataset.l); }; });
   }
 
-  var VIEWS = { plenum: viewPlenum, ovoz: viewVc, kirish: viewAcc, pilot: viewPilot, sinov: viewLab, modellar: viewMc, ai: viewAi, xaridlar: viewBuy, qabul: viewReg, sifat: viewFb, manbalar: viewSrc, korpus: viewCov, audit: viewAudit, landing: viewLanding, chegirmalar: viewOffers, telegram: viewTg, advokatlar: viewAtt, xizmatlar: viewSvc, ochirish: viewDel };
+  var VIEWS = { plenum: viewPlenum, ovoz: viewVc, kirish: viewAcc, pilot: viewPilot, sinov: viewLab, modellar: viewMc, xavfsizlik: viewSa, ai: viewAi, xaridlar: viewBuy, qabul: viewReg, sifat: viewFb, manbalar: viewSrc, korpus: viewCov, audit: viewAudit, landing: viewLanding, chegirmalar: viewOffers, telegram: viewTg, advokatlar: viewAtt, xizmatlar: viewSvc, ochirish: viewDel };
   function guard(fn) { return function () { if (!J.isMaster()) { J.go('#/'); return; } fn.apply(null, arguments); }; }
   J.route(/^\/boshqaruv$/, guard(function () { J.viewAdmin(); }));
   J.route(/^\/boshqaruv\/([a-z]+)$/, guard(function (k) { (VIEWS[k] || J.viewAdmin)(); }));

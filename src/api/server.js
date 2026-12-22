@@ -1479,6 +1479,135 @@ app.post('/api/admin/model-compare', require('../auth/same-origin').requireSameO
   res.status(202).json(modelCompare.status());
 });
 
+// Security audit with GPT-6.3 Astra (2026-12-22, owner: "PR yoz" on the plan
+// "juristAI: Astra bilan tor xavfsizlik auditi rejasi"): six groups of the
+// security code, read from this server's disk, two passes each. Master only,
+// one run at a time, in the background; a hard cap (SECURITY_AUDIT_MAX_USD,
+// default $40) checked before every call, its spend kept out of the customers'
+// daily ceiling. No database rows, no client data, no secrets are sent: the
+// files are named one by one and scanned before the first call.
+// src/services/security-audit.js, docs/quality/security-audit.md.
+const SECURITY_AUDIT_ROOT = require('path').resolve(__dirname, '../..');
+let securityAuditAdminId = null;
+let securityAuditRowId = null;
+async function callSecurityAuditModel({ system, user, maxOutputTokens }, call) {
+  const key = process.env.GPT_API_KEY;
+  if (!key) throw new Error('GPT_API_KEY sozlanmagan');
+  const body = { model: require('../services/security-audit').MODEL, instructions: system, input: [{ role: 'user', content: user }], max_output_tokens: maxOutputTokens };
+  const effort = String(process.env.SECURITY_AUDIT_REASONING || '').trim().toLowerCase();
+  if (['low', 'medium', 'high'].includes(effort)) body.reasoning = { effort };
+  const post = (payload) => fetch('https://api.openai.com/v1/responses', {
+    method: 'POST', signal: AbortSignal.timeout(Number(process.env.SECURITY_AUDIT_TIMEOUT_MS) || 900000),
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body: JSON.stringify(payload),
+  });
+  let resp = await post(body);
+  if (!resp.ok && resp.status === 400 && body.reasoning) {
+    const errText = await resp.clone().text().catch(() => '');
+    if (/reasoning|effort/iu.test(errText)) {
+      await call.retry('param_rejected', Object.assign(new Error('OpenAI 400'), { status: 400 }));
+      const retry = { ...body };
+      delete retry.reasoning;
+      resp = await post(retry);
+    }
+  }
+  if (!resp.ok) throw providerError(`OpenAI ${body.model} ${resp.status}`, resp, await resp.text().catch(() => ''));
+  const data = await resp.json();
+  const truncated = data.status === 'incomplete' && !!(data.incomplete_details && /max_output_tokens/u.test(String(data.incomplete_details.reason || '')));
+  const u = openaiUsage(data.usage);
+  call.usage({ ...u, modelReturned: data.model || null, truncated,
+    finishReason: data.status === 'incomplete' ? `incomplete:${(data.incomplete_details && data.incomplete_details.reason) || '?'}` : (data.status || null) });
+  const text = (data.output || []).filter(o => o.type === 'message').flatMap(o => o.content || []).filter(c => c.type === 'output_text').map(c => c.text).join('');
+  return { text, truncated, inTokens: u.inTokens || 0, outTokens: u.outTokens || 0, cachedTokens: u.cachedTokens || 0 };
+}
+const securityAudit = require('../services/security-audit').createSecurityAudit({
+  readSource: (rel) => {
+    const abs = require('path').resolve(SECURITY_AUDIT_ROOT, String(rel || ''));
+    if (!abs.startsWith(SECURITY_AUDIT_ROOT + require('path').sep)) return null;
+    try { return fs.readFileSync(abs, 'utf8'); } catch (_) { return null; }
+  },
+  listSources: () => {
+    const p = require('path');
+    const out = [];
+    const walk = (dir) => {
+      for (const e of fs.readdirSync(p.join(SECURITY_AUDIT_ROOT, dir), { withFileTypes: true })) {
+        const rel = `${dir}/${e.name}`;
+        if (e.isDirectory()) walk(rel); else if (e.name.endsWith('.js')) out.push(rel);
+      }
+    };
+    try { walk('src'); } catch (_) { /* env names are a help, not a must */ }
+    return out;
+  },
+  // each call is its own ledger request under its own endpoint, so its cost is
+  // recorded in llm_spend_log (and shown on the credit card) but not counted in
+  // the daily ceiling (SECURITY_AUDIT_ENDPOINT above)
+  complete: ({ system, user, maxOutputTokens, label }) => usageLedger.runWithRequest({
+    service: 'web', kind: String(label).slice(0, 80), userIdOf: () => securityAuditAdminId,
+    budget: { maxCalls: 3, maxMs: 20 * 60 * 1000, maxCostUsd: 12 },
+  }, async (store) => {
+    const model = require('../services/security-audit').MODEL;
+    const messages = [{ role: 'system', text: system }, { role: 'user', text: user }];
+    try {
+      const out = await usageLedger.track({ provider: 'openai', model, endpoint: SECURITY_AUDIT_ENDPOINT, userId: securityAuditAdminId, retryTransient: 0,
+        bound: modelPricing.callCostBound({ model, inputTokensMax: modelPricing.inputTokenBound(messages), outputTokensMax: maxOutputTokens }) },
+      (call) => callSecurityAuditModel({ system, user, maxOutputTokens }, call));
+      return { ...out, usd: Number(store.shared.knownCostUsd.toFixed(6)), unknownCost: store.shared.unknownCostCalls > 0 };
+    } finally {
+      usageLedger.finishRequest(store, { outcome: 'security_audit' }).catch(() => {});
+    }
+  }),
+  // the report after every call (migration 056): a restart loses nothing and the run can go on
+  save: async (report, status) => {
+    if (securityAuditRowId) {
+      await pool.query(`UPDATE security_audit_runs SET report = $2, status = $3, updated_at = now() WHERE id = $1`, [securityAuditRowId, JSON.stringify(report), status]);
+    } else {
+      const r = await pool.query(`INSERT INTO security_audit_runs (report, status) VALUES ($1, $2) RETURNING id`, [JSON.stringify(report), status]);
+      securityAuditRowId = r.rows[0].id;
+    }
+  },
+  load: async () => {
+    const r = await pool.query(`SELECT id, status, report FROM security_audit_runs ORDER BY id DESC LIMIT 1`);
+    if (!r.rows[0]) return null;
+    securityAuditRowId = r.rows[0].id;
+    return { status: r.rows[0].status, report: r.rows[0].report };
+  },
+});
+const securityAuditMaxUsd = () => Number(process.env.SECURITY_AUDIT_MAX_USD) || require('../services/security-audit').DEFAULT_MAX_USD;
+let securityAuditPreview = null;
+app.get('/api/admin/security-audit', requireMasterAdmin, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  await securityAudit.restore();
+  const st = securityAudit.status();
+  if (req.query.download === '1') {
+    if (!st.report) return res.status(404).json({ error: "Hali hisobot yo'q." });
+    res.set('Content-Disposition', `attachment; filename="security-audit-${String(st.report.startedAt || '').slice(0, 16).replace(/[:T]/gu, '-')}.json"`);
+    return res.json(st.report);
+  }
+  // sizes and the worst-case cost before anything is spent (read from disk once in 10 minutes)
+  if (!securityAuditPreview || Date.now() - securityAuditPreview.at > 600000) {
+    try { securityAuditPreview = { at: Date.now(), data: securityAudit.preview() }; } catch (e) { securityAuditPreview = { at: Date.now(), data: { error: usageLedger.safeMessage(e) } }; }
+  }
+  const pv = securityAuditPreview.data;
+  res.json({ ...st, resumable: !st.running && securityAudit.resumable(st.report), configured: { openai: !!process.env.GPT_API_KEY }, maxUsd: securityAuditMaxUsd(),
+    preview: { model: pv.model, estTokens: pv.estTokens, worstUsd: pv.worstUsd, secrets: (pv.secrets || []).length, error: pv.error || null,
+      groups: (pv.groups || []).map(g => ({ id: g.id, name: g.name, estTokens: g.estTokens, files: g.files.length, missing: g.files.filter(f => f.missing).length })) } });
+});
+app.post('/api/admin/security-audit', require('../auth/same-origin').requireSameOrigin, requireMasterAdmin, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (securityAudit.status().running) return res.status(409).json({ error: 'Audit hozir ishlayapti, tugashini kuting.', code: 'RUNNING' });
+  if (!process.env.GPT_API_KEY) return res.status(503).json({ error: 'GPT_API_KEY sozlanmagan.', code: 'NO_KEY' });
+  securityAuditAdminId = req.session.adminId;
+  const saved = await securityAudit.restore();
+  const resumeFrom = req.body && req.body.resume === true && securityAudit.resumable(saved) ? saved : null;
+  if (!resumeFrom) securityAuditRowId = null;
+  let started;
+  const done = securityAudit.run({ maxUsd: securityAuditMaxUsd(), startedBy: req.session.adminId, resumeFrom, onStart: () => started && started() });
+  const first = await Promise.race([done.then(() => 'done', (e) => e), new Promise(r => { started = () => r('started'); setTimeout(() => r('started'), 3000); })]);
+  if (first instanceof Error) return res.status(first.code === 'RUNNING' ? 409 : first.code === 'SECRETS' || first.code === 'TOO_LONG' ? 422 : 500).json({ error: first.message, code: first.code || 'ERROR' });
+  done.catch(e => console.error('[SECURITY-AUDIT] failed:', usageLedger.safeMessage(e)));
+  logAudit(req, resumeFrom ? 'security_audit_resume' : 'security_audit_start', 'security_audit', securityAuditRowId);
+  res.status(202).json(securityAudit.status());
+});
+
 app.get('/api/admin/one-time-purchases', requireMasterAdmin, async (req, res) => {
   try {
     res.json(await require('../services/one-time-report').oneTimeReport(pool, { days: req.query.days, limit: req.query.limit }));
@@ -4707,7 +4836,11 @@ function openaiModelFor(options) {
 // skipped and the free Gemini tier serves requests instead — the product keeps
 // working, the bill stops growing. Essential before any large free promo.
 const _spendToday = { day: new Date().toISOString().slice(0, 10), usd: 0, loaded: false };
-usageLedger.configure({ onCost: (usd) => { _spendToday.usd += usd; } });
+// The master's security audit (src/services/security-audit.js) has its own cap
+// and is kept out of this ceiling: a $40 audit must not send customers to the
+// free tier for the rest of the day.
+const SECURITY_AUDIT_ENDPOINT = require('../services/security-audit').ENDPOINT;
+usageLedger.configure({ onCost: (usd, row) => { if (row && row.endpoint === SECURITY_AUDIT_ENDPOINT) return; _spendToday.usd += usd; } });
 const DAILY_BUDGET_USD = Number(process.env.LLM_DAILY_BUDGET_USD || 0);   // 0 = disabled
 async function paidModelsAllowed() {
   if (!DAILY_BUDGET_USD) return true;
@@ -4716,7 +4849,7 @@ async function paidModelsAllowed() {
   if (!_spendToday.loaded) {
     try {
       const r = await pool.query(
-        `SELECT COALESCE(SUM(cost_usd),0)::float AS usd FROM llm_spend_log WHERE day = $1`, [today]);
+        `SELECT COALESCE(SUM(cost_usd),0)::float AS usd FROM llm_spend_log WHERE day = $1 AND endpoint IS DISTINCT FROM $2`, [today, SECURITY_AUDIT_ENDPOINT]);
       _spendToday.usd = r.rows[0].usd;
     } catch (_) { /* on DB error, trust the in-process counter */ }
     _spendToday.loaded = true;
