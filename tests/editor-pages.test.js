@@ -138,5 +138,12 @@ test('narrow screens and print keep the old look; measuring hides the space for 
   assert.ok(src.includes('dead = true; try { off(); }'), 'any error: back to one long sheet');
 });
 
+test('lines are read character by character, so a paragraph off screen is split too (no hit test)', () => {
+  const src = read('public', 'app', 'editor-pages.js');
+  assert.ok(!src.includes('posAtCoords'), 'posAtCoords only sees what is on screen');
+  assert.ok(src.includes('view.posAtDOM(l.node, l.off)') && src.includes('rg.setStart(t, i); rg.setEnd(t, i + 1);'));
+  assert.ok(src.includes("closest('.ProseMirror-widget')"), 'a preview\'s new words are skipped');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);
