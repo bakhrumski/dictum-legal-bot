@@ -50,5 +50,13 @@ test('comments open from the header; no coloured left stripe; never in print', (
   assert.ok(/<script src="\/app\/editor\.js\?v=21"><\/script>/.test(read('public', 'app', 'index.html')));
 });
 
+
+test('S3: each new AI result keeps its own "before" version; a bulk rule fix keeps one first', () => {
+  const ai = read('public', 'app', 'editor-ai.js'), chk = read('public', 'app', 'editor-check.js');
+  assert.ok(ai.includes('data = r.data; showAll = false; versioned = false; draw(); askNorms();'), 'a new legal check: a new version on its first accepted proposal');
+  assert.ok(chk.includes('spell = r.data; doneSpell = {}; versioned = false; drawSpell();'), 'a new spelling result: the same');
+  assert.ok(/await J\.api\('\/api\/editor\/docs\/' \+ encodeURIComponent\(o\.id\) \+ '\/versions', \{ method: 'POST', body: \{ label: s\('verRules'\) \} \}\);/.test(chk), '"Hammasini tuzatish" keeps a version first');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
