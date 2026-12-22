@@ -23,7 +23,7 @@
       changedPrice: 'Hujjat hajmi o‘zgardi — narx yangilandi, birlik yechilmadi. Yangi narxni ko‘rib, yana bosing.',
       tooBig: 'Bir martada {m} belgigacha tekshiriladi.', none: 'Imlo xatosi topilmadi.', accept: 'Qabul qilish', reject: 'Rad etish', acceptAll: 'Hammasini qabul qilish ({n})',
       gone: 'Bu xatoboshi o‘zgargan — taklif endi mos emas.', dropped: '{n} ta taklif tashlandi: raqam, sana, ism yoki qo‘shtirnoq ichini o‘zgartirgan.', failed: '{n} ta xatboshi tekshirilmadi (AI javob bermadi).', failedRefund: '{n} ta xatboshi tekshirilmadi (AI javob bermadi) — birlik qaytarildi.',
-      verLabel: 'Imlo tuzatishidan oldin', done: 'Qabul qilindi',
+      verLabel: 'Imlo tuzatishidan oldin', verRules: 'Tekshiruv tuzatishidan oldin', done: 'Qabul qilindi',
       pv: 'Rekvizitlar bo‘limi yuborilmaydi; tomonlar nomi va siz qo‘shgan so‘zlar yashirib yuboriladi.', pvConf: 'Maxfiy hujjat: DeepSeek’ga yuborilmaydi.', pvHeld: 'Rekvizitlar bo‘limi tekshirilmadi: {n} ta xatboshi yuborilmadi.', tooLong: '{n} ta xatboshi 5 000 belgidan uzun — tekshirilmadi (bo‘lib yozsangiz, tekshiriladi).' },
     ru: { btn: 'Проверка', title: 'Проверка', rules: 'Технические ошибки', free: 'бесплатно', clean: 'Технических ошибок нет.', show: 'Показать', fix: 'Исправить', fixAll: 'Исправить все ({n})',
       fixed: 'Исправлено', changed: 'Текст изменился — проверено заново.', noFix: 'Автоматически не исправить — проверьте вручную.', weak: 'Проверьте:', rv: 'Перепроверить с ИИ', rvNote: 'Бесплатно. В ИИ уходят только находки и их абзацы.', rvConf: 'Конфиденциальный документ: находки в ИИ не отправляются.', rvRun: 'ИИ проверяет находки…', rvDone: 'ИИ счёл ошибочными {n} находок.', rvNone: 'ИИ подтвердил все находки.', aiReal: 'ИИ подтвердил.', aiFalse: 'ИИ: не ошибка.', aiUnsure: 'ИИ тоже не уверен.', readonly: 'Исправлять может только редактор.',
@@ -40,7 +40,7 @@
       changedPrice: 'Объём документа изменился — цена обновлена, единицы не списаны. Посмотрите новую цену и нажмите ещё раз.',
       tooBig: 'За раз проверяется до {m} знаков.', none: 'Ошибок не найдено.', accept: 'Принять', reject: 'Отклонить', acceptAll: 'Принять все ({n})',
       gone: 'Абзац изменился — предложение больше не подходит.', dropped: 'Отброшено предложений: {n} (меняли числа, даты, имена или текст в кавычках).', failed: 'Не проверено абзацев: {n} (ИИ не ответил).', failedRefund: 'Не проверено абзацев: {n} (ИИ не ответил) — единица возвращена.',
-      verLabel: 'До исправления орфографии', done: 'Принято',
+      verLabel: 'До исправления орфографии', verRules: 'До исправлений проверки', done: 'Принято',
       pv: 'Раздел реквизитов не отправляется; названия сторон и добавленные вами слова отправляются скрытыми.', pvConf: 'Конфиденциальный документ: не отправляется в DeepSeek.', pvHeld: 'Раздел реквизитов не проверялся: не отправлено абзацев — {n}.', tooLong: 'Абзацев длиннее 5 000 знаков: {n} — не проверены (разбейте абзац, и он будет проверен).' },
   };
   function s(k, v) { var d = S[J.lang] || S.uz, x = d[k] !== undefined ? d[k] : S.uz[k]; if (typeof x === 'string' && v) Object.keys(v).forEach(function (n) { x = x.split('{' + n + '}').join(v[n]); }); return x; }
@@ -176,6 +176,9 @@
         var ab = $('[data-a=all]', g);
         if (ab) ab.onclick = async function () {
           var all = []; fixable.forEach(function (x) { all = all.concat(x.edits); });
+          // S3: a bulk fix first keeps the text as a version (Tarix), then goes in as one step (one Ctrl+Z)
+          await o.flush();
+          await J.api('/api/editor/docs/' + encodeURIComponent(o.id) + '/versions', { method: 'POST', body: { label: s('verRules') } });
           if (apply(all, snap)) { J.toast(s('fixed')); run(); }
         };
         list.slice(0, 50).forEach(function (x) {
@@ -280,7 +283,7 @@
       J.refreshTariff && J.refreshTariff();
       if (!r.ok && r.data && r.data.error === 'PRICE_CHANGED') { J.toast(s('changedPrice'), 6000); await getQuote(); return; }
       if (!r.ok) { if (!(J.handleLimit && J.handleLimit(r.data))) J.toast(J.errMsg(r.data), 6000); drawSpell(); return; }
-      spell = r.data; doneSpell = {}; drawSpell();
+      spell = r.data; doneSpell = {}; versioned = false; drawSpell(); // S3: each new result keeps its own "before" version
     }
 
     ed.on('update', function () { clearTimeout(timer); timer = setTimeout(run, 700); });

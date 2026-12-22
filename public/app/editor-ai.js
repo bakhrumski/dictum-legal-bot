@@ -305,7 +305,8 @@ var data = null, quote = null, quoteErr = null, busy = false, versioned = false,
       busy = false; quote = null;
       J.refreshTariff && J.refreshTariff();
       if (!r.ok) { if (!(J.handleLimit && J.handleLimit(r.data))) J.toast(J.errMsg(r.data), 6000); if (data) draw(); else intro(); return; }
-      data = r.data; showAll = false; draw(); askNorms();
+      // S3: a new result, a new "before" version on its first accepted proposal (not once per opened page)
+      data = r.data; showAll = false; versioned = false; draw(); askNorms();
     }
     // an empty document that gets its first words: the price appears without reopening the panel
     ed.on('update', function () {
