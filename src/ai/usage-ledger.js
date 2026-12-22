@@ -29,7 +29,7 @@ const als = new AsyncLocalStorage();
 
 let writer = null;          // async (row) => void; set by llm-spend-log at boot
 let requestWriter = null;   // async (requestRow) => void
-let costListener = null;    // (usd) => void; the daily budget breaker
+let costListener = null;    // (usd, row) => void; the daily budget breaker
 const stats = { writeFailures: 0, rowsWritten: 0 };
 
 function configure({ write, writeRequest, onCost } = {}) {
@@ -349,7 +349,9 @@ async function record(event = {}) {
     if (priced.costUsd == null && row.status !== 'skipped') store.shared.unknownCostCalls++;
   }
   if (priced.costUsd && costListener) {
-    try { costListener(priced.costUsd); } catch (_) { /* the breaker must not break a call */ }
+    // the row too: a caller can leave some spend out of its counter (the master's
+    // security audit is kept out of the customers' daily ceiling, src/api/server.js)
+    try { costListener(priced.costUsd, row); } catch (_) { /* the breaker must not break a call */ }
   }
   await write(row, store);
   return row;
