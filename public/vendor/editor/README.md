@@ -9,6 +9,38 @@ results, the place a card points to)
 `src/editor/live.js`); the server uses the same yjs / y-protocols / lib0. Every package in it is MIT; `LICENSES.txt`
 lists them with versions (license texts are kept at the end of the bundle).
 
+Since S3 (`?b=5`, 2026-12-22) it also shows a proposed change in the text (`setPreview`: old words struck through, new
+words after them, optional ✓ / ✕ that fire a `jai-preview` event on the editor's element) - decorations only.
+
+The b=5 build pins the ProseMirror packages to the versions in `LICENSES.txt` with npm `overrides` (without them npm
+takes newer patch versions). The output is not byte-identical to the earlier build (esbuild names differ), so it was
+checked by behaviour instead: the same edits on the old and the new bundle in jsdom give the same HTML and highlights.
+
+The overrides (put them in the build folder's package.json before `npm install`):
+
+```json
+"overrides": {
+  "isomorphic.js": "0.2.5",
+  "linkifyjs": "4.4.0",
+  "orderedmap": "2.1.1",
+  "prosemirror-changeset": "2.4.5",
+  "prosemirror-commands": "1.7.2",
+  "prosemirror-dropcursor": "1.8.4",
+  "prosemirror-gapcursor": "1.4.1",
+  "prosemirror-history": "1.5.1",
+  "prosemirror-inputrules": "1.5.1",
+  "prosemirror-keymap": "1.2.3",
+  "prosemirror-model": "1.25.12",
+  "prosemirror-schema-list": "1.6.0",
+  "prosemirror-state": "1.4.4",
+  "prosemirror-tables": "1.8.5",
+  "prosemirror-transform": "1.12.4",
+  "prosemirror-view": "1.42.8",
+  "rope-sequence": "1.3.4",
+  "w3c-keyname": "2.2.8"
+}
+```
+
 Rebuild (a new version needs the same check of every package's license):
 
 ```bash

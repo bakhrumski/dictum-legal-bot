@@ -1224,6 +1224,14 @@ textarea.inp{height:auto;min-height:96px;padding:10px 13px;resize:vertical;line-
 
 /* U5a muharrir (editor.js, editor-find.js): the place a card points to and find hits - light blue only (owner's rule) */
 .ed-doc .ed-spot{background:#DCE8FD;border-radius:2px;box-shadow:0 0 0 2px #DCE8FD}
+/* S3: a proposed change shown in the text (decorations, never saved): old words grey struck through, new words light blue */
+.ed-doc .ed-pv-del{color:#8A8F98;text-decoration:line-through;text-decoration-color:#8A8F98}
+.ed-doc .ed-pv{white-space:nowrap}
+.ed-doc .ed-pv-ins{background:#DCE8FD;color:#1D3A96;border-radius:2px;padding:0 1px;white-space:pre-wrap}
+.ed-doc .ed-pv-b{font:inherit;font-size:11px;line-height:1;width:18px;height:18px;margin-left:2px;padding:0;border:1px solid var(--line);border-radius:99px;background:var(--surface);color:var(--muted);cursor:pointer;vertical-align:1px;user-select:none}
+.ed-doc .ed-pv-ok:hover{background:#DCE8FD;color:#1D3A96;border-color:#DCE8FD}
+.ed-doc .ed-pv-no:hover{background:var(--panel);color:var(--fg)}
+@media print{ body.ed-on .ed-doc .ed-pv{display:none!important} body.ed-on .ed-doc .ed-pv-del{color:inherit;text-decoration:none} }
 .ed-doc .ed-find{background:#E8F0FE;border-radius:2px}
 .ed-doc .ed-find.on{background:#BFD4FB;box-shadow:0 0 0 1px #8FB3F5}
 .ed-card.ed-go{cursor:pointer}

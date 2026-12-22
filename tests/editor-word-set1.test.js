@@ -73,14 +73,14 @@ async function docxXml(html, opts) {
     assert.ok(legal.doc.includes('<w:ind w:left="709"/>'));
   });
 
-  await test('bundle: sub / superscript, paragraph format, page break and the page\'s own highlights; versioned b=4; licences listed', () => {
+  await test('bundle: sub / superscript, paragraph format, page break and the page\'s own highlights; versioned b=4+; licences listed', () => {
     const entry = read('public', 'vendor', 'editor', 'entry.js');
     for (const k of ["import Subscript from '@tiptap/extension-subscript'", "import Superscript from '@tiptap/extension-superscript'", "name: 'paragraphFormat'",
       "name: 'pageBreak'", "tag: 'hr[data-page-break]'", "name: 'jaiSpots'", 'setFindRanges', 'setSpot', 'Subscript, Superscript, ParagraphFormat, PageBreak, Spots']) assert.ok(entry.includes(k), k);
     assert.ok(/setTextSelection\(at\)/.test(entry), 'a page break never replaces the selected words');
     const bundle = read('public', 'vendor', 'editor', 'editor-3.31.4.js');
     for (const k of ['jaiSpots', 'paragraphFormat', 'data-page-break', 'superscript']) assert.ok(bundle.includes(k), 'built: ' + k);
-    assert.ok(read('public', 'app', 'editor.js').includes("editor-3.31.4.js?b=4'"));
+    assert.ok(/editor-3\.31\.4\.js\?b=[4-9]'/.test(read('public', 'app', 'editor.js')), 'versioned b=4 or later');
     const lic = read('public', 'vendor', 'editor', 'LICENSES.txt');
     assert.ok(lic.includes('@tiptap/extension-subscript@3.31.4 MIT') && lic.includes('@tiptap/extension-superscript@3.31.4 MIT'));
   });

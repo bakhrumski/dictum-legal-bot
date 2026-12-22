@@ -6,7 +6,7 @@
 (function (G) {
   'use strict';
   var J = G.JAI, $ = J.$, $$ = J.$$, esc = J.esc;
-  var BUNDLE = '/vendor/editor/editor-3.31.4.js?b=4'; // b=2: D2 comment mark, b=3: D3 live co-editing, b=4: U5a Word set 1
+  var BUNDLE = '/vendor/editor/editor-3.31.4.js?b=5'; // b=2: D2 comment mark, b=3: D3 live co-editing, b=4: U5a Word set 1, b=5: S3 preview
   var S = {
     uz: { pn: { title: 'Yordamchi', back: 'Panel', ph: 'Hujjat haqida so‘rang', send: 'Yuborish', hint: 'Har savol — 1 savol. Matndan joy belgilasangiz, savol o‘sha joy haqida bo‘ladi.',
         acts: 'Amallar', hist: 'Tarix', allVer: 'Barcha versiyalar', saveNow: 'Hozir saqlash', noHist: 'Hali versiya yo‘q. Har 10 daqiqada va AI tuzatishidan oldin o‘zi saqlanadi.',
