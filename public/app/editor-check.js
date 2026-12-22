@@ -9,7 +9,7 @@
   var J = G.JAI, $ = J.$, $$ = J.$$, esc = J.esc;
   var S = {
     uz: { btn: 'Tekshiruv', title: 'Tekshiruv', rules: 'Texnik xatolar', free: 'bepul', clean: 'Texnik xato topilmadi.', show: 'Ko‘rsatish', fix: 'Tuzatish', fixAll: 'Hammasini tuzatish ({n})',
-      fixed: 'Tuzatildi', changed: 'Matn o‘zgargan — qayta tekshirildi.', noFix: 'Buni avtomatik tuzatib bo‘lmaydi — qo‘lda tekshiring.', weak: 'Tekshirib ko‘ring:', readonly: 'Tuzatishni faqat tahrirlovchi kirita oladi.',
+      fixed: 'Tuzatildi', changed: 'Matn o‘zgargan — qayta tekshirildi.', noFix: 'Buni avtomatik tuzatib bo‘lmaydi — qo‘lda tekshiring.', weak: 'Tekshirib ko‘ring:', rv: 'AI bilan qayta ko‘rish', rvNote: 'Bepul. AI’ga faqat topilmalar va ularning bandlari yuboriladi.', rvConf: 'Maxfiy hujjat: topilmalar AI’ga yuborilmaydi.', rvRun: 'AI topilmalarni ko‘rib chiqmoqda…', rvDone: 'AI {n} ta topilmani xato emas deb topdi.', rvNone: 'AI barcha topilmalarni tasdiqladi.', aiReal: 'AI tasdiqladi.', aiFalse: 'AI: xato emas.', aiUnsure: 'AI ham aniq ayta olmadi.', readonly: 'Tuzatishni faqat tahrirlovchi kirita oladi.',
       k: { mixed_script: 'So‘z ichida lotin va kirill harf', alphabet_mix: 'Eski va yangi alifbo aralash', numbering: 'Raqamlash uzilgan', amount_words: 'Summa raqamda va so‘zda farq qiladi',
         term_case: 'Ta’riflangan atama boshqacha yozilgan', date_format: 'Sana har xil yozilgan', unpaired: 'Qo‘shtirnoq yoki qavs juftsiz', repeat_word: 'So‘z takrorlangan',
         double_space: 'Ortiqcha bo‘sh joy', space_punct: 'Tinish belgisidan oldin bo‘sh joy' },
@@ -26,7 +26,7 @@
       verLabel: 'Imlo tuzatishidan oldin', done: 'Qabul qilindi',
       pv: 'Rekvizitlar bo‘limi yuborilmaydi; tomonlar nomi va siz qo‘shgan so‘zlar yashirib yuboriladi.', pvConf: 'Maxfiy hujjat: DeepSeek’ga yuborilmaydi.', pvHeld: 'Rekvizitlar bo‘limi tekshirilmadi: {n} ta xatboshi yuborilmadi.', tooLong: '{n} ta xatboshi 5 000 belgidan uzun — tekshirilmadi (bo‘lib yozsangiz, tekshiriladi).' },
     ru: { btn: 'Проверка', title: 'Проверка', rules: 'Технические ошибки', free: 'бесплатно', clean: 'Технических ошибок нет.', show: 'Показать', fix: 'Исправить', fixAll: 'Исправить все ({n})',
-      fixed: 'Исправлено', changed: 'Текст изменился — проверено заново.', noFix: 'Автоматически не исправить — проверьте вручную.', weak: 'Проверьте:', readonly: 'Исправлять может только редактор.',
+      fixed: 'Исправлено', changed: 'Текст изменился — проверено заново.', noFix: 'Автоматически не исправить — проверьте вручную.', weak: 'Проверьте:', rv: 'Перепроверить с ИИ', rvNote: 'Бесплатно. В ИИ уходят только находки и их абзацы.', rvConf: 'Конфиденциальный документ: находки в ИИ не отправляются.', rvRun: 'ИИ проверяет находки…', rvDone: 'ИИ счёл ошибочными {n} находок.', rvNone: 'ИИ подтвердил все находки.', aiReal: 'ИИ подтвердил.', aiFalse: 'ИИ: не ошибка.', aiUnsure: 'ИИ тоже не уверен.', readonly: 'Исправлять может только редактор.',
       k: { mixed_script: 'Латиница и кириллица в одном слове', alphabet_mix: 'Старый и новый алфавит вперемешку', numbering: 'Нумерация нарушена', amount_words: 'Сумма цифрами и прописью не совпадает',
         term_case: 'Определённый термин написан иначе', date_format: 'Даты в разном формате', unpaired: 'Непарная кавычка или скобка', repeat_word: 'Повтор слова',
         double_space: 'Лишний пробел', space_punct: 'Пробел перед знаком препинания' },
@@ -78,6 +78,10 @@
     var side = J.h('<aside class="ed-side ed-chk" hidden></aside>');
     $('.ed-main', v).appendChild(side);
     var issues = [], blocks = [], spell = null, quote = null, busy = false, versioned = false, timer = null, doneSpell = {};
+    /* the AI second look (src/editor/check-review.js): a verdict per finding, kept while the finding stays the same */
+    var aiv = {}, rvBusy = false, RV = { mixed_script: 1, alphabet_mix: 1, numbering: 1, amount_words: 1, term_case: 1, date_format: 1, unpaired: 1, repeat_word: 1 };
+    function keyOf(x) { return x.kind + '|' + x.found + '|' + (blocks[x.block] ? blocks[x.block].text : ''); }
+    function live() { return issues.filter(function (x) { return !(x.ai && x.ai.v === 'false'); }); }
 
     function head() { return '<div class="ed-sh"><b>' + esc(s('title')) + '</b><button type="button" class="ed-x" data-a="close" aria-label="×">×</button></div>'; }
     function msg(x) {
@@ -116,9 +120,30 @@
       await J.api('/api/editor/docs/' + encodeURIComponent(o.id) + '/versions', { method: 'POST', body: { label: label } });
     }
 
+    /** The AI second look: the findings not yet seen (40 at most) with their paragraphs; free, capped a day (server). */
+    async function review() {
+      if (rvBusy || (o.conf && o.conf.on)) return;
+      var todo = issues.filter(function (x) { return !x.ai && RV[x.kind]; }).slice(0, 40);
+      if (!todo.length) return;
+      rvBusy = true; draw();
+      await o.flush();
+      var items = todo.map(function (x, i) {
+        var prev = '';
+        for (var j = x.block - 1; j >= 0; j--) if (blocks[j] && blocks[j].text.trim()) { prev = blocks[j].text; break; }
+        return { k: String(i), kind: x.kind, found: x.found, msg: msg(x), para: blocks[x.block] ? blocks[x.block].text : '', prev: prev };
+      });
+      var r = await J.api('/api/editor/docs/' + encodeURIComponent(o.id) + '/check-review', { method: 'POST', body: { items: items, lang: J.lang, hide: o.hide ? o.hide.list.slice(0, 20) : [] } });
+      rvBusy = false;
+      if (!r.ok) { J.toast(J.errMsg(r.data)); if (!side.hidden) draw(); return; }
+      var no = 0;
+      (r.data.results || []).forEach(function (y) { var x = todo[Number(y.k)]; if (!x) return; aiv[keyOf(x)] = { v: y.v, why: y.why || '' }; if (y.v === 'false') no++; });
+      J.toast(no ? s('rvDone', { n: no }) : s('rvNone'));
+      run();
+    }
     function run() {
       blocks = blocksOf(ed);
       issues = G.JAIDocCheck ? G.JAIDocCheck.run(blocks.map(function (b) { return b.text; }), blocks.map(function (b) { return b.cell; })) : [];
+      issues.forEach(function (x) { var r = aiv[keyOf(x)]; if (r) { x.ai = r; if (r.v === 'unsure') x.weak = true; } });
       if (!side.hidden) draw();
       // F1b: the dock shows the count on its "Tekshiruv" tab and marks every place (editor.js)
       if (o.onRun) o.onRun();
@@ -128,28 +153,38 @@
       var groups = {}; issues.forEach(function (x) { (groups[x.kind] = groups[x.kind] || []).push(x); });
       var html = head() + '<div class="ed-ai-h">' + esc(s('rules')) + ' · ' + esc(s('free')) + '</div>';
       if (!issues.length) html += '<p class="muted ed-ai-p">' + esc(s('clean')) + '</p>';
+      var toReview = issues.filter(function (x) { return !x.ai && RV[x.kind]; }).length;
+      if (o.canWrite && (toReview || rvBusy)) {
+        var cf = !!(o.conf && o.conf.on);
+        html += '<div class="ed-chk-rv">' + (rvBusy ? '<span class="spin"></span><span class="muted">' + esc(s('rvRun')) + '</span>'
+          : cf ? '<span class="muted">' + esc(s('rvConf')) + '</span>'
+          : '<button type="button" class="pill sm ghost" data-a="rv">' + esc(s('rv')) + '</button><small class="muted">' + esc(s('rvNote')) + '</small>') + '</div>';
+      }
       if (!o.canWrite && issues.length) html += '<p class="muted ed-ai-p">' + esc(s('readonly')) + '</p>';
       html += '<div class="ed-chk-g"></div>';
       if (o.canWrite) html += '<div class="ed-ai-h ed-chk-aih">' + esc(s('ai')) + '</div><div class="ed-chk-ai"></div>';
       side.innerHTML = html;
       $('[data-a=close]', side).onclick = function () { side.hidden = true; };
+      var rvb = $('[data-a=rv]', side); if (rvb) rvb.onclick = function () { review(); };
       var host = $('.ed-chk-g', side);
       (G.JAIDocCheck ? G.JAIDocCheck.KINDS : []).forEach(function (kind) {
         var list = groups[kind]; if (!list) return;
-        var fixable = list.filter(function (x) { return x.edits.length && !x.weak; }); // a "please check" is never fixed in bulk
+        var fixable = list.filter(function (x) { return x.edits.length && !x.weak && !(x.ai && x.ai.v === 'false'); }); // a "please check" is never fixed in bulk
         var g = J.h('<div class="ed-chk-grp"><div class="ed-chk-gh"><b></b><span class="muted"></span>' +
           (o.canWrite && SAFE_ALL[kind] && fixable.length > 1 ? '<button type="button" class="link" data-a="all">' + esc(s('fixAll', { n: fixable.length })) + '</button>' : '') + '</div></div>');
-        $('b', g).textContent = s('k')[kind] || kind; $('.muted', g).textContent = '(' + list.length + ')';
+        $('b', g).textContent = s('k')[kind] || kind; $('.muted', g).textContent = '(' + list.filter(function (x) { return !(x.ai && x.ai.v === 'false'); }).length + ')';
         var ab = $('[data-a=all]', g);
         if (ab) ab.onclick = async function () {
           var all = []; fixable.forEach(function (x) { all = all.concat(x.edits); });
           if (apply(all, snap)) { J.toast(s('fixed')); run(); }
         };
         list.slice(0, 50).forEach(function (x) {
-          var c = J.h('<div class="ed-card ed-chk-c ed-go" tabindex="0" title="' + esc(s('show')) + '"><p class="ed-chk-s"></p><p class="ed-chk-m"></p><div class="ed-ca">' +
-            (o.canWrite && x.edits.length ? '<button type="button" class="link" data-a="fix">' + esc(s('fix')) + (x.edits.length === 1 && x.edits[0].text ? ' → «' + esc(x.edits[0].text.slice(0, 40)) + '»' : '') + '</button>' : '') + '</div></div>');
+          var no = !!(x.ai && x.ai.v === 'false');
+          var c = J.h('<div class="ed-card ed-chk-c ed-go' + (no ? ' ed-chk-no' : '') + '" tabindex="0" title="' + esc(s('show')) + '"><p class="ed-chk-s"></p><p class="ed-chk-m"></p>' + (x.ai ? '<p class="ed-chk-why"></p>' : '') + '<div class="ed-ca">' +
+            (o.canWrite && x.edits.length && !no ? '<button type="button" class="link" data-a="fix">' + esc(s('fix')) + (x.edits.length === 1 && x.edits[0].text ? ' → «' + esc(x.edits[0].text.slice(0, 40)) + '»' : '') + '</button>' : '') + '</div></div>');
           $('.ed-chk-s', c).innerHTML = snippet(x);
           $('.ed-chk-m', c).textContent = (x.weak ? s('weak') + ' ' : '') + msg(x) + (x.edits.length ? '' : ' ' + s('noFix'));
+          if (x.ai) $('.ed-chk-why', c).textContent = s(x.ai.v === 'false' ? 'aiFalse' : x.ai.v === 'real' ? 'aiReal' : 'aiUnsure') + (x.ai.why ? ' ' + x.ai.why : '');
           // U5a: a click on the card (not on "Tuzatish") marks the place
           c.addEventListener('click', function (e) { if (e.target.closest('button, a')) return; show(x); });
           c.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target === c) { e.preventDefault(); show(x); } });
@@ -257,9 +292,9 @@
       /** M1 (editor-draft.js): the AI spelling's price (free to ask), then the run the person pressed for */
       spell: o.canWrite ? { quote: async function () { await getQuote(); return quote; }, run: function () { runSpell(); return true; } } : null,
       /** F1b / F1c: how many issues the free check has now, and where each stands in the text */
-      count: function () { return issues.length; },
+      count: function () { return live().length; },
       marks: function () {
-        return issues.slice(0, 200).map(function (x) {
+        return live().slice(0, 200).map(function (x) {
           var b = blocks[x.block]; if (!b) return null;
           var from = posOf(b, x.from), to = posOf(b, Math.max(x.to, x.from + 1));
           return to > from ? { from: from, to: to } : null;
