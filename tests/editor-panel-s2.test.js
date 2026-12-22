@@ -47,7 +47,7 @@ test('comments open from the header; no coloured left stripe; never in print', (
   const block = css.slice(css.indexOf('.ed-dock{'), css.indexOf('@media print{ body.ed-on .ed-dock'));
   assert.ok(!/border-left:\s*[2-9]px/.test(block));
   assert.ok(css.includes('@media print{ body.ed-on .ed-dock{display:none!important} }'));
-  assert.ok(/<script src="\/app\/editor\.js\?v=21"><\/script>/.test(read('public', 'app', 'index.html')));
+  assert.ok(Number((/<script src="\/app\/editor\.js\?v=(\d+)"><\/script>/.exec(read('public', 'app', 'index.html')) || [])[1]) >= 21, 'cache-buster moved on');
 });
 
 
@@ -56,6 +56,18 @@ test('S3: each new AI result keeps its own "before" version; a bulk rule fix kee
   assert.ok(ai.includes('data = r.data; showAll = false; versioned = false; draw(); askNorms();'), 'a new legal check: a new version on its first accepted proposal');
   assert.ok(chk.includes('spell = r.data; doneSpell = {}; versioned = false; drawSpell();'), 'a new spelling result: the same');
   assert.ok(/await J\.api\('\/api\/editor\/docs\/' \+ encodeURIComponent\(o\.id\) \+ '\/versions', \{ method: 'POST', body: \{ label: s\('verRules'\) \} \}\);/.test(chk), '"Hammasini tuzatish" keeps a version first');
+});
+
+test('S3 preview: the bundle (b=5) shows a proposed change as decorations; the spelling proposals use it while the panel is open', () => {
+  const entry = read('public', 'vendor', 'editor', 'entry.js'), bundle = read('public', 'vendor', 'editor', 'editor-3.31.4.js'), chk = read('public', 'app', 'editor-check.js');
+  assert.ok(entry.includes('setPreview: list =>') && entry.includes("new CustomEvent('jai-preview'") && entry.includes(".setMeta('addToHistory', false)"));
+  assert.ok(entry.includes('b.pos - a.pos !== p.to - p.from ? null'), 'a change whose words were edited is dropped');
+  assert.ok(bundle.includes('ed-pv-del') && bundle.includes('jai-preview') && bundle.includes('build:5'), 'built');
+  assert.ok(/editor-3\.31\.4\.js\?b=5'/.test(ed));
+  assert.ok(chk.includes('if (!ed.commands.setPreview) return;') && chk.includes("ed.view.dom.addEventListener('jai-preview'"));
+  assert.ok(chk.includes('if (spell && !side.hidden && document.body.contains(side))'), 'only while the panel is open');
+  assert.ok(css.includes('.ed-doc .ed-pv-ins{background:#DCE8FD'), 'light blue (owner\'s rule)');
+  assert.ok(css.includes('body.ed-on .ed-doc .ed-pv{display:none!important}'), 'never printed');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

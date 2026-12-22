@@ -144,7 +144,7 @@
       blocks = blocksOf(ed);
       issues = G.JAIDocCheck ? G.JAIDocCheck.run(blocks.map(function (b) { return b.text; }), blocks.map(function (b) { return b.cell; })) : [];
       issues.forEach(function (x) { var r = aiv[keyOf(x)]; if (r) { x.ai = r; if (r.v === 'unsure') x.weak = true; } });
-      if (!side.hidden) draw();
+      if (!side.hidden) draw(); else paintPreview();
       // F1b: the dock shows the count on its "Tekshiruv" tab and marks every place (editor.js)
       if (o.onRun) o.onRun();
     }
@@ -203,6 +203,7 @@
     /* ---------- B: AI imlo ---------- */
     var base = '/api/editor/docs/' + encodeURIComponent(o.id) + '/spell';
     function drawSpell() {
+      paintPreview();
       var box = $('.ed-chk-ai', side); if (!box) return;
       if (busy) { box.innerHTML = '<div class="card ed-ai-run"><span class="spin"></span><span>' + esc(s('running')) + '</span></div>'; return; }
       if (!spell) {
@@ -240,6 +241,33 @@
       });
       var aa = $('[data-a=acc-all]', box); if (aa) aa.onclick = async function () { await acceptSpell(left); drawSpell(); };
     }
+    /* S3 (the owner 2026-12-22 "Chiqar va yig'"): the open spelling proposals shown in the text itself while the
+       panel is open - the words to go grey and struck through, the new words in light blue, a ✓ / ✕ after each
+       paragraph's last change. Decorations only (editor bundle b=5): nothing is in the text until it is accepted. */
+    function paintPreview() {
+      if (!ed.commands.setPreview) return;
+      var list = [];
+      if (spell && !side.hidden && document.body.contains(side)) {
+        var now = blocksOf(ed), used = {};
+        spell.paragraphs.forEach(function (p) {
+          if (doneSpell[p.i]) return;
+          var k = -1; for (var i = 0; i < now.length; i++) if (!used[i] && now[i].text === p.text) { k = i; break; }
+          if (k < 0) return; used[k] = 1;
+          p.changes.forEach(function (ch, j) {
+            list.push({ id: p.i, from: posOf(now[k], ch.from), to: posOf(now[k], ch.to), text: ch.text || '', buttons: j === p.changes.length - 1, okLabel: s('accept'), noLabel: s('reject') });
+          });
+        });
+      }
+      ed.commands.setPreview(list);
+    }
+    ed.view.dom.addEventListener('jai-preview', async function (e) {
+      var d = e.detail || {}, p = spell && spell.paragraphs.filter(function (x) { return x.i === d.id; })[0];
+      if (!p || doneSpell[p.i] || !o.canWrite) return;
+      if (d.ok) await acceptSpell([p]); else doneSpell[p.i] = 'rej';
+      drawSpell();
+    });
+    // the panel shown or hidden (by its own x or the dock): the preview follows
+    if (G.MutationObserver) new G.MutationObserver(function () { paintPreview(); }).observe(side, { attributes: true, attributeFilter: ['hidden'] });
     /** A paragraph's changes go in where its text still stands exactly as it was checked; else it is named as changed. */
     async function acceptSpell(list) {
       await keepVersion(s('verLabel'));

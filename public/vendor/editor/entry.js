@@ -106,10 +106,13 @@ const Spots = Extension.create({
     return [new Plugin({
       key: spotsKey,
       state: {
-        init: () => ({ find: [], cur: -1, spot: null }),
+        init: () => ({ find: [], cur: -1, spot: null, preview: [] }),
         apply(tr, v) {
           let n = v;
-          if (tr.docChanged) n = { find: v.find.map(r => map(r, tr.mapping)).filter(Boolean), cur: v.cur, spot: map(v.spot, tr.mapping) };
+          // S3 preview: a proposed change shown in the text, never in it - the words to go (grey, struck through) and
+          // the new words after them (light blue); a change whose words were edited meanwhile is dropped
+          const mapPv = p => { const a = tr.mapping.mapResult(p.from, 1), b = tr.mapping.mapResult(p.to, -1); return a.deleted || b.deleted || b.pos - a.pos !== p.to - p.from ? null : { ...p, from: a.pos, to: b.pos }; };
+          if (tr.docChanged) n = { find: v.find.map(r => map(r, tr.mapping)).filter(Boolean), cur: v.cur, spot: map(v.spot, tr.mapping), preview: (v.preview || []).map(mapPv).filter(Boolean) };
           const meta = tr.getMeta(spotsKey);
           return meta ? { ...n, ...meta } : n;
         },
@@ -120,6 +123,25 @@ const Spots = Extension.create({
           const ok = r => r && r.from >= 0 && r.to <= size && r.to > r.from;
           v.find.forEach((r, i) => { if (ok(r)) list.push(Decoration.inline(r.from, r.to, { class: i === v.cur ? 'ed-find on' : 'ed-find' })); });
           if (ok(v.spot)) list.push(Decoration.inline(v.spot.from, v.spot.to, { class: 'ed-spot' }));
+          (v.preview || []).forEach(p => {
+            if (!(p.from >= 0 && p.to <= size && p.to >= p.from)) return;
+            if (p.to > p.from) list.push(Decoration.inline(p.from, p.to, { class: 'ed-pv-del', 'data-pv': String(p.id) }));
+            if (p.text || p.buttons) {
+              list.push(Decoration.widget(p.to, () => {
+                const el = document.createElement('span'); el.className = 'ed-pv'; el.setAttribute('data-pv', String(p.id)); el.contentEditable = 'false';
+                if (p.text) { const t = document.createElement('span'); t.className = 'ed-pv-ins'; t.textContent = p.text; el.appendChild(t); }
+                if (p.buttons) ['ok', 'no'].forEach(k => {
+                  const b = document.createElement('button'); b.type = 'button'; b.className = 'ed-pv-b ed-pv-' + k; b.textContent = k === 'ok' ? '✓' : '✕';
+                  b.setAttribute('aria-label', k === 'ok' ? (p.okLabel || 'OK') : (p.noLabel || 'No'));
+                  // the page decides what a press does (the event bubbles to the editor's element); nothing changes here
+                  b.addEventListener('mousedown', e => e.preventDefault());
+                  b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); el.dispatchEvent(new CustomEvent('jai-preview', { bubbles: true, detail: { id: p.id, ok: k === 'ok' } })); });
+                  el.appendChild(b);
+                });
+                return el;
+              }, { side: 1, key: 'pv-' + p.id + '-' + (p.text || '').length, ignoreSelection: true }));
+            }
+          });
           return list.length ? DecorationSet.create(state.doc, list) : DecorationSet.empty;
         },
       },
@@ -129,6 +151,8 @@ const Spots = Extension.create({
     return {
       setFindRanges: (find, cur) => ({ tr, dispatch }) => { if (dispatch) tr.setMeta(spotsKey, { find: find || [], cur: cur == null ? -1 : cur }).setMeta('addToHistory', false); return true; },
       setSpot: r => ({ tr, dispatch }) => { if (dispatch) tr.setMeta(spotsKey, { spot: r || null }).setMeta('addToHistory', false); return true; },
+      /** S3: [{ id, from, to, text, buttons, okLabel, noLabel }] - shown as decorations only (never saved, shared or printed) */
+      setPreview: list => ({ tr, dispatch }) => { if (dispatch) tr.setMeta(spotsKey, { preview: Array.isArray(list) ? list.slice(0, 300) : [] }).setMeta('addToHistory', false); return true; },
     };
   },
 });
@@ -216,4 +240,4 @@ class LiveDoc {
   }
 }
 
-window.JAIEditorKit = { Editor, extensions, LiveDoc, version: '3.31.4', build: 4, LINE_HEIGHTS };
+window.JAIEditorKit = { Editor, extensions, LiveDoc, version: '3.31.4', build: 5, LINE_HEIGHTS };
