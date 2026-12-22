@@ -16,25 +16,33 @@
      tashlash, Fayl yuklash, Yangi hujjat: muharrirda ochiladi). Vazifa kartalari bosh sahifada emas: har bir
      imkoniyat "Asboblar" sahifasida (tools.js). Yangi kelgan odam ham shu sahifani ko'radi - misol savol bilan. */
   var HD = {
-    uz: { ask: 'Savol', doc: 'Hujjat', t: 'Hujjatni shu yerga tashlang', sub: 'Word yoki PDF. Muharrirda ochiladi: tekshiruv va tuzatish takliflari.',
-      up: 'Fayl yuklash', blank: 'Yangi hujjat', note: 'Muharrir bepul. AI tekshiruv tarifingizdan hisoblanadi.', busy: 'Ochilmoqda…',
+    uz: { ask: 'Savol', doc: 'Hujjat', q: 'Qaysi hujjat ustida ishlaymiz?', t: 'Hujjatni shu yerga tashlang', sub: 'Word yoki PDF. Hujjat darhol Word kabi ochiladi.',
+      up: 'Fayl tanlash', blank: 'Bo‘sh hujjat', askLink: 'Hujjatsiz savol berish', note: 'Muharrir bepul. AI tekshiruv tarifingizdan hisoblanadi.', busy: 'Ochilmoqda…',
       scan: 'Bu fayl skan yoki rasm — avval o‘qish kerak. U savol maydoniga qo‘shildi: narxi o‘sha yerda ko‘rsatiladi.',
       many: 'Bir nechta fayl savol maydoniga qo‘shildi. Muharrirda ochish uchun bitta fayl tashlang.' },
-    ru: { ask: 'Вопрос', doc: 'Документ', t: 'Перетащите документ сюда', sub: 'Word или PDF. Откроется в редакторе: проверка и предложения правок.',
-      up: 'Загрузить файл', blank: 'Новый документ', note: 'Редактор бесплатный. AI-проверка считается по вашему тарифу.', busy: 'Открываем…',
+    ru: { ask: 'Вопрос', doc: 'Документ', q: 'С каким документом работаем?', t: 'Перетащите документ сюда', sub: 'Word или PDF. Документ сразу откроется как в Word.',
+      up: 'Выбрать файл', blank: 'Пустой документ', askLink: 'Задать вопрос без документа', note: 'Редактор бесплатный. AI-проверка считается по вашему тарифу.', busy: 'Открываем…',
       scan: 'Это скан или изображение — его сначала нужно прочитать. Файл добавлен в поле вопроса: цена показана там.',
       many: 'Несколько файлов добавлены в поле вопроса. Чтобы открыть в редакторе, перетащите один файл.' },
-    en: { ask: 'Question', doc: 'Document', t: 'Drop a document here', sub: 'Word or PDF. It opens in the editor: a check and proposed fixes.',
-      up: 'Upload a file', blank: 'New document', note: 'The editor is free. The AI check is counted from your plan.', busy: 'Opening…',
+    en: { ask: 'Question', doc: 'Document', q: 'Which document are we working on?', t: 'Drop a document here', sub: 'Word or PDF. It opens right away, like in Word.',
+      up: 'Choose a file', blank: 'Blank document', askLink: 'Ask without a document', note: 'The editor is free. The AI check is counted from your plan.', busy: 'Opening…',
       scan: 'This file is a scan or a picture — it has to be read first. It was added to the question box: the price is shown there.',
       many: 'Several files were added to the question box. Drop one file to open it in the editor.' }
   };
   function hd(k) { var d = HD[J.lang] || HD.uz; return d[k] !== undefined ? d[k] : HD.uz[k]; }
   function doorHtml() {
-    return '<div class="kicker hk hk2">' + esc(hd('doc')) + '</div>' +
-      '<div class="door"><span class="door-ic">' + J.icon('doc') + '</span><span class="door-t"><b>' + esc(hd('t')) + '</b><small>' + esc(hd('sub')) + '</small></span>' +
-      '<span class="door-a"><button type="button" class="pill sm dark" data-a="door-up">' + esc(hd('up')) + '</button><button type="button" class="pill sm ghost" data-a="door-new">' + esc(hd('blank')) + '</button></span>' +
-      '<input type="file" data-f="door-file" accept=".docx,.pdf,.txt" hidden></div><p class="hint door-note">' + esc(hd('note')) + '</p>';
+    return '<div class="door door-hero"><span class="door-ic">' + J.icon('up') + '</span><b class="door-tt">' + esc(hd('t')) + '</b><small class="door-sub">' + esc(hd('sub')) + '</small>' +
+      '<button type="button" class="pill" data-a="door-up">' + esc(hd('up')) + '</button></div><input type="file" data-f="door-file" accept=".docx,.pdf,.txt" hidden>' +
+      '<div class="door-links"><button type="button" class="link" data-a="door-new">+ ' + esc(hd('blank')) + '</button><button type="button" class="link" data-a="door-ask">' + esc(hd('askLink')) + '</button></div>' +
+      '<p class="hint door-note">' + esc(hd('note')) + '</p>';
+  }
+  J.homeShowAsk = function () { var root = $('.home'); if (root) showAsk(root, J.homeComposer); };
+  /** S1: the question box behind its link - opened by the link, or by a file that has to go through it */
+  function showAsk(root, composer) {
+    var box = $('.home-ask', root), link = $('[data-a=door-ask]', root);
+    if (box) box.hidden = false;
+    if (link) link.hidden = true;
+    if (composer && composer.focus) composer.focus();
   }
   /** The "Hujjat" door: one file opens in the editor (editor.js J.editorImportFile); a scan or a picture has no
       text layer and several files cannot share one editor - those go to the question box as before (docact.js). */
@@ -43,15 +51,17 @@
     async function openFiles(files) {
       files = (files || []).filter(Boolean);
       if (!files.length || busy) return;
-      if (files.length > 1 || !J.editorImportFile) { composer.addFiles(files); if (files.length > 1) J.toast(hd('many'), 6000); return; }
+      if (files.length > 1 || !J.editorImportFile) { showAsk(root, composer); composer.addFiles(files); if (files.length > 1) J.toast(hd('many'), 6000); return; }
       busy = true; door.classList.add('busy'); up.disabled = true; var old = up.textContent; up.textContent = hd('busy');
       var r = await J.editorImportFile(files[0]);
       busy = false; door.classList.remove('busy'); up.disabled = false; up.textContent = old;
       if (r.ok) return;
-      if (r.error === 'scanned' || (r.error === 'type' && /^image\//.test(files[0].type || ''))) { composer.addFiles(files); J.toast(hd('scan'), 7000); return; }
+      if (r.error === 'scanned' || (r.error === 'type' && /^image\//.test(files[0].type || ''))) { showAsk(root, composer); composer.addFiles(files); J.toast(hd('scan'), 7000); return; }
       J.toast(r.message, 7000);
     }
-    up.onclick = function () { file.click(); };
+    up.onclick = function (e) { e.stopPropagation(); file.click(); };
+    door.onclick = function (e) { if (!e.target.closest('button')) file.click(); };
+    var askLink = $('[data-a=door-ask]', root); if (askLink) askLink.onclick = function () { showAsk(root, composer); };
     file.onchange = function () { var f = file.files && file.files[0]; file.value = ''; if (f) openFiles([f]); };
     blank.onclick = function () { if (J.openInEditor) J.openInEditor('', ''); };
     return openFiles;
@@ -63,7 +73,10 @@
     var name = ((J.S.user && J.S.user.fullName) || '').split(' ')[0];
     var rv = J.roleView ? J.roleView() : null;
     document.body.classList.toggle('role-view', !!rv);
-    var ask = '<div class="kicker hk">' + esc(hd('ask')) + '</div><div class="cmp-host"></div><p class="hint">' + esc(t('cmp.hint')) + '</p>';
+    // S1 (dashboard soddalashtirish, egasi 2026-12-22): the document comes first - the question box waits behind
+    // "Hujjatsiz savol berish" (and opens by itself when a scan or several files are handed to it)
+    var ask = '<div class="home-ask" hidden><div class="kicker hk">' + esc(hd('ask')) + '</div><div class="cmp-host"></div><p class="hint">' + esc(t('cmp.hint')) + '</p></div>';
+    var top = '<p class="hello-k"></p><h1 class="hello">' + esc(hd('q')) + '</h1>';
     // a role view: the role's own page - the field bar, the role's placeholder, three recent items
     if (rv) {
       // a preview (#/rol/<rol>, this tab) or the client's own view (their field; core.js J.roleAuto)
@@ -73,9 +86,9 @@
       var bar = preview
         ? '<div class="rv-bar"><span class="rv-tag">' + esc(t('rv.badge')) + ' <b>' + esc(t('role.' + rv)) + '</b></span><a href="#/rol">' + esc(t('rv.other')) + '</a><a href="#/rol/chiqish">' + esc(t('rv.exit')) + '</a></div>'
         : (J.roleChosen() ? '<div class="rv-bar"><span class="rv-tag">' + esc(t('roles.label')) + ': <b>' + esc(t('role.' + rv)) + '</b></span><button type="button" class="link rv-change">' + esc(t('rv.change')) + '</button></div>' : '') + chips;
-      var lean = J.mount('<div class="home rh">' + bar + '<h1 class="hello"></h1>' + ask + doorHtml() +
+      var lean = J.mount('<div class="home rh">' + bar + top + doorHtml() + ask +
         '<div class="recent"><h3>' + esc(t('recent')) + '</h3><div class="rows"></div></div></div>');
-      $('.hello', lean).textContent = greet + (name ? ', ' + name : '') + '.';
+      $('.hello-k', lean).textContent = greet + (name ? ', ' + name : '') + '.';
       var lc = J.composer($('.cmp-host', lean), { menuDown: true, placeholder: t('rv.ph.' + rv), onSend: function (p) { J.startChat(p); } });
       homeDrop(lean, lc, wireDoor(lean, lc));
       J.homeComposer = lc;
@@ -95,16 +108,15 @@
       $$('.rv-pick [data-r]', lean).forEach(function (b) {
         b.onclick = function () { J.setPersona(b.dataset.r, true); J.redrawNav(); J.viewHome(); };
       });
-      lc.focus();
       return;
     }
     var v = J.mount('<div class="home">' +
-      '<h1 class="hello"></h1><p class="hello-sub">' + esc(t('hello.sub')) + '</p>' + ask +
+      top +
       // a client who opened the full view can go back to their field's simpler one
       (J.S.user && J.S.user.role === 'user' && J.roleFull() ? '<div class="roles"><a class="rv-back" href="#/rol/sodda">' + esc(t('rv.lean')) + '</a></div>' : '') +
-      doorHtml() + '<div class="tg-host"></div>' +
+      doorHtml() + ask + '<div class="tg-host"></div>' +
       '<div class="recent"><h3>' + esc(t('recent')) + '</h3><div class="rows"></div></div></div>');
-    $('.hello', v).textContent = greet + (name ? ', ' + name : '') + '.';
+    $('.hello-k', v).textContent = greet + (name ? ', ' + name : '') + '.';
     var cmp = J.composer($('.cmp-host', v), { menuDown: true, onSend: function (p) { J.startChat(p); } });
     homeDrop(v, cmp, wireDoor(v, cmp));
     J.homeComposer = cmp;
@@ -117,9 +129,8 @@
     }
     // U1: "Davom ettirish" - the last 8 items of every kind (find.js); the recent chats when it cannot load
     var fullFresh = freshHome(v, cmp, true);
-    if (J.recentBlock) J.recentBlock($('.recent', v), { max: 8, onItems: fullFresh, fallback: function () { $('.recent h3', v).textContent = t('recent'); drawRecent(); } });
+    if (J.recentBlock) J.recentBlock($('.recent', v), { max: 6, onItems: fullFresh, fallback: function () { $('.recent h3', v).textContent = t('recent'); drawRecent(); } });
     else { drawRecent(); J.on('sessions', function () { if (document.body.contains(v)) drawRecent(); }); }
-    cmp.focus();
   };
 
   /** F1: a file dropped anywhere on the home page opens in the editor (the "Hujjat" door); a file dropped on the
@@ -470,7 +481,7 @@
     }
     function useSkill(s) {
       if (s.src.kind === 'nav') return J.go(s.src.to);
-      J.go('#/'); setTimeout(function () { var c = J.homeComposer; if (c) c.setSkill(s.id); }, 60);
+      J.go('#/'); setTimeout(function () { var c = J.homeComposer; if (c) { if (J.homeShowAsk) J.homeShowAsk(); c.setSkill(s.id); } }, 60);
     }
     function editor(existing) {
       var sk = existing || { id: Date.now().toString(36), name: '', ins: '', scope: 'p' };
