@@ -18,7 +18,7 @@
       noPlace: 'Joyi hujjatda topilmadi — izoh qilib bo‘lmaydi', chats: 'Suhbatlarda ochish', newQ: 'Yangi suhbat',
       wait: 'Javob tayyorlanmoqda…', cut: 'Javob uzildi — qayta yuboring.', readonly: 'Bu hujjatga faqat o‘qish huquqingiz bor: javobni matnga qo‘shib bo‘lmaydi.',
       costTitle: 'Narx', costOk: 'Tasdiqlash', costNo: 'Bekor', ask: 'Shu joy haqida so‘rash',
-      confNote: 'Bu hujjat maxfiy deb belgilangan. «So‘rash» oddiy javob zanjiridan o‘tadi (birinchi provayder — DeepSeek), shuning uchun bu hujjatda o‘chirilgan. Huquqiy tekshiruv, normalar va imlo DeepSeek’siz ishlaydi.',
+      confNote: 'Bu hujjat maxfiy deb belgilangan, shuning uchun «So‘rash» bu hujjatda o‘chirilgan. Huquqiy tekshiruv, normalar va imlo ishlaydi.',
       q: 'Hujjatdagi quyidagi joy haqida savol:\n«{quote}»\n\nSavol: {q}' },
     ru: { btn: 'Спросить', title: 'Спросить об этом месте', ph: 'Например: чем этот пункт рискован для меня?', send: 'Отправить',
       ctx: 'Контекст', whole: 'Весь документ', pickHint: 'Выделите пункт в тексте — вопрос будет о нём.',
@@ -27,7 +27,7 @@
       noPlace: 'Место в документе не найдено — комментарий не добавить', chats: 'Открыть в диалогах', newQ: 'Новый диалог',
       wait: 'Готовим ответ…', cut: 'Ответ прервался — отправьте ещё раз.', readonly: 'У вас доступ только для чтения: ответ нельзя вставить в текст.',
       costTitle: 'Цена', costOk: 'Подтвердить', costNo: 'Отмена', ask: 'Спросить об этом месте',
-      confNote: 'Документ помечен как конфиденциальный. «Спросить» идёт через обычную цепочку ответа (первый провайдер — DeepSeek), поэтому в этом документе отключено. Правовая проверка, нормы и орфография работают без DeepSeek.',
+      confNote: 'Документ помечен как конфиденциальный, поэтому «Спросить» в нём отключено. Правовая проверка, нормы и орфография работают.',
       q: 'Вопрос о следующем месте документа:\n«{quote}»\n\nВопрос: {q}' }
   };
   function s(k, v) { var d = S[J.lang] || S.uz, x = d[k] !== undefined ? d[k] : S.uz[k]; if (v) Object.keys(v).forEach(function (n) { x = x.split('{' + n + '}').join(v[n]); }); return x; }

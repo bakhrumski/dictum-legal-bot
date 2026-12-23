@@ -22,8 +22,8 @@
       inserted: 'Loyiha hujjatga yozildi. Tekshiruvni o‘ngdagi «Tekshiruv»dan boshlashingiz mumkin.',
       rescued: 'Loyiha tayyor, lekin hujjat yopilgan edi. Bo‘sh hujjat oching — loyihani o‘sha yerga qo‘yish taklif qilinadi.',
       rescue: 'Oldin yozilgan loyiha bor: «{t}».', put: 'Qo‘yish',
-      pv: 'Ismlar, pasport, telefon va hisob raqamlari AI’ga yuborilmaydi — loyihada o‘z joyiga qaytadi.',
-      conf: 'Maxfiy hujjat — DeepSeek’ga yuborilmaydi', confOn: 'Loyiha boshqa provayder orqali yoziladi (OpenAI yoki Google, AQSh). Narx o‘sha.',
+      pv: 'Pasport, telefon, hisob raqamlari va tomonlar nomi AI’ga yashirib yuboriladi va loyihada o‘z joyiga qaytadi.',
+      conf: 'Maxfiy hujjat',
       confOwner: 'Buni faqat hujjat egasi o‘zgartiradi.' },
     ru: { title: 'Пусть ИИ напишет документ?', lead: 'Напишите или скажите в 🎙, какой документ нужен: вид, стороны, сумма, срок. Проект появится здесь, дальше вы правите его сами.',
       ph: 'Например: договор аренды квартиры в Ташкенте на 1 год. Арендодатель — Каримов А., арендатор — Саидова Д. 5 млн сумов в месяц, до 10-го числа.',
@@ -37,8 +37,8 @@
       inserted: 'Проект вписан в документ. Проверку можно запустить справа, во вкладке «Проверка».',
       rescued: 'Проект готов, но документ уже закрыт. Откройте пустой документ — там будет предложено вставить проект.',
       rescue: 'Есть ранее написанный проект: «{t}».', put: 'Вставить',
-      pv: 'Имена, паспорт, телефон и номера счетов не уходят в ИИ — в проекте они возвращаются на свои места.',
-      conf: 'Конфиденциальный документ — не отправляется в DeepSeek', confOn: 'Проект пишется через другого провайдера (OpenAI или Google, США). Цена та же.',
+      pv: 'Паспорт, телефон, номера счетов и названия сторон уходят в ИИ скрытыми и возвращаются в проекте на свои места.',
+      conf: 'Конфиденциальный документ',
       confOwner: 'Это меняет только владелец документа.' },
   };
   function s(k, v) { var d = S[J.lang] || S.uz, x = d[k] !== undefined ? d[k] : S.uz[k]; if (typeof x === 'string' && v) Object.keys(v).forEach(function (n) { x = x.split('{' + n + '}').join(v[n]); }); return x; }
@@ -129,8 +129,7 @@
       var box = $('.ed-draft-pv', card), c = o.conf;
       if (!box) return;
       box.innerHTML = '<p>' + (J.icon ? J.icon('lock') : '') + '<span></span></p>' + (c ? '<label class="ed-pv-l"' + (c.owner ? '' : ' title="' + esc(s('confOwner')) + '"') +
-        '><input type="checkbox" data-a="conf"' + (c.on ? ' checked' : '') + (c.owner && !busy ? '' : ' disabled') + '><span>' + esc(s('conf')) + '</span></label>' +
-        (c.on ? '<p>' + esc(s('confOn')) + '</p>' : '') : '');
+        '><input type="checkbox" data-a="conf"' + (c.on ? ' checked' : '') + (c.owner && !busy ? '' : ' disabled') + '><span>' + esc(s('conf')) + '</span></label>' : '');
       $('p span', box).textContent = s('pv');
       var cf = $('[data-a=conf]', box);
       if (cf && c) cf.onchange = async function () { cf.disabled = true; var want = cf.checked; var ok = await c.set(want); if (!ok) cf.checked = !want; drawPv(); };
