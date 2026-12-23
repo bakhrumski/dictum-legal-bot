@@ -41,9 +41,9 @@
       pvHow: 'AI bu so‘zlar o‘rnida [TOMON_1] kabi belgini ko‘radi; javobda asl so‘z joyiga qaytadi. Qoidalar tanimagan nom yashirilmaydi — ro‘yxatda bo‘lmasa, qo‘shing.',
       pvReq: 'Yuborilmaydi: «{h}» bo‘limi — {n} qator', pvReqNo: 'Yuborilmaydi: imzo satrlari — {n} qator', pvReqLast: 'oxirgi satri: «{l}»', pvReqSend: 'Bu bo‘limni ham tekshirish',
       pvReqSent: 'Rekvizitlar bo‘limi ham yuboriladi (undagi hisob va STIR raqamlari yashiriladi).',
-      conf: 'Maxfiy hujjat — DeepSeek’ga yuborilmaydi', confOn: 'Tekshiruv, norma va imlo boshqa provayder orqali ishlaydi (OpenAI yoki Google, AQSh). Narx o‘sha.',
+      conf: 'Maxfiy hujjat',
       confOwner: 'Buni faqat hujjat egasi o‘zgartiradi.', confSaved: 'Maxfiy hujjat: yoqildi', confOff: 'Maxfiy hujjat: o‘chirildi',
-      pvDone: 'Yashirildi: {n} ta ma’lumot', pvDoneReq: 'rekvizitlar bo‘limi yuborilmadi ({n} qator)', pvDoneConf: 'DeepSeek’siz' },
+      pvDone: 'Yashirildi: {n} ta ma’lumot', pvDoneReq: 'rekvizitlar bo‘limi yuborilmadi ({n} qator)', pvDoneConf: 'maxfiy hujjat' },
     ru: { btn: 'ИИ-анализ', title: 'ИИ-анализ',
       running: 'Документ проверяется… (1–2 минуты)', again: 'Проверить ещё раз',
       tooBig: 'Документ слишком большой для одного анализа ({p} стр., максимум {m}). Он не обрезается.', cannot: 'Анализ запускает владелец, редактор или комментатор.',
@@ -73,9 +73,9 @@
       pvHow: 'ИИ видит на месте этих слов метку вида [TOMON_1]; в ответе слово возвращается на место. Имя, которое правила не распознали, не скрывается — если его нет в списке, добавьте.',
       pvReq: 'Не отправляется: раздел «{h}» — строк: {n}', pvReqNo: 'Не отправляются: строки подписей — {n}', pvReqLast: 'последняя строка: «{l}»', pvReqSend: 'Проверить и этот раздел',
       pvReqSent: 'Раздел реквизитов тоже отправляется (номера счетов и ИНН в нём скрываются).',
-      conf: 'Конфиденциальный документ — не отправляется в DeepSeek', confOn: 'Проверка, нормы и орфография идут через другого провайдера (OpenAI или Google, США). Цена та же.',
+      conf: 'Конфиденциальный документ',
       confOwner: 'Это меняет только владелец документа.', confSaved: 'Конфиденциальный документ: включено', confOff: 'Конфиденциальный документ: выключено',
-      pvDone: 'Скрыто: {n}', pvDoneReq: 'раздел реквизитов не отправлен (строк: {n})', pvDoneConf: 'без DeepSeek' },
+      pvDone: 'Скрыто: {n}', pvDoneReq: 'раздел реквизитов не отправлен (строк: {n})', pvDoneConf: 'конфиденциальный документ' },
   };
   /* a hidden-name label the AI changed so that it could not be put back (audit #22): never written into the document */
   var TOKEN = /\[\s*(?:PASPORT|JSHSHIR|STIR|TELEFON|KARTA|HISOB|EMAIL|AVTO|SHAXS|TOMON|MAXFIY|ТОМОН|ШАХС|МАХФИЙ|ПАСПОРТ|ТЕЛЕФОН|КАРТА|ҲИСОБ|ХИСОБ|СТИР|ЖШШИР|АВТО)\s*[_\s-]?\s*\d+\s*\]|(?:^|[^A-Za-z0-9_])(?:PASPORT|JSHSHIR|STIR|TELEFON|KARTA|HISOB|EMAIL|AVTO|SHAXS|TOMON|MAXFIY)_\d+/i;
@@ -176,8 +176,7 @@ var data = null, quote = null, quoteErr = null, busy = false, versioned = false,
           (!rq.sent && rq.last ? ' <span class="muted" data-noalpha>(' + esc(s('pvReqLast', { l: rq.last })) + ')</span>' : '') + '</p>' +
           '<label class="ed-pv-l"><input type="checkbox" data-a="req"' + (sendReq ? ' checked' : '') + '><span>' + esc(s('pvReqSend')) + '</span></label></div>';
       }
-      out += '<div class="ed-pv-r"><label class="ed-pv-l"' + (conf.owner ? '' : ' title="' + esc(s('confOwner')) + '"') + '><input type="checkbox" data-a="conf"' + (conf.on ? ' checked' : '') + (conf.owner ? '' : ' disabled') + '><span>' + esc(s('conf')) + '</span></label>' +
-        (conf.on ? '<p class="muted">' + esc(s('confOn')) + '</p>' : '') + '</div>';
+      out += '<div class="ed-pv-r"><label class="ed-pv-l"' + (conf.owner ? '' : ' title="' + esc(s('confOwner')) + '"') + '><input type="checkbox" data-a="conf"' + (conf.on ? ' checked' : '') + (conf.owner ? '' : ' disabled') + '><span>' + esc(s('conf')) + '</span></label></div>';
       return '<div class="ed-pv">' + out + '</div>';
     }
     function bindPv(q) {
