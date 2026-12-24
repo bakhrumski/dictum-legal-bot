@@ -248,7 +248,15 @@
     var v = J.mount('<div class="wrap"><div class="vh"><div><a class="muted" href="#/boshqaruv" style="font-size:13px">← ' + esc(t('adm.back')) + '</a><h2 style="margin-top:6px">' + esc(t(sec[2])) + '</h2><p>' + esc(t(sec[2] + '.d')) + '</p></div>' +
       '<button class="pill ghost sm" data-a="rf" type="button">' + esc(t('adm.refresh')) + '</button></div><div class="adm-b">' + skel() + '</div></div>');
     var body = $('.adm-b', v);
-    var run = function () { body.innerHTML = skel(); loader(body, run); };
+    // a tab or "Yangilash" draws the section again in place (the owner, 2026-12-24): it keeps its height until the
+    // new list is in, so the tabs stay under the pointer and the page does not jump up and back
+    var gen = 0;
+    var run = function () {
+      var g = ++gen;
+      if (body.offsetHeight) body.style.minHeight = body.offsetHeight + 'px';
+      setTimeout(function () { if (g === gen) body.style.minHeight = ''; }, 1500);
+      body.innerHTML = skel(); loader(body, run);
+    };
     $('[data-a=rf]', v).onclick = run;
     run();
     return v;
