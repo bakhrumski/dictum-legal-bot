@@ -324,12 +324,18 @@
     return { answer: String(text).slice(0, first).trim(), reason: reason };
   }
 
-  J.viewQueueItem = async function (id) {
+  /** refresh: after an action on this request - the page is not opened again (the owner, 2026-12-24): the request
+      is read again and drawn in place, the page keeps its scroll and its height while the answer comes */
+  J.viewQueueItem = async function (id, refresh) {
     if (!J.isStaff || !J.isStaff()) { J.go('#/'); return; }
     J.setTitle('#' + id);
-    var v = J.mount('<div class="wrap narrow"><a class="muted q-back" href="#/navbat">← ' + esc(s('back')) + '</a><div class="q-item"><div class="skel" style="width:60%;margin:14px 0"></div></div></div>');
+    var sc = $('#view'), y = sc ? sc.scrollTop : 0;
+    var old = refresh ? $('#view .q-item[data-q="' + String(id).replace(/[^\w-]/g, '') + '"]') : null;
+    var v = old ? old.parentNode : J.mount('<div class="wrap narrow"><a class="muted q-back" href="#/navbat">← ' + esc(s('back')) + '</a><div class="q-item" data-q="' + esc(String(id)) + '"><div class="skel" style="width:60%;margin:14px 0"></div></div></div>');
     var box = $('.q-item', v);
+    if (old) box.style.minHeight = box.offsetHeight + 'px';
     var r = await J.api('/api/requests/' + encodeURIComponent(id));
+    if (old) box.style.minHeight = '';
     if (!r.ok) { box.innerHTML = '<div class="empty-state">' + esc(J.errMsg(r.data)) + '</div>'; return; }
     var x = r.data, master = isMaster();
     var rej = splitRejected(x.student_response);
@@ -341,6 +347,7 @@
     if (master) html += '<div class="card q-assign"><div class="kicker">' + esc(s('assign')) + '</div><div class="q-who"></div><div class="q-add"></div></div>';
     html += '<div class="q-act"></div>';
     box.innerHTML = html;
+    if (old && sc) sc.scrollTop = y;
     $('.q-text', box).textContent = x.request_text || s('noText');
     var ans = $('.q-ans', box); if (ans) ans.textContent = x.response_text;
 
@@ -357,7 +364,7 @@
             var p = b.dataset.un.split(':'), lawyer = p[0] === 'lawyer';
             var u = await J.api(lawyer ? '/api/unassign-request' : '/api/unassign-student', { method: 'POST', body: lawyer ? { requestId: x.id } : { requestId: x.id, studentId: +p[1] } });
             if (!u.ok) { J.toast(J.errMsg(u.data)); return; }
-            J.toast(s('unassigned')); J.viewQueueItem(id);
+            J.toast(s('unassigned')); J.viewQueueItem(id, true);
           };
         });
       };
@@ -372,7 +379,7 @@
           var p = val.split(':'), lawyer = p[0] === 'lawyer';
           var u = await J.api(lawyer ? '/api/assign-request' : '/api/assign-student', { method: 'POST', body: lawyer ? { requestId: x.id, lawyerId: +p[1] } : { requestId: x.id, studentId: +p[1] } });
           if (!u.ok) { J.toast(J.errMsg(u.data)); return; }
-          J.toast(s('assigned')); J.viewQueueItem(id);
+          J.toast(s('assigned')); J.viewQueueItem(id, true);
         };
       });
     }
@@ -388,7 +395,7 @@
       if (ro) ro.onclick = async function () {
         var u = await J.api('/api/requests/reopen', { method: 'POST', body: { requestIds: [x.id] } });
         if (!u.ok) { J.toast(J.errMsg(u.data)); return; }
-        J.toast(s('reopenedN', { n: 1 })); refreshCount(); J.viewQueueItem(id);
+        J.toast(s('reopenedN', { n: 1 })); refreshCount(); J.viewQueueItem(id, true);
       };
       return;
     }
@@ -404,7 +411,7 @@
           var u = await J.api('/api/student-response', { method: 'POST', body: { requestId: x.id, responseText: text } });
           this.disabled = false;
           if (!u.ok) { J.toast(J.errMsg(u.data), 6000); return; }
-          J.toast(s('submitted')); refreshCount(); J.viewQueueItem(id);
+          J.toast(s('submitted')); refreshCount(); J.viewQueueItem(id, true);
         };
       } else if (REVIEW.indexOf(x.status) > -1) {
         act.innerHTML = '<div class="card"><div class="kicker">' + esc(s('studentAns')) + '</div><div class="q-text q-sa"></div><p class="muted" style="font-size:13px;margin-top:10px">' + esc(s('waitMaster')) + '</p></div>';
@@ -435,8 +442,8 @@
         var u = await J.api('/api/approve-response', { method: 'POST', body: { requestId: x.id, feedbackType: fb, correctedAnswer: fb === 'correct' ? '' : fixed } });
         this.disabled = false;
         // the answer may be saved even when Telegram refused it: show what the server now holds
-        if (!u.ok) { J.toast(J.errMsg(u.data), 6000); J.viewQueueItem(id); return; }
-        J.toast(s('approved')); refreshCount(); J.viewQueueItem(id);
+        if (!u.ok) { J.toast(J.errMsg(u.data), 6000); J.viewQueueItem(id, true); return; }
+        J.toast(s('approved')); refreshCount(); J.viewQueueItem(id, true);
       };
       $('[data-a=no]', act).onclick = function () {
         var m = J.modal({ cls: 'sm', html: '<h2>' + esc(s('reject')) + '</h2><textarea class="inp" rows="4" maxlength="1000" style="margin-top:12px"></textarea><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="pill ghost" type="button" data-a="c">' + esc(J.t('cancel')) + '</button><button class="pill" type="button" data-a="r">' + esc(s('reject')) + '</button></div>' });
@@ -446,7 +453,7 @@
           var reason = rt.value.trim(); if (!reason) { rt.focus(); return; }
           var u = await J.api('/api/reject-response', { method: 'POST', body: { requestId: x.id, reason: reason } });
           if (!u.ok) { J.toast(J.errMsg(u.data)); return; }
-          m.close(); J.toast(s('rejected')); J.viewQueueItem(id);
+          m.close(); J.toast(s('rejected')); J.viewQueueItem(id, true);
         };
       };
       return;
@@ -463,8 +470,8 @@
         this.disabled = true;
         var u = await J.api('/api/master-response', { method: 'POST', body: { requestId: x.id, responseText: text } });
         this.disabled = false;
-        if (!u.ok) { J.toast(J.errMsg(u.data), 6000); J.viewQueueItem(id); return; }
-        J.toast(s('sent')); refreshCount(); J.viewQueueItem(id);
+        if (!u.ok) { J.toast(J.errMsg(u.data), 6000); J.viewQueueItem(id, true); return; }
+        J.toast(s('sent')); refreshCount(); J.viewQueueItem(id, true);
       };
     }
   };

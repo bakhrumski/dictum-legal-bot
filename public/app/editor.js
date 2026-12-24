@@ -162,7 +162,13 @@
   var ZOOMS = [75, 90, 100, 110, 125, 150];
   var LINES = ['1', '1.15', '1.5', '2'];
 
+  /* the editor opens a document again (a live session ended, a version came back) at the place the reader was
+     (the owner, 2026-12-24: nothing should jump away from what you were looking at) */
+  var keepAt = null;
+  function reopenAt(id) { var sc = $('.ed-scroll'); keepAt = { id: id, top: sc ? sc.scrollTop : 0, at: Date.now() }; J.viewEditor(id); }
+
   J.viewEditor = async function (id) {
+    function reopen() { reopenAt(id); }
     J.setTitle(s('title'));
     var v = J.mount('<div class="ed-wrap"><div class="ed-top"><a class="ed-back" href="#/hujjatlarim?muharrir">' + J.icon('back') + '<span>' + esc(s('back')) + '</span></a>' +
       '<input class="ed-title" maxlength="200" aria-label="' + esc(s('title')) + '"><span class="ed-st muted"></span><span class="ed-conf" hidden>' + J.icon('lock') + '<span></span></span><span class="ed-ppl"></span><span class="ed-sp"></span>' +
@@ -273,13 +279,13 @@
       else if (m.type === 'title' && document.activeElement !== titleIn) titleIn.value = m.title;
       else if (m.type === 'confidential') CONF.apply(m.on === true);
       else if (m.type === 'hide') HIDE.apply(m.words);
-      else if (m.type === 'closed') { J.toast(m.code === 4003 ? SH.removed : SH.reload, 4000); J.viewEditor(id); }
+      else if (m.type === 'closed') { J.toast(m.code === 4003 ? SH.removed : SH.reload, 4000); reopen(); }
     }
     if (staticView) {
       var bw = $('.ed-banner', v); bw.hidden = false; bw.textContent = SH.waiting;
       // when an editor opens it, this view opens live (src/editor/live.js 'seeded')
       var wait = new kit.LiveDoc((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/editor/live?doc=' + encodeURIComponent(id), {
-        onControl: function (m) { if (m.type === 'seeded') { wait.destroy(); J.viewEditor(id); } } });
+        onControl: function (m) { if (m.type === 'seeded') { wait.destroy(); reopen(); } } });
       G.addEventListener('hashchange', function offw() { G.removeEventListener('hashchange', offw); wait.destroy(); });
     }
     if (!live && !staticView && kit.LiveDoc && G.WebSocket) { var bo = $('.ed-banner', v); bo.hidden = false; bo.textContent = SH.offline; }
@@ -321,10 +327,10 @@
       if (x.ok) { rev = x.data.revision; status(dirty || titleDirty ? 'saving' : 'saved'); if (dirty || titleDirty) schedule(); return; }
       if (x.status === 409) {
         stopped = true; status('');
-        if (live) { J.toast(J.errMsg(x.data), 5000); J.viewEditor(id); return; }
+        if (live) { J.toast(J.errMsg(x.data), 5000); reopen(); return; }
         var bn2 = $('.ed-banner', v); bn2.hidden = false;
         bn2.innerHTML = esc(s('stale')) + ' <button type="button" class="pill sm ghost" data-a="reload">' + esc(s('reload')) + '</button>';
-        $('[data-a=reload]', bn2).onclick = function () { J.viewEditor(id); };
+        $('[data-a=reload]', bn2).onclick = function () { reopen(); };
         return;
       }
       if (body.html != null) dirty = true;
@@ -479,7 +485,7 @@
       var x3 = await J.api('/api/editor/docs/' + encodeURIComponent(id) + '/versions/' + encodeURIComponent(n) + '/restore', { method: 'POST' });
       if (!x3.ok) { J.toast(J.errMsg(x3.data)); return false; }
       if (done) done();
-      if (live) { J.viewEditor(id); return true; } // everyone live reopens from the restored text
+      if (live) { reopen(); return true; } // everyone live reopens from the restored text
       rev = x3.data.revision; ed.commands.setContent(x3.data.html || '<p></p>', { emitUpdate: false }); dirty = false; status('saved'); counts(); if (pager) pager.refresh();
       J.toast(s('restored'));
       return true;
@@ -517,6 +523,12 @@
     // the first editor of a new live session fills it from the saved text (after the toolbar exists: syncBar runs on it)
     ready = true;
     if (live && init.seed) seedIfEmpty();
+    if (keepAt && keepAt.id === id && Date.now() - keepAt.at < 30000) {
+      var back = keepAt.top; keepAt = null;
+      // the text may still be arriving (a live document): put the place back now and once more when it is in
+      var put = function () { if (document.body.contains(scroller) && scroller.scrollTop < back) scroller.scrollTop = back; };
+      requestAnimationFrame(put); setTimeout(put, 700);
+    }
     CM = comments(v, ed, id, function () { if (canWrite) { dirty = true; status('saving'); schedule(); } }, { canMark: canWrite, canComment: canComment, canResolve: canWrite, isOwner: role === 'owner' });
     /* D4: the AI analysis panel (editor-ai.js) - one side panel at a time */
     var dockChanged = function () {}; // set by the dock below: a panel's findings changed (tab count, marks)
