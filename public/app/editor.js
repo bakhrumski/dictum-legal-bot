@@ -131,6 +131,7 @@
     $('[data-a=ed-blank]', host).onclick = function () { J.openInEditor(s('untitled'), ''); };
     J.api('/api/editor/docs').then(function (r) {
       var box = $('.ed-list', host);
+      if (!box) return; // the Hujjatlarim pane shows another tab by now
       if (!r.ok) { box.innerHTML = r.status === 503 ? '' : '<div class="empty-state">' + esc(J.errMsg(r.data)) + '</div>'; return; }
       var list = r.data.documents || [];
       box.innerHTML = list.length ? list.slice(0, 50).map(function (d) {

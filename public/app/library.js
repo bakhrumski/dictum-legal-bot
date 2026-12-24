@@ -68,72 +68,86 @@
     var v = J.mount('<div class="wrap narrow"><div class="vh"><div><h2>' + esc(s('title')) + '</h2></div></div>' +
       '<div class="tabs lib-tabs" role="tablist">' + TABS.map(function (k) { return '<button type="button" role="tab" data-tab="' + k + '"' + (k === tab ? ' class="on" aria-selected="true"' : ' aria-selected="false"') + '>' + esc(s('tabs')[k]) + '</button>'; }).join('') + '</div>' +
       '<div class="lib-pane"></div></div>');
+    var pane = $('.lib-pane', v), shown = 0;
+    // a tab changes only the part under the tabs (the owner, 2026-12-24): the title and the tabs stay, the page keeps
+    // its scroll, and the pane keeps its height until the new list arrives, so nothing below jumps
+    function show(t) {
+      tab = t;
+      $$('.lib-tabs [data-tab]', v).forEach(function (x) { var on = x.dataset.tab === t; x.classList.toggle('on', on); x.setAttribute('aria-selected', on ? 'true' : 'false'); });
+      var gen = ++shown;
+      pane.style.minHeight = pane.offsetHeight ? pane.offsetHeight + 'px' : '';
+      setTimeout(function () { if (gen === shown) pane.style.minHeight = ''; }, 1200);
+      if (t === 'muharrir') {
+        // the editor's documents and "open a Word / PDF" (public/app/editor.js)
+        if (J.editorDocsBlock) J.editorDocsBlock(pane);
+        return;
+      }
+      if (t === 'natijalar') { drawRuns(pane); return; }
+      uploaded(gen);
+    }
+    function uploaded(gen) {
+      pane.innerHTML = '<div class="lib-up"><p class="lib-lead muted" style="margin:0 0 14px"></p><div class="search" style="margin-bottom:14px">' + J.icon('search') + '<input class="inp" data-f="q" placeholder="' + esc(s('search')) + '"></div><div class="lib-l"><div class="skel"></div></div></div>';
+      var all = [];
+      function draw() {
+        var q = ($('[data-f=q]', pane).value || '').toLowerCase();
+        var list = all.filter(function (d) { return !q || String(d.name || '').toLowerCase().indexOf(q) > -1; });
+        $('.lib-l', pane).innerHTML = list.length ? list.map(function (d) {
+          return '<div class="mt-item lib-it" data-id="' + esc(d.id) + '"><span>' + J.icon(d.kind === 'text' ? 'doc' : 'scan') + '</span><span style="flex:1;min-width:0"><b class="lib-n" data-noalpha style="display:block;overflow-wrap:anywhere"></b><small class="muted">' + esc(meta(d)) + '</small></span>' +
+            // U3: everything this document can go to, with its price, in one card (docact.js)
+            (J.docActionsModal ? '<button class="pill sm" type="button" data-da="' + esc(d.id) + '">' + esc(J.docActText('act')) + '</button>' : '') +
+            (J.openLibraryInEditor ? '<button class="pill sm ghost" type="button" data-ed="' + esc(d.id) + '">' + esc(s('edit')) + '</button>' : '') +
+            // K2b: into the firm's searchable base (a text document; a scan has its text after OCR too)
+            (J.kbAdd ? '<button class="pill sm ghost" type="button" data-kb="' + esc(d.id) + '" title="' + esc(J.kbText('toKb')) + '" aria-label="' + esc(J.kbText('toKb')) + '">' + J.icon('layers') + '</button>' : '') +
+            '<button class="pill sm ghost" type="button" data-rn="' + esc(d.id) + '" aria-label="' + esc(s('rename')) + '">' + J.icon('pen') + '</button>' +
+            '<button class="pill sm ghost" type="button" data-del="' + esc(d.id) + '" aria-label="' + esc(s('del')) + '">' + J.icon('trash') + '</button></div>';
+        // U2: an empty page says what goes here and offers the one step that fills it
+        }).join('') : (all.length ? '<div class="empty-state">' + esc(s('none')) + '</div>' : '<div class="empty-state st-empty"><p>' + esc(s('none')) + '</p><a class="pill sm" href="#/tahlil">' + esc(s('emptyBtn')) + '</a></div>');
+        list.forEach(function (d) { var el = $('[data-id="' + d.id + '"] .lib-n', pane); if (el) el.textContent = d.name || 'Hujjat'; });
+        $$('[data-ed]', pane).forEach(function (b) {
+          b.onclick = function () { b.disabled = true; J.openLibraryInEditor(all.filter(function (x) { return x.id === b.dataset.ed; })[0]); };
+        });
+        $$('[data-da]', pane).forEach(function (b) {
+          b.onclick = function () { var d = all.filter(function (x) { return x.id === b.dataset.da; })[0]; if (d) J.docActionsModal(asFile(d)); };
+        });
+        $$('[data-kb]', pane).forEach(function (b) { b.onclick = async function () { b.disabled = true; await J.kbAdd({ kind: 'library', id: b.dataset.kb }); b.disabled = false; }; });
+        $$('[data-rn]', pane).forEach(function (b) {
+          b.onclick = async function () {
+            var d = all.filter(function (x) { return x.id === b.dataset.rn; })[0];
+            var name = G.prompt(s('rename'), d.name || '');
+            if (name == null || !name.trim()) return;
+            var r = await J.api('/api/documents/' + encodeURIComponent(d.id), { method: 'PATCH', body: { name: name.trim() } });
+            if (!r.ok) { J.toast(J.errMsg(r.data)); return; }
+            d.name = name.trim(); draw();
+          };
+        });
+        $$('[data-del]', pane).forEach(function (b) {
+          b.onclick = async function () {
+            if (!(await J.confirm(s('delQ'), s('del')))) return;
+            var r = await J.api('/api/documents/' + encodeURIComponent(b.dataset.del), { method: 'DELETE' });
+            if (!r.ok) { J.toast(J.errMsg(r.data)); return; }
+            all = all.filter(function (x) { return x.id !== b.dataset.del; }); draw();
+          };
+        });
+      }
+      $('[data-f=q]', pane).oninput = draw;
+      // U3: a file dropped on this tab is read (kept here) and gets "Nima qilaylik?"; the list then refreshes
+      if (J.bindDocDrop) J.bindDocDrop($('.lib-up', pane), function () { if (gen === shown) show('yuklangan'); });
+      // opened from search (find.js): the document's name is the filter
+      if (J.libQuery) { $('[data-f=q]', pane).value = J.libQuery; J.libQuery = ''; }
+      J.api('/api/documents').then(function (r) {
+        if (gen !== shown) return;
+        if (!r.ok) { $('.lib-l', pane).innerHTML = '<div class="empty-state">' + esc(J.errMsg(r.data)) + '</div>'; return; }
+        all = r.data.documents || [];
+        // say "encrypted" only when the server says the texts are sealed
+        $('.lib-lead', pane).textContent = s('lead') + (r.data.sealed ? ' ' + s('sealed') : '') + ' ' + s('count', { n: all.length, m: r.data.max });
+        draw();
+      });
+    }
     $$('.lib-tabs [data-tab]', v).forEach(function (b) {
       // the tab is in the address, so "back" and a shared link land on it; replaceState keeps one history entry per page
-      b.onclick = function () { if (b.dataset.tab === tab) return; try { history.replaceState(null, '', '#/hujjatlarim?' + b.dataset.tab); } catch (e) {} J.viewDocs(b.dataset.tab); };
+      b.onclick = function () { if (b.dataset.tab === tab) return; try { history.replaceState(null, '', '#/hujjatlarim?' + b.dataset.tab); } catch (e) {} show(b.dataset.tab); };
     });
-    var pane = $('.lib-pane', v);
-    if (tab === 'muharrir') {
-      // the editor's documents and "open a Word / PDF" (public/app/editor.js)
-      if (J.editorDocsBlock) J.editorDocsBlock(pane);
-      return;
-    }
-    if (tab === 'natijalar') { drawRuns(pane); return; }
-    pane.innerHTML = '<p class="lib-lead muted" style="margin:0 0 14px"></p><div class="search" style="margin-bottom:14px">' + J.icon('search') + '<input class="inp" data-f="q" placeholder="' + esc(s('search')) + '"></div><div class="lib-l"><div class="skel"></div></div>';
-    var all = [];
-    function draw() {
-      var q = ($('[data-f=q]', v).value || '').toLowerCase();
-      var list = all.filter(function (d) { return !q || String(d.name || '').toLowerCase().indexOf(q) > -1; });
-      $('.lib-l', v).innerHTML = list.length ? list.map(function (d) {
-        return '<div class="mt-item lib-it" data-id="' + esc(d.id) + '"><span>' + J.icon(d.kind === 'text' ? 'doc' : 'scan') + '</span><span style="flex:1;min-width:0"><b class="lib-n" data-noalpha style="display:block;overflow-wrap:anywhere"></b><small class="muted">' + esc(meta(d)) + '</small></span>' +
-          // U3: everything this document can go to, with its price, in one card (docact.js)
-          (J.docActionsModal ? '<button class="pill sm" type="button" data-da="' + esc(d.id) + '">' + esc(J.docActText('act')) + '</button>' : '') +
-          (J.openLibraryInEditor ? '<button class="pill sm ghost" type="button" data-ed="' + esc(d.id) + '">' + esc(s('edit')) + '</button>' : '') +
-          // K2b: into the firm's searchable base (a text document; a scan has its text after OCR too)
-          (J.kbAdd ? '<button class="pill sm ghost" type="button" data-kb="' + esc(d.id) + '" title="' + esc(J.kbText('toKb')) + '" aria-label="' + esc(J.kbText('toKb')) + '">' + J.icon('layers') + '</button>' : '') +
-          '<button class="pill sm ghost" type="button" data-rn="' + esc(d.id) + '" aria-label="' + esc(s('rename')) + '">' + J.icon('pen') + '</button>' +
-          '<button class="pill sm ghost" type="button" data-del="' + esc(d.id) + '" aria-label="' + esc(s('del')) + '">' + J.icon('trash') + '</button></div>';
-      // U2: an empty page says what goes here and offers the one step that fills it
-      }).join('') : (all.length ? '<div class="empty-state">' + esc(s('none')) + '</div>' : '<div class="empty-state st-empty"><p>' + esc(s('none')) + '</p><a class="pill sm" href="#/tahlil">' + esc(s('emptyBtn')) + '</a></div>');
-      list.forEach(function (d) { var el = $('[data-id="' + d.id + '"] .lib-n', v); if (el) el.textContent = d.name || 'Hujjat'; });
-      $$('[data-ed]', v).forEach(function (b) {
-        b.onclick = function () { b.disabled = true; J.openLibraryInEditor(all.filter(function (x) { return x.id === b.dataset.ed; })[0]); };
-      });
-      $$('[data-da]', v).forEach(function (b) {
-        b.onclick = function () { var d = all.filter(function (x) { return x.id === b.dataset.da; })[0]; if (d) J.docActionsModal(asFile(d)); };
-      });
-      $$('[data-kb]', v).forEach(function (b) { b.onclick = async function () { b.disabled = true; await J.kbAdd({ kind: 'library', id: b.dataset.kb }); b.disabled = false; }; });
-      $$('[data-rn]', v).forEach(function (b) {
-        b.onclick = async function () {
-          var d = all.filter(function (x) { return x.id === b.dataset.rn; })[0];
-          var name = G.prompt(s('rename'), d.name || '');
-          if (name == null || !name.trim()) return;
-          var r = await J.api('/api/documents/' + encodeURIComponent(d.id), { method: 'PATCH', body: { name: name.trim() } });
-          if (!r.ok) { J.toast(J.errMsg(r.data)); return; }
-          d.name = name.trim(); draw();
-        };
-      });
-      $$('[data-del]', v).forEach(function (b) {
-        b.onclick = async function () {
-          if (!(await J.confirm(s('delQ'), s('del')))) return;
-          var r = await J.api('/api/documents/' + encodeURIComponent(b.dataset.del), { method: 'DELETE' });
-          if (!r.ok) { J.toast(J.errMsg(r.data)); return; }
-          all = all.filter(function (x) { return x.id !== b.dataset.del; }); draw();
-        };
-      });
-    }
-    $('[data-f=q]', v).oninput = draw;
-    // U3: a file dropped anywhere on the page is read (kept here) and gets "Nima qilaylik?"
-    if (J.bindDocDrop) J.bindDocDrop(v, function () { J.api('/api/documents').then(function (r) { if (r.ok && document.body.contains(v)) { all = r.data.documents || []; draw(); } }); });
-    // opened from search (find.js): the document's name is the filter
-    if (J.libQuery) { $('[data-f=q]', v).value = J.libQuery; J.libQuery = ''; }
-    J.api('/api/documents').then(function (r) {
-      if (!r.ok) { $('.lib-l', v).innerHTML = '<div class="empty-state">' + esc(J.errMsg(r.data)) + '</div>'; return; }
-      all = r.data.documents || [];
-      // say "encrypted" only when the server says the texts are sealed
-      $('.lib-lead', v).textContent = s('lead') + (r.data.sealed ? ' ' + s('sealed') : '') + ' ' + s('count', { n: all.length, m: r.data.max });
-      draw();
-    });
+    show(tab);
   };
 
   /** Natijalar: the person's agent runs (GET /api/agent/runs, own only); a table review opens its page, the rest a window (matters.js). */
