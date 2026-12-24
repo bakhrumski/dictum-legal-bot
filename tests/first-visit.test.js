@@ -53,7 +53,7 @@ test('home while /api/recent is empty (F1): the same two doors with an example q
   assert.ok(/var fresh = Array\.isArray\(items\) && items\.length === 0;/.test(views), 'an unreadable list keeps the page as it is');
   assert.ok(views.includes("if (ta) ta.placeholder = J.startText('askPh');"), 'a new person gets an example question');
   assert.ok(views.includes("var parts = $$('.rv-pick, .roles, .tg-host, .recent', root);"));
-  assert.ok(read('public', 'app', 'find.js').includes('if (opts.onItems) opts.onItems(list);'));
+  assert.ok(read('public', 'app', 'find.js').includes('if (opts.onItems) opts.onItems(all.slice(0, opts.max || 8));'));
   const start = read('public', 'app', 'start.js');
   assert.ok(start.includes("askPh: 'Masalan: ish beruvchi oxirgi oylikni bermayapti, nima qilay?'"));
   assert.ok(!start.includes('J.startBlock') && !start.includes('Nimadan boshlaysiz?\','), 'the old block and its strings are removed');
