@@ -12,7 +12,7 @@
   var S = {
     uz: {
       nav: 'Navbat', title: 'Murojaatlar navbati',
-      leadStaff: 'Sizga biriktirilgan murojaatlar.',
+      leadStaff: 'Sizga biriktirilgan murojaatlar. Javobingiz master tasdiqlagach mijozga boradi.',
       leadMaster: 'Botga kelgan barcha murojaatlar.',
       f: { open: 'Ochiq', review: 'Tasdiq kutmoqda', rejected: 'Qayta yozish', unassigned: 'Biriktirilmagan', answered_today: 'Bugun javob berilgan', closed: 'Yopilgan', all: 'Barchasi' },
       search: 'Matn yoki mijoz bo‘yicha qidirish…', none: 'Bu ro‘yxatda murojaat yo‘q.', more: 'Yana ko‘rsatish',
@@ -41,7 +41,7 @@
     },
     ru: {
       nav: 'Очередь', title: 'Очередь обращений',
-      leadStaff: 'Обращения, назначенные вам.',
+      leadStaff: 'Обращения, назначенные вам. Ответ уходит клиенту после подтверждения мастера.',
       leadMaster: 'Все обращения в бот.',
       f: { open: 'Открытые', review: 'Ждут подтверждения', rejected: 'На доработке', unassigned: 'Не назначены', answered_today: 'Отвечены сегодня', closed: 'Закрытые', all: 'Все' },
       search: 'Поиск по тексту или клиенту…', none: 'В этом списке обращений нет.', more: 'Показать ещё',
