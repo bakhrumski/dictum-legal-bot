@@ -134,6 +134,35 @@ function stubStore(seed = []) {
     assert.strictEqual((await c.confirmCommand(late.confirm.token, { adminId: 7, store, now: 1000 + c.CONFIRM_TTL_MS + 1 })).action, 'matter_confirm_expired');
   });
 
+  await test('voice agent PR 1: "Qaytarish" takes back a note, a close and an empty new matter - once, for that account, 10 minutes', async () => {
+    const store = stubStore([{ title: 'Pudratchi bilan nizo' }]);
+    const back = [];
+    store.removeItem = async (id, itemId, adminId) => { back.push(['item', id, itemId, adminId]); return true; };
+    store.remove = async (id, adminId) => { back.push(['matter', id, adminId]); return true; };
+    // a spoken note, corrected in the card, then taken back
+    const held = await c.runCommand({ action: 'note', matter: 'pudratchi', text: 'avans yarmi keldi' }, { adminId: 7, store, voice: true });
+    assert.strictEqual(held.confirm.text, 'avans yarmi keldi');
+    const noted = await c.correctPending(held.confirm.token, 'Avansning yarmi qaytdi', { adminId: 7, store });
+    assert.deepStrictEqual([noted.action, store.calls.pop()], ['matter_noted', ['note', 'm1', 'Avansning yarmi qaytdi']]);
+    assert.strictEqual((await c.undoCommand(noted.undo, { adminId: 8, store })).action, 'matter_undo_expired', 'another account');
+    assert.deepStrictEqual([(await c.undoCommand(noted.undo, { adminId: 7, store })).action, back.pop()], ['matter_undone', ['item', 'm1', 'i1', 7]]);
+    assert.strictEqual((await c.undoCommand(noted.undo, { adminId: 7, store })).action, 'matter_undo_expired', 'once');
+    // a close goes back to open
+    const ask = await c.runCommand({ action: 'close', matter: 'pudratchi' }, { adminId: 7, store });
+    const closed = await c.confirmCommand(ask.confirm.token, { adminId: 7, store });
+    await c.undoCommand(closed.undo, { adminId: 7, store });
+    assert.deepStrictEqual(store.calls.pop(), ['update', 'm1', 7, 'open']);
+    // a new matter: only while nothing was added to it
+    const made = await c.runCommand({ action: 'create', title: 'Ijara qarzi' }, { adminId: 7, store });
+    const used = await c.runCommand({ action: 'create', title: 'Mehnat nizosi' }, { adminId: 7, store });
+    await store.addItem(used.matterId, 7, { kind: 'note', note: 'x' });
+    assert.deepStrictEqual([(await c.undoCommand(made.undo, { adminId: 7, store })).action, back.pop()], ['matter_undone', ['matter', made.matterId, 7]]);
+    assert.strictEqual((await c.undoCommand(used.undo, { adminId: 7, store })).action, 'matter_undo_used');
+    assert.strictEqual(back.length, 0, 'a matter with something in it stays');
+    const late = await c.runCommand({ action: 'create', title: 'Kech ish' }, { adminId: 7, store, now: 1000 });
+    assert.strictEqual((await c.undoCommand(late.undo, { adminId: 7, store, now: 1000 + c.CONFIRM_TTL_MS + 1 })).action, 'matter_undo_expired');
+  });
+
   await test('Telegram: a command is the ish_amal intent (no AI), a legal question is not; MATTERS=off turns it off; the bot confirms with buttons', () => {
     const agent = require('../src/agents/telegram-agent');
     assert.deepStrictEqual(agent.classifyDeterministicIntent('Yangi ish och: Pudratchi bilan nizo'), { intent: 'ish_amal', command: { action: 'create', title: 'Pudratchi bilan nizo' }, missing: [] });

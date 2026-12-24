@@ -14,9 +14,13 @@
  *   blocked  payments, deletion, sending to others (3.4): never run by voice;
  *            the card only offers to open the page where it is done by hand
  *
- * Rules (design §2): nothing runs by speaking alone - `parse` returns a
- * command with a token, and only `run(token)` acts (one use, 10 minutes, that
- * account; in memory, one Node process). Anchored, short phrases only
+ *   find     (voice agent PR 1) a chat or document by its name, or the search
+ *            window with the words - kind `open`; how the app looks - `context`
+ *
+ * Rules (design §2): `parse` only returns a command with a token, and only
+ * `run(token)` acts (one use, 10 minutes, that account; in memory, one Node
+ * process). Whether the page runs it at once or waits for [Bajarish] is the
+ * register's word (src/voice/actions.js, since 2026-12-24). Anchored, short phrases only
  * (<= 300 chars), in both Latin alphabets (read in the old one) and Russian;
  * a legal question is not a command. In the chat only a spoken text is read
  * as a command (`voice: true`); a typed one stays a question (§9 answer 3).
@@ -27,6 +31,7 @@ const matterCommands = require('../matters/commands');
 const MAX_LEN = 300;
 const TOKEN_TTL_MS = 10 * 60 * 1000;
 const pending = new Map(); // token -> { adminId, cmd, at }
+const done = new Map(); // token already run -> { adminId, held: codes, at }
 
 const norm = s => require('../../public/js/uz-alphabet').toOld(String(s || ''))
   .toLocaleLowerCase('uz')
@@ -76,7 +81,46 @@ const PAGES = [
     re: [new RegExp(`^tariflar(?:ni|ga)?${OPEN}$`, 'u'), /^тарифы$/u] },
   { action: 'adaptive', route: '/moslashish', label: { uz: 'Moslashish', ru: 'Адаптация' },
     re: [new RegExp(`^(?:moslashish|sozlamalar(?:im)?)(?:ni|ga)?${OPEN}$`, 'u'), /^(?:адаптация|настройки)$/u] },
+  // voice agent PR 1: the pages that had no phrase. app: in the app only (in the bot a link alone helps nobody)
+  { action: 'editor_docs', app: true, route: '/hujjatlarim?muharrir', label: { uz: 'Tahrirdagi hujjatlar', ru: 'Документы в редакторе' },
+    re: [new RegExp(`^tahrirdagi(?:lar|\\s+hujjatlar(?:im)?)(?:ni|ga)?${OPEN}$`, 'u'), /^(?:открой\s+)?документы\s+в\s+редакторе$/u] },
+  { action: 'results', app: true, route: '/hujjatlarim?natijalar', label: { uz: 'Natijalar', ru: 'Результаты' },
+    re: [new RegExp(`^(?:mening\\s+)?natijalar(?:im)?(?:ni|ga)?${OPEN}$`, 'u'), /^(?:открой\s+)?(?:мои\s+)?результаты$/u] },
+  { action: 'firm_kb', app: true, route: '/firma', label: { uz: 'Firma bazasi', ru: 'База фирмы' },
+    re: [new RegExp(`^firma(?:miz)?\\s+bazasi(?:ni|ga)?${OPEN}$`, 'u'), /^(?:открой\s+)?баз[ау]\s+фирмы$/u] },
+  { action: 'claim_agent', app: true, route: '/agent/dava', label: { uz: 'Da’vo arizasi agenti', ru: 'Агент искового заявления' },
+    re: [new RegExp(`^da'vo\\s+ariza(?:si)?\\s+agenti(?:ni|ga)?${OPEN}$`, 'u'), /^(?:открой\s+)?агент[а]?\s+иска$/u] },
+  { action: 'contract_review', app: true, route: '/shartnoma', label: { uz: 'Shartnomani to‘liq tekshirish', ru: 'Полная проверка договора' },
+    re: [/^shartnoma(?:ni)?\s+to'liq\s+tekshir(?:ing)?$/u, new RegExp(`^shartnoma(?:ni)?\\s+to'liq\\s+tekshir(?:ish|uv)(?:ni|ga)?${OPEN}$`, 'u'), /^(?:полная\s+проверка\s+договора|проверь\s+договор\s+полностью)$/u] },
+  { action: 'skills', app: true, route: '/konikmalar', label: { uz: 'Tayyor buyruqlar', ru: 'Готовые команды' },
+    re: [new RegExp(`^tayyor\\s+buyruqlar(?:im)?(?:ni|ga)?${OPEN}$`, 'u'), /^(?:открой\s+)?готовые\s+команды$/u] },
+  { action: 'tools', app: true, route: '/asboblar', label: { uz: 'Asboblar', ru: 'Инструменты' },
+    re: [new RegExp(`^asboblar(?:ni|ga)?${OPEN}$`, 'u'), /^(?:открой\s+)?инструменты$/u] },
+  { action: 'portal', app: true, route: '/portal', label: { uz: 'Yuristdagi ishlarim', ru: 'Мои дела у юриста' },
+    re: [new RegExp(`^yurist(?:im)?dagi\\s+ishlarim(?:ni|ga)?${OPEN}$`, 'u'), /^(?:открой\s+)?мои\s+дела\s+у\s+юриста$/u] },
+  { action: 'home', app: true, route: '/', label: { uz: 'Bosh sahifa', ru: 'Главная' },
+    re: [new RegExp(`^(?:bosh|asosiy)\\s+sahifa(?:ni|ga)?${OPEN}$`, 'u'), /^(?:открой\s+)?главн(?:ая|ую)(?:\s+страниц[ау])?$/u] },
 ];
+
+/**
+ * Voice agent PR 1: find by name (src/search/routes.js: names only, no AI).
+ * One match opens; several, or none, open the search window with the words.
+ */
+const OPEN_IT = "(?:och|oching|ochib\\s+ber|ko'rsat|ko'rsating|top|toping)";
+const FINDS = [
+  { action: 'find_chat', kinds: ['chat'], fallback: '/suhbatlar', label: { uz: 'Suhbat', ru: 'Чат' },
+    re: [new RegExp(`^(.{2,80}?)\\s+(?:haqidagi|to'g'risidagi|bo'yicha|nomli|degan)\\s+(?:suhbat|chat)(?:ni|ga)?\\s+${OPEN_IT}$`, 'u'),
+      new RegExp(`^(.{2,80}?)\\s+suhbati(?:ni|ga)?\\s+${OPEN_IT}$`, 'u'), /^(?:открой|найди)\s+чат\s+(?:про\s+|об?\s+)?(.{2,80})$/u] },
+  { action: 'find_editor', kinds: ['editor'], fallback: '/hujjatlarim?muharrir', label: { uz: 'Muharrirdagi hujjat', ru: 'Документ в редакторе' },
+    re: [/^(.{2,80}?)(?:sini|ni)?\s+muharrirda\s+(?:och|oching|ochib\s+ber)$/u, /^открой\s+в\s+редакторе\s+(.{2,80})$/u] },
+  { action: 'find_doc', kinds: ['doc', 'editor'], fallback: '/hujjatlarim', label: { uz: 'Hujjat', ru: 'Документ' },
+    re: [new RegExp(`^(.{2,80}?)\\s+(?:haqidagi|nomli|degan)\\s+hujjat(?:ni|ga)?\\s+${OPEN_IT}$`, 'u'),
+      new RegExp(`^(.{2,80}?)\\s+hujjati(?:ni|ga)?\\s+${OPEN_IT}$`, 'u'), /^(?:открой|найди)\s+документ\s+(.{2,80})$/u] },
+  { action: 'find', kinds: null, fallback: '/', label: { uz: 'Qidirish', ru: 'Поиск' },
+    re: [/^(.{2,80}?)\s+deb\s+(?:qidir|qidiring|izla|izlang)$/u, /^(?:qidir|izla)\s*[:,]\s*(.{2,80})$/u, /^(?:найди|поиск)\s*[:,]\s*(.{2,80})$/u] },
+];
+// "shu hujjatni muharrirda och", "javobni ...": what is on the screen, not a name
+const NOT_A_NAME = /^(?:shu|bu|ushbu|hozirgi|oxirgi|yangi|natija|javob|hujjat|shartnoma|этот|это|последний|новый)(?:\s|$)/u;
 
 /** 3.3 (V4): actions on the open chat - only in the chat, only spoken. */
 const CONTEXT = [
@@ -91,6 +135,14 @@ const CONTEXT = [
       /^(?:прикрепи|добавь|сохрани)\s+(?:этот\s+)?чат\s+(?:к\s+делу|в\s+дело)(?:\s+(.{2,120}))?$/u] },
   { action: 'analyze_doc', label: { uz: 'Shu hujjatni tahlil qilish', ru: 'Анализ этого документа' },
     re: [/^shu\s+hujjat(?:ni)?\s+(?:tahlil\s+qil|tahlil\s+qiling|tahlil\s+qilib\s+ber|tekshir|tekshiring)$/u, /^(?:проанализируй|проверь)\s+этот\s+документ$/u] },
+];
+
+/** Voice agent PR 1: how the app looks - done by the page (J.voiceUi), wherever it was said in the app. */
+const UI = [
+  { action: 'theme_dark', label: { uz: 'Tungi ko‘rinish', ru: 'Тёмная тема' },
+    re: [/^(?:tungi|qorong'i|qora)\s+(?:rejim|ko'rinish)(?:ni|ga)?(?:\s+(?:yoq|yoqing|o't|o'tkaz|qo'y))?$/u, /^(?:включи\s+)?(?:т[её]мн(?:ая|ую)\s+тем[ау]|ночной\s+режим)$/u] },
+  { action: 'theme_light', label: { uz: 'Yorug‘ ko‘rinish', ru: 'Светлая тема' },
+    re: [/^(?:kunduzgi|yorug'|oq)\s+(?:rejim|ko'rinish)(?:ni|ga)?(?:\s+(?:yoq|yoqing|o't|o'tkaz|qo'y))?$/u, /^tungi\s+rejim(?:ni)?\s+o'chir(?:ing)?$/u, /^(?:включи\s+)?(?:светл(?:ая|ую)\s+тем[ау]|дневной\s+режим)$/u] },
 ];
 
 /** 3.4: never by voice - the card offers the page where it is done by hand. */
@@ -128,7 +180,13 @@ function parse(text, { place = 'chat', voice = false } = {}) {
   if (place === 'chat' && !voice) return null;
   const t = norm(raw), L = lang(raw);
   for (const p of PAGES) {
-    if (p.re.some(re => re.test(t))) return { kind: 'open', action: p.action, route: p.route || null, href: p.href || null, label: TEXTS[L].open(p.label[L] || p.label.uz), lang: L };
+    if (p.app && place === 'telegram') continue;
+    if (p.re.some(re => re.test(t))) return { kind: 'open', action: p.action, route: p.route || null, href: p.href || null, label: TEXTS[L].open(p.label[L] || p.label.uz), name: p.label[L] || p.label.uz, lang: L };
+  }
+  if (place !== 'telegram') {
+    for (const u of UI) {
+      if (u.re.some(re => re.test(t))) return { kind: 'context', action: u.action, label: u.label[L] || u.label.uz, name: u.label[L] || u.label.uz, lang: L };
+    }
   }
   if (place === 'chat') {
     for (const c of CONTEXT) {
@@ -145,8 +203,37 @@ function parse(text, { place = 'chat', voice = false } = {}) {
     if (b.re.some(re => re.test(t))) return { kind: 'blocked', action: b.action, route: b.route || null, href: b.href || null, label: TEXTS[L].blocked, lang: L };
   }
   const m = matterCommands.parseCommand(raw);
-  if (m) return { kind: 'matter', action: m.action, args: m, label: matterLabel(m, L), lang: L };
+  if (m) return { kind: 'matter', action: m.action, args: m, label: matterLabel(m, L), name: m.title || m.matter || '', lang: L };
+  if (place !== 'telegram') {
+    for (const f of FINDS) {
+      for (const re of f.re) {
+        const x = re.exec(t);
+        const q = x && x[1].trim();
+        if (!q || q.length < 2 || NOT_A_NAME.test(q)) continue;
+        return { kind: 'open', action: f.action, q, kinds: f.kinds, route: f.fallback, href: null, label: `${f.label[L] || f.label.uz}: «${q}»`, name: q, lang: L };
+      }
+    }
+  }
   return null;
+}
+
+/**
+ * A name among the account's own things: { item } when exactly one fits,
+ * else { find, many }: the words for the search window. Said words carry
+ * endings the titles do not ("pudratchining"), so a miss is tried once more
+ * by the words' beginnings.
+ */
+async function findByName(cmd, { adminId, db, search = null }) {
+  if (String(process.env.SEARCH || '').toLowerCase() === 'off' || !(db || search)) return { route: cmd.route };
+  const look = search || require('../search/routes').createSearch({ db }).search;
+  const stem = cmd.q.split(' ').map(w => (w.length > 6 ? w.slice(0, 5) : w)).join(' ');
+  for (const q of [...new Set([cmd.q, stem])]) {
+    const all = (await look(adminId, q)).items;
+    const items = cmd.kinds ? all.filter(x => cmd.kinds.includes(x.kind)) : all;
+    if (items.length === 1) return { item: { kind: items[0].kind, id: items[0].id, title: items[0].title, meta: items[0].meta || null } };
+    if (items.length) return { find: q, many: items.length };
+  }
+  return { find: cmd.q, many: 0 };
 }
 
 function matterLabel(m, L) {
@@ -163,7 +250,16 @@ function matterLabel(m, L) {
 }
 
 function sweep(now = Date.now()) {
-  for (const [k, v] of pending) if (now - v.at > TOKEN_TTL_MS) pending.delete(k);
+  for (const m of [pending, done]) for (const [k, v] of m) if (now - v.at > TOKEN_TTL_MS) m.delete(k);
+}
+
+/** The codes of a command already run by this account, once (it was taken back, or was a question after all). */
+function takeDone(token, adminId, now = Date.now()) {
+  sweep(now);
+  const d = done.get(String(token || ''));
+  if (!d || d.adminId !== Number(adminId)) return null;
+  done.delete(String(token));
+  return d.held;
 }
 
 /** A parsed command kept for this account until it is run (or 10 minutes pass). */
@@ -192,12 +288,15 @@ function drop(token, adminId) {
  * only; matter: src/matters/commands.js as a spoken command (its writes are
  * shown as heard and wait for their own confirmation).
  */
-async function run(token, { adminId, store = null, db = null, lastMatterId = null, context = null, now = Date.now() } = {}) {
+async function run(token, { adminId, store = null, db = null, search = null, lastMatterId = null, context = null, now = Date.now() } = {}) {
   sweep(now);
   const p = pending.get(String(token || ''));
   if (!p || p.adminId !== Number(adminId)) return { ok: false, status: 410, error: 'gone', message: TEXTS.uz.gone };
   pending.delete(String(token));
+  // kept as codes for 10 minutes more: "Orqaga" and "Savol sifatida yuborish" after a run are counted too
+  done.set(String(token), { adminId: p.adminId, held: { kind: p.cmd.kind, action: p.cmd.action, lang: p.cmd.lang, place: p.place, via: p.via }, at: now });
   const { cmd } = p;
+  if (cmd.kind === 'open' && cmd.q) return { ok: true, kind: 'open', action: cmd.action, route: null, href: null, ...(await findByName(cmd, { adminId, db, search })) };
   if (cmd.kind === 'open' || cmd.kind === 'blocked') {
     let route = cmd.route;
     if (cmd.action === 'last_chat' && db) {
@@ -227,4 +326,4 @@ async function run(token, { adminId, store = null, db = null, lastMatterId = nul
   return { ok: false, status: 400, error: 'unknown' };
 }
 
-module.exports = { PAGES, CONTEXT, BLOCKED, MAX_LEN, TOKEN_TTL_MS, parse, issue, peek, drop, run, norm, appPath, _pending: pending };
+module.exports = { PAGES, FINDS, UI, CONTEXT, BLOCKED, MAX_LEN, TOKEN_TTL_MS, parse, issue, peek, drop, takeDone, run, norm, appPath, _pending: pending };

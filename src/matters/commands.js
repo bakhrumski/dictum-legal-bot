@@ -37,6 +37,7 @@
 const MAX_LEN = 300;
 const CONFIRM_TTL_MS = 10 * 60 * 1000;
 const pending = new Map(); // token -> { adminId, action, matterId, title, text?, alt?, at }
+const undos = new Map(); // token -> { adminId, action, matterId, itemId?, title, at }: what "Qaytarish" takes back
 
 const norm = s => String(s || '').toLocaleLowerCase('uz')
   .replace(/[ʻʼ‘’`´]/gu, "'")
@@ -61,7 +62,7 @@ const PATTERNS = [
   { action: 'close', re: /^(?:bu\s+|shu\s+|oxirgi\s+)?ishni\s+(?:yop|yoping|tugat|tugating)$/u, map: () => ({ matter: null }) },
   { action: 'close', re: new RegExp(`^${NAME}\\s+ishini\\s+(?:yop|yoping|yopish|tugat|tugating)$`, 'u'), map: m => ({ matter: m[1] }) },
   { action: 'close', re: new RegExp(`^(?:закрой|заверши)\\s+дело\\s+${NAME}$`, 'u'), map: m => ({ matter: m[1] }) },
-  { action: 'show', re: new RegExp(`^${NAME}\\s+ishi(?:ni)?\\s+(?:ko'rsat|ko'rsating|holati|nima\\s+bo'ldi|qanday)$`, 'u'), map: m => ({ matter: m[1] }) },
+  { action: 'show', re: new RegExp(`^${NAME}\\s+ishi(?:ni)?\\s+(?:ko'rsat|ko'rsating|och|oching|ochib\\s+ber|holati|nima\\s+bo'ldi|qanday)$`, 'u'), map: m => ({ matter: m[1] }) },
   { action: 'show', re: new RegExp(`^(?:покажи|открой)\\s+дело\\s+${NAME}$`, 'u'), map: m => ({ matter: m[1] }) },
 ];
 
@@ -128,6 +129,9 @@ function T(lang) {
     expired: ru ? 'Подтверждение устарело. Повторите команду.' : 'Tasdiq muddati o\'tdi. Buyruqni qayta ayting.',
     heardCreate: ru ? '🎙 Я услышал: новое дело «{t}». Верно? Если нет — напишите правильное название.' : "🎙 Shunday eshitdim: yangi ish «{t}». To'g'rimi? Noto'g'ri bo'lsa, to'g'ri nomini yozib yuboring.",
     heardNote: ru ? '🎙 Я услышал заметку для дела «{t}»: «{n}». Верно? Если нет — напишите правильный текст.' : "🎙 «{t}» ishiga yozuv shunday eshitildi: «{n}». To'g'rimi? Noto'g'ri bo'lsa, to'g'ri matnni yozib yuboring.",
+    undone: ru ? '↩️ Отменено: «{t}».' : '↩️ Qaytarildi: «{t}».',
+    undoExpired: ru ? 'Отменить уже нельзя — прошло 10 минут или действие уже отменено.' : "Endi qaytarib bo'lmaydi: 10 daqiqa o'tdi yoki allaqachon qaytarilgan.",
+    undoUsed: ru ? 'В дело «{t}» уже что-то добавлено, поэтому оно не удалено.' : "«{t}» ishiga allaqachon narsa qo'shilgan, shuning uchun u o'chirilmadi.",
     maybe: ru ? 'Возможно, вы сказали: {l}.' : 'Balki shunday demoqchi edingiz: {l}.',
     items: ru ? 'элементов' : 'ta element',
     status: { open: ru ? 'открыто' : 'ochiq', closed: ru ? 'закрыто' : 'yopilgan' },
@@ -161,7 +165,7 @@ async function runCommand(cmd, { adminId, store, lang = 'uz', lastId = null, now
       if (!cmd.title) return { action: 'matter_needs_title', needsTitle: true, reply: t.askTitle };
       if (voice) return heard({ adminId, action: 'create', title: cmd.title, now, t, suggest: suggest ? await suggest(cmd.title) : [] });
       const m = await store.create(adminId, { title: cmd.title });
-      return { action: 'matter_created', matterId: m.id, reply: fill(t.created, { t: m.title }) };
+      return { action: 'matter_created', matterId: m.id, reply: fill(t.created, { t: m.title }), undo: keepUndo({ adminId, action: 'create', matterId: m.id, title: m.title, now }) };
     }
     case 'note': {
       const r = resolveMatter(cmd.matter, all, { lastId });
@@ -170,7 +174,7 @@ async function runCommand(cmd, { adminId, store, lang = 'uz', lastId = null, now
       if (voice) return heard({ adminId, action: 'note', matterId: r.matter.id, title: r.matter.title, text: cmd.text, now, t, suggest: suggest ? await suggest(cmd.text) : [] });
       const item = await store.addItem(r.matter.id, adminId, { kind: 'note', note: cmd.text });
       if (!item) return { action: 'matter_not_found', reply: fill(t.notFound, { n: r.matter.title, l: names(all) }) };
-      return { action: 'matter_noted', matterId: r.matter.id, reply: fill(t.noted, { t: r.matter.title }) };
+      return { action: 'matter_noted', matterId: r.matter.id, reply: fill(t.noted, { t: r.matter.title }), undo: keepUndo({ adminId, action: 'note', matterId: r.matter.id, itemId: item.id, title: r.matter.title, now }) };
     }
     case 'show': {
       const r = resolveMatter(cmd.matter, all, { lastId });
@@ -178,7 +182,7 @@ async function runCommand(cmd, { adminId, store, lang = 'uz', lastId = null, now
       if (r.many) return { action: 'matter_ambiguous', reply: fill(t.many, { n: cmd.matter, l: names(r.many) }), matters: r.many.map(m => ({ id: m.id, title: m.title })) };
       const m = await store.get(r.matter.id, adminId);
       const notes = m.items.filter(i => i.kind === 'note').slice(0, 3).map(i => `• ${String(i.note).slice(0, 200)}`);
-      return { action: 'matter_shown', matterId: m.id, reply: [`📁 ${m.title} — ${t.status[m.status] || m.status}, ${m.items.length} ${t.items}`, m.summary ? m.summary.slice(0, 300) : '', notes.length ? `${t.notes}\n${notes.join('\n')}` : ''].filter(Boolean).join('\n') };
+      return { action: 'matter_shown', matterId: m.id, title: m.title, reply: [`📁 ${m.title} — ${t.status[m.status] || m.status}, ${m.items.length} ${t.items}`, m.summary ? m.summary.slice(0, 300) : '', notes.length ? `${t.notes}\n${notes.join('\n')}` : ''].filter(Boolean).join('\n') };
     }
     case 'close':
     case 'reopen': {
@@ -207,18 +211,48 @@ function heard({ adminId, action, matterId = null, title, text = null, now, t, s
   pending.set(token, { adminId: Number(adminId), action, matterId, title, text, alt: alt && alt !== said ? alt : null, sugg, at: now });
   const reply = (action === 'create' ? fill(t.heardCreate, { t: title }) : fill(t.heardNote, { t: title, n: text }))
     + (alt && alt !== said ? `\n${fill(t.maybe, { l: sugg.map(x => `«${x.to}» (${x.from})`).join(', ') })}` : '');
-  return { action: 'matter_confirm', matterId, confirm: { token, action, title, alt: alt && alt !== said ? alt : null }, reply };
+  return { action: 'matter_confirm', matterId, confirm: { token, action, title, text, alt: alt && alt !== said ? alt : null }, reply };
 }
 
 /** Carry out a held create / note with this name or text. */
-async function doWrite(p, value, { adminId, store, t }) {
+async function doWrite(p, value, { adminId, store, t, now = Date.now() }) {
   if (p.action === 'create') {
     const m = await store.create(adminId, { title: value });
-    return { action: 'matter_created', matterId: m.id, reply: fill(t.created, { t: m.title }) };
+    return { action: 'matter_created', matterId: m.id, reply: fill(t.created, { t: m.title }), undo: keepUndo({ adminId, action: 'create', matterId: m.id, title: m.title, now }) };
   }
   const item = await store.addItem(p.matterId, adminId, { kind: 'note', note: value });
   if (!item) return { action: 'matter_not_found', reply: t.expired };
-  return { action: 'matter_noted', matterId: p.matterId, reply: fill(t.noted, { t: p.title }) };
+  return { action: 'matter_noted', matterId: p.matterId, reply: fill(t.noted, { t: p.title }), undo: keepUndo({ adminId, action: 'note', matterId: p.matterId, itemId: item.id, title: p.title, now }) };
+}
+
+/** A write kept so that it can be taken back: 10 minutes, that account, once. */
+function keepUndo({ adminId, action, matterId, itemId = null, title, now = Date.now() }) {
+  sweep(now);
+  const token = require('crypto').randomBytes(9).toString('base64url');
+  undos.set(token, { adminId: Number(adminId), action, matterId, itemId, title, at: now });
+  return token;
+}
+
+/**
+ * "Qaytarish" (voice agent PR 1): takes back the write behind the token -
+ * the note is removed, a closed matter is open again and the other way round,
+ * and a matter opened a moment ago goes away only while it is still empty.
+ */
+async function undoCommand(token, { adminId, store, lang = 'uz', now = Date.now() } = {}) {
+  const t = T(lang);
+  sweep(now);
+  const u = undos.get(String(token || ''));
+  if (!u || u.adminId !== Number(adminId)) return { action: 'matter_undo_expired', reply: t.undoExpired };
+  undos.delete(String(token));
+  let ok = false;
+  if (u.action === 'create') {
+    const m = await store.get(u.matterId, adminId);
+    if (m && (m.items || []).length) return { action: 'matter_undo_used', matterId: u.matterId, reply: fill(t.undoUsed, { t: m.title }) };
+    ok = !!m && await store.remove(u.matterId, adminId);
+    if (ok) return { action: 'matter_undone', matterId: null, reply: fill(t.undone, { t: u.title }) };
+  } else if (u.action === 'note') ok = await store.removeItem(u.matterId, u.itemId, adminId);
+  else ok = !!(await store.update(u.matterId, adminId, { status: u.action === 'close' ? 'open' : 'closed' }));
+  return ok ? { action: 'matter_undone', matterId: u.matterId, reply: fill(t.undone, { t: u.title }) } : { action: 'matter_undo_expired', reply: t.undoExpired };
 }
 
 /** A typed correction of a held spoken create / note: the typed words are used as written. */
@@ -230,12 +264,12 @@ async function correctPending(token, value, { adminId, store, lang = 'uz', now =
   const v = tidy(value);
   if (v.length < 2 || v.length > (p.action === 'create' ? 160 : MAX_LEN)) return null;
   pending.delete(String(token));
-  const out = await doWrite(p, v, { adminId, store, t });
+  const out = await doWrite(p, v, { adminId, store, t, now });
   return { ...out, learn: { pairs: require('../voice/glossary').learnPairs(p.action === 'create' ? p.title : p.text, v), keep: [] } };
 }
 
 function sweep(now = Date.now()) {
-  for (const [k, v] of pending) if (now - v.at > CONFIRM_TTL_MS) pending.delete(k);
+  for (const m of [pending, undos]) for (const [k, v] of m) if (now - v.at > CONFIRM_TTL_MS) m.delete(k);
 }
 
 /** A confirmation: the pending close / reopen (or spoken create / note) of this account, once; `alt` takes the glossary's suggestion. */
@@ -247,14 +281,15 @@ async function confirmCommand(token, { adminId, store, lang = 'uz', now = Date.n
   pending.delete(String(token));
   if (p.action === 'create' || p.action === 'note') {
     const heardValue = p.action === 'create' ? p.title : p.text;
-    const out = await doWrite(p, alt && p.alt ? p.alt : heardValue, { adminId, store, t });
+    const out = await doWrite(p, alt && p.alt ? p.alt : heardValue, { adminId, store, t, now });
     // picked the suggestion: learn it; kept the heard words: do not suggest them again
     const sugg = p.sugg || [];
     return { ...out, learn: alt && p.alt ? { pairs: sugg.map(x => ({ from: x.from, to: x.to })), keep: [] } : { pairs: [], keep: sugg.map(x => x.from) } };
   }
   const m = await store.update(p.matterId, adminId, { status: p.action === 'close' ? 'closed' : 'open' });
   if (!m) return { action: 'matter_not_found', reply: t.expired };
-  return { action: p.action === 'close' ? 'matter_closed' : 'matter_reopened', matterId: m.id, reply: fill(p.action === 'close' ? t.closed : t.reopened, { t: m.title }) };
+  return { action: p.action === 'close' ? 'matter_closed' : 'matter_reopened', matterId: m.id, reply: fill(p.action === 'close' ? t.closed : t.reopened, { t: m.title }),
+    undo: keepUndo({ adminId, action: p.action, matterId: m.id, title: m.title, now }) };
 }
 
 /** Drop a confirmation (the person said no). */
@@ -270,4 +305,4 @@ function pendingWrite(token, adminId, now = Date.now()) {
   return !!(p && p.adminId === Number(adminId) && (p.action === 'create' || p.action === 'note'));
 }
 
-module.exports = { parseCommand, resolveMatter, runCommand, confirmCommand, correctPending, pendingWrite, cancelConfirm, texts: T, MAX_LEN, CONFIRM_TTL_MS };
+module.exports = { parseCommand, resolveMatter, runCommand, confirmCommand, undoCommand, correctPending, pendingWrite, cancelConfirm, texts: T, MAX_LEN, CONFIRM_TTL_MS };
