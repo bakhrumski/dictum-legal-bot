@@ -117,9 +117,25 @@
       body.innerHTML = (list.length > 1 ? '<div class="field" style="max-width:360px"><label>' + esc(s('ws')) + '</label><select class="inp kb-ws">' + list.map(function (w) { return '<option value="' + esc(w.id) + '"' + (w.id === cur.id ? ' selected' : '') + '>' + esc(w.name) + '</option>'; }).join('') + '</select></div>' : '') +
         '<div class="tabs"><button type="button" data-tab="find"' + (tab === 'find' ? ' class="on"' : '') + '>' + esc(s('tabFind')) + '</button><button type="button" data-tab="docs"' + (tab === 'docs' ? ' class="on"' : '') + '>' + esc(s('tabDocs')) + '</button></div>' +
         '<div class="kb-tab"></div>';
-      var sel = $('.kb-ws', body); if (sel) sel.onchange = function () { cur = list.filter(function (w) { return w.id === sel.value; })[0]; keepWs(cur.id); draw(); };
-      $$('[data-tab]', body).forEach(function (b) { b.onclick = function () { tab = b.dataset.tab; draw(); }; });
-      if (tab === 'find') find(); else docs();
+      // a tab or another base changes only the part under the tabs (the owner, 2026-12-24): the select and the
+      // tabs stay, and the part keeps its height until the new content is in, so nothing below jumps
+      var sel = $('.kb-ws', body); if (sel) sel.onchange = function () { cur = list.filter(function (w) { return w.id === sel.value; })[0]; keepWs(cur.id); content(); };
+      $$('[data-tab]', body).forEach(function (b) {
+        b.onclick = function () {
+          if (b.dataset.tab === tab) return;
+          tab = b.dataset.tab;
+          $$('[data-tab]', body).forEach(function (x) { x.classList.toggle('on', x === b); });
+          content();
+        };
+      });
+      content();
+    }
+    var gen = 0;
+    function content() {
+      var box = $('.kb-tab', body), g = ++gen;
+      box.style.minHeight = box.offsetHeight ? box.offsetHeight + 'px' : '';
+      setTimeout(function () { if (g === gen) box.style.minHeight = ''; }, 1200);
+      if (tab === 'find') find(); else docs(g);
     }
     function find() {
       var box = $('.kb-tab', body);
@@ -130,10 +146,12 @@
       if (lastQ) search($('.kb-res', box), cur.id, lastQ, null);
       inp.focus();
     }
-    async function docs() {
+    async function docs(g) {
       var box = $('.kb-tab', body), canWrite = cur.role !== 'viewer';
+      if (g === undefined) g = gen;
       box.innerHTML = '<div class="skel"></div>';
       var r = await J.api(base(cur.id));
+      if (g !== gen) return; // another tab or base is showing by now
       if (!r.ok) { box.innerHTML = '<div class="empty-state">' + esc(J.errMsg(r.data)) + '</div>'; return; }
       var ds = r.data.documents || [];
       // "encrypted" only when the server says the texts are sealed

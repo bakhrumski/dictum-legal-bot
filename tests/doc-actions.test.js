@@ -64,7 +64,7 @@ test('drop anywhere: the home page into the editor (F1), its question box keeps 
   assert.ok(views.includes("if (r.error === 'scanned' || (r.error === 'type' && /^image\\//.test(files[0].type || ''))) { showAsk(root, composer); composer.addFiles(files);"), 'a scan is read through the question box, where its price is shown');
   assert.ok(read('public', 'app', 'editor.js').includes("J.editorImportFile = async function (file) {"));
   const lib = read('public', 'app', 'library.js');
-  assert.ok(lib.includes('if (J.bindDocDrop) J.bindDocDrop(v,'));
+  assert.ok(lib.includes("if (J.bindDocDrop) J.bindDocDrop($('.lib-up', pane),"));
   assert.ok(lib.includes('J.docActionsModal(asFile(d))'));
   assert.ok(da.includes('var f = await J.readFile(file, J.scanConfirm);'), 'a scan still shows its OCR price first');
 });
