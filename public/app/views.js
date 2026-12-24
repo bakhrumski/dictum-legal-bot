@@ -33,7 +33,7 @@
   function doorHtml() {
     return '<div class="door door-hero"><span class="door-ic">' + J.icon('up') + '</span><b class="door-tt">' + esc(hd('t')) + '</b><small class="door-sub">' + esc(hd('sub')) + '</small>' +
       '<button type="button" class="pill" data-a="door-up">' + esc(hd('up')) + '</button></div><input type="file" data-f="door-file" accept=".docx,.pdf,.txt" hidden>' +
-      '<div class="door-links"><button type="button" class="link" data-a="door-new">+ ' + esc(hd('blank')) + '</button><button type="button" class="link" data-a="door-ask">' + esc(hd('askLink')) + '</button></div>' +
+      '<div class="door-links"><button type="button" class="link" data-a="door-new">+ ' + esc(hd('blank')) + '</button><button type="button" class="link keep" data-a="door-ask">' + esc(hd('askLink')) + '</button></div>' +
       '<p class="hint door-note">' + esc(hd('note')) + '</p>';
   }
   J.homeShowAsk = function () { var root = $('.home'); if (root) showAsk(root, J.homeComposer); };

@@ -7,7 +7,7 @@
 
   var S = {
     uz: {
-      title: 'Moslashish', lead: 'JuristAI siz ko‘p ishlatgan sohalar, aktlar va xizmatlarni eslab qoladi, shunda javoblar va sahifalar sizga moslashadi. Savol, javob va hujjat matni saqlanmaydi — faqat qisqa kodlar.',
+      title: 'Moslashish', lead: 'Ko‘p ishlatganlaringiz eslab qolinadi. Savol va hujjat matni saqlanmaydi.',
       on: 'Moslashish yoqiq', off: 'Moslashish to‘xtatilgan', pause: 'To‘xtatish', resume: 'Yoqish', pausedNote: 'To‘xtatilgan: yangi signal yozilmaydi va profil ishlatilmaydi.',
       know: 'JuristAI siz haqingizda nima biladi', areas: 'Ko‘p so‘raydigan sohalaringiz', acts: 'Ko‘p keltirilgan aktlar', none: 'Hali yetarli ma’lumot yo‘q.',
       script: 'Yozuv', latn: 'Lotin', cyrl: 'Kirill', alpha: 'Lotin alifbosi', alphaNew: 'Yangi: Ö ö, Ğ ğ, Ş ş, Ç ç', alphaOld: 'Eski: Oʻ oʻ, Gʻ gʻ, Sh sh, Ch ch', auto: 'Avtomatik', services: 'Ko‘p ishlatadigan xizmatlar', hide: 'Olib tashlash', hidden: 'Olib tashlangan', restore: 'Qaytarish',
@@ -23,7 +23,7 @@
       roles: { xaridor: 'Xaridor', sotuvchi: 'Sotuvchi', ijarachi: 'Ijarachi', ijaraga_beruvchi: 'Ijaraga beruvchi', ish_beruvchi: 'Ish beruvchi', xodim: 'Xodim', pudratchi: 'Pudratchi', buyurtmachi: 'Buyurtmachi', qarz_beruvchi: 'Qarz beruvchi', qarz_oluvchi: 'Qarz oluvchi', tadbirkor: 'Tadbirkor', jismoniy_shaxs: 'Jismoniy shaxs', boshqa: 'Boshqa' }
     },
     ru: {
-      title: 'Адаптация', lead: 'JuristAI запоминает области права, акты и сервисы, которыми вы пользуетесь чаще, чтобы ответы и страницы подстраивались под вас. Тексты вопросов, ответов и документов не сохраняются — только короткие коды.',
+      title: 'Адаптация', lead: 'Запоминаем, чем вы пользуетесь чаще. Тексты вопросов и документов не хранятся.',
       on: 'Адаптация включена', off: 'Адаптация остановлена', pause: 'Остановить', resume: 'Включить', pausedNote: 'Остановлено: новые сигналы не записываются, профиль не используется.',
       know: 'Что JuristAI знает о вас', areas: 'Частые области', acts: 'Часто цитируемые акты', none: 'Пока недостаточно данных.',
       script: 'Письмо', latn: 'Латиница', cyrl: 'Кириллица', alpha: 'Узбекская латиница', alphaNew: 'Новая: Ö ö, Ğ ğ, Ş ş, Ç ç', alphaOld: 'Старая: Oʻ oʻ, Gʻ gʻ, Sh sh, Ch ch', auto: 'Автоматически', services: 'Частые сервисы', hide: 'Убрать', hidden: 'Убрано', restore: 'Вернуть',

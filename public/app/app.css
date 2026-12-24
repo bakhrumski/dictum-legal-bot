@@ -1373,3 +1373,9 @@ html[lang=ru] .ed-doc hr[data-page-break]::after{content:"Разрыв стра�
 /* "Davom ettirish" for the person's field: the way to every chat under the list (find.js, role-topics.js) */
 .fd-more-r{padding:8px 4px 0;font-size:13px}
 .fd-more{color:var(--cta);text-decoration:none}.fd-more:hover{text-decoration:underline}
+
+/* Elements stay where they are when a button hides one of them (the owner, 2026-12-24): a hidden .keep element
+   keeps its place, unseen and not clickable, so its neighbours never move into it */
+.keep[hidden]{display:inline-flex!important;visibility:hidden;pointer-events:none}
+/* "Saqlanmoqda…" / "Saqlandi" change on every keystroke: the status keeps one width, the things after it stay put */
+.ed-st{min-width:8em}

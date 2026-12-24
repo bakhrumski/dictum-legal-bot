@@ -8,8 +8,8 @@
   var J = G.JAI, $ = J.$, $$ = J.$$, esc = J.esc;
   var BUNDLE = '/vendor/editor/editor-3.31.4.js?b=6'; // b=2: D2 comment mark, b=3: D3 live co-editing, b=4: U5a Word set 1, b=5: S3 preview, b=6: S4 page view
   var S = {
-    uz: { pn: { title: 'Yordamchi', back: 'Panel', ph: 'Hujjat haqida so‘rang', send: 'Yuborish', hint: 'Har savol — 1 savol. Matndan joy belgilasangiz, savol o‘sha joy haqida bo‘ladi.',
-        acts: 'Amallar', hist: 'Tarix', allVer: 'Barcha versiyalar', saveNow: 'Hozir saqlash', noHist: 'Hali versiya yo‘q. Har 10 daqiqada va AI tuzatishidan oldin o‘zi saqlanadi.',
+    uz: { pn: { title: 'Yordamchi', back: 'Panel', ph: 'Hujjat haqida so‘rang', send: 'Yuborish', hint: '1 savol birligi. Matndan joy belgilasangiz, o‘sha joy haqida so‘raladi.',
+        acts: 'Amallar', hist: 'Tarix', allVer: 'Barcha versiyalar', saveNow: 'Hozir saqlash', noHist: 'Hali versiya yo‘q.',
         a: { check: ['Tekshirish', 'Bo‘sh joy, raqamlash, summa raqam va so‘zda', 'Bepul'], spell: ['Imloni tuzatish', 'Imlo va ikki alifbo aralashuvi, taklif sifatida', 'Narxi oldin ko‘rsatiladi'],
           legal: ['Xavflarni topish', 'Xavfli va yetishmayotgan bandlar, lex.uz normasi bilan', 'Narxi oldin ko‘rsatiladi'], kb: ['Firma bandlari', 'Tayyor bandni kursor turgan joyga qo‘yish', 'Bepul'] } },
       title: 'Muharrir', docs: 'Muharrirdagi hujjatlar', none: 'Hali hujjat yo‘q. Bo‘sh hujjat oching yoki Word / PDF faylni yuklang.',
@@ -40,8 +40,8 @@
         invTitle: 'Hujjatga taklif', invText: '{o} sizni «{t}» hujjatiga taklif qildi: {r}.', join: 'Qo‘shilish', open: 'Hujjatni ochish', gone: 'Havola eskirgan yoki bekor qilingan.',
         shared: '{o} ulashgan', live: 'Jonli', offline: 'Jonli aloqa ulanmadi — hujjat faqat shu oynada saqlanadi.', reload: 'Hujjat yangilandi — qayta ochilmoqda',
         removed: 'Sizning bu hujjatga kirishingiz o‘zgardi.', readonly: { commenter: 'Siz bu hujjatga faqat izoh qoldira olasiz.', viewer: 'Siz bu hujjatni faqat o‘qiy olasiz.', editor: 'Jonli aloqa yo‘q — tahrir to‘xtatildi.' }, waiting: 'Hujjat tahrirlovchi ochguncha saqlangan ko‘rinishi ko‘rsatilmoqda.' } },
-    ru: { pn: { title: 'Помощник', back: 'Панель', ph: 'Спросите о документе', send: 'Отправить', hint: 'Каждый вопрос — 1 вопрос. Выделите место в тексте — вопрос будет о нём.',
-        acts: 'Действия', hist: 'История', allVer: 'Все версии', saveNow: 'Сохранить сейчас', noHist: 'Версий пока нет. Сохраняются сами каждые 10 минут и перед правкой ИИ.',
+    ru: { pn: { title: 'Помощник', back: 'Панель', ph: 'Спросите о документе', send: 'Отправить', hint: '1 единица вопроса. Выделите место — вопрос будет о нём.',
+        acts: 'Действия', hist: 'История', allVer: 'Все версии', saveNow: 'Сохранить сейчас', noHist: 'Версий пока нет.',
         a: { check: ['Проверить', 'Пробелы, нумерация, сумма цифрами и прописью', 'Бесплатно'], spell: ['Исправить орфографию', 'Орфография и смешение алфавитов, как предложения', 'Цена видна заранее'],
           legal: ['Найти риски', 'Рискованные и недостающие пункты, с нормой lex.uz', 'Цена видна заранее'], kb: ['Пункты фирмы', 'Вставить готовый пункт на место курсора', 'Бесплатно'] } },
       title: 'Редактор', docs: 'Документы в редакторе', none: 'Документов пока нет. Создайте пустой или откройте файл Word / PDF.',
@@ -167,7 +167,7 @@
       '<input class="ed-title" maxlength="200" aria-label="' + esc(s('title')) + '"><span class="ed-st muted"></span><span class="ed-conf" hidden>' + J.icon('lock') + '<span></span></span><span class="ed-ppl"></span><span class="ed-sp"></span>' +
       '<button class="pill sm ghost" type="button" data-a="share">' + J.icon('team') + '<span class="ed-shn">' + esc(s('sh').share) + '</span></button>' +
       // F1b: the panels' own buttons moved into the right panel's tab strip; this one brings the panel back when it is closed
-      '<button class="pill sm ghost" type="button" data-a="dock" hidden>' + J.icon('check') + '<span class="ed-dockn">' + esc(J.editorCheckLabel ? J.editorCheckLabel() : s('cm').title) + '</span></button>' +
+      '<button class="pill sm ghost" type="button" data-a="dock" aria-pressed="false">' + J.icon('check') + '<span class="ed-dockn">' + esc(J.editorCheckLabel ? J.editorCheckLabel() : s('cm').title) + '</span></button>' +
       '<button class="pill sm ghost" type="button" data-a="ver">' + esc(s('versions')) + '</button>' +
       '<div class="ed-dl"><button class="pill sm" type="button" data-a="dl">' + J.icon('up') + esc(s('download')) + '</button><div class="ed-menu" hidden><button type="button" data-a="docx">' + J.icon('word') + esc(s('word')) + '</button><button type="button" data-a="pdf">' + J.icon('doc') + esc(s('pdf')) + '</button><button type="button" data-a="del" class="ed-del">' + J.icon('trash') + esc(s('del')) + '</button></div></div></div>' +
       '<div class="ed-bar" role="toolbar"></div><div class="ed-banner" hidden></div>' +
@@ -574,7 +574,7 @@
       { k: 'kb', tab: 'kb', on: !!KB && canWrite }
     ].filter(function (a) { return a.on && hasTab(a.tab); });
     var dock = J.h('<div class="ed-dock" hidden><div class="ed-grab"></div><div class="ed-dtabs">' +
-      '<button type="button" class="pill sm ghost ed-dback" data-a="dock-home" hidden>' + J.icon('back') + esc(PN.back) + '</button>' +
+      '<button type="button" class="pill sm ghost ed-dback keep" data-a="dock-home" hidden>' + J.icon('back') + esc(PN.back) + '</button>' +
       '<b class="ed-dttl"></b>' +
       (hasTab('cm') ? '<button type="button" class="pill sm ghost ed-dmore" data-t="cm">' + J.icon('chat') + '<span class="ed-cmn">' + esc(s('cm').title) + '</span></button>' : '') +
       '<button type="button" class="ed-x" data-a="dock-x" aria-label="×">×</button></div><div class="ed-dbody">' +
@@ -604,7 +604,8 @@
       $$('[data-t]', dock).forEach(function (b) { b.classList.toggle('on', !!cur && b.dataset.t === cur.k); });
       var nc = CHK && CHK.count ? CHK.count() : 0, na = AI && AI.count ? AI.count() : 0;
       $$('[data-act]', dock).forEach(function (b) { var n = b.dataset.act === 'check' ? nc : b.dataset.act === 'legal' ? na : 0; $('i', b).textContent = n ? String(n) : ''; });
-      if (dockBtn) { dockBtn.hidden = open; $('.ed-dockn', dockBtn).textContent = PN.title + (nc + na ? ' (' + (nc + na) + ')' : ''); }
+      // the button stays where it is (open or closed), so the buttons beside it never move (the owner, 2026-12-24)
+      if (dockBtn) { dockBtn.classList.toggle('on', open); dockBtn.setAttribute('aria-pressed', open ? 'true' : 'false'); $('.ed-dockn', dockBtn).textContent = PN.title + (nc + na ? ' (' + (nc + na) + ')' : ''); }
       paintMarks();
     }
     function showTab(k) {
@@ -631,7 +632,7 @@
     $$('[data-t]', dock).forEach(function (b) { b.onclick = function () { showTab(b.dataset.t); }; });
     $('[data-a=dock-x]', dock).onclick = closeDock;
     $('[data-a=dock-home]', dock).onclick = showHome;
-    if (dockBtn) dockBtn.onclick = showHome;
+    if (dockBtn) dockBtn.onclick = function () { if (dock.hidden) showHome(); else closeDock(); };
     $$('[data-act]', dock).forEach(function (b) {
       b.onclick = function () {
         var a = ACTS.filter(function (x) { return x.k === b.dataset.act; })[0]; if (!a) return;

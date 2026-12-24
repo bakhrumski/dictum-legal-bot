@@ -6,29 +6,29 @@
   'use strict';
   var J = G.JAI, $ = J.$, $$ = J.$$, esc = J.esc;
   var S = {
-    uz: { nav: 'Firma bazasi', title: 'Firma bazasi', lead: 'Firmangizning avvalgi hujjatlaridan kerakli bandni so‘z bilan toping: hujjat, band, sahifa va parcha bir joyda. AI ishlatilmaydi.', sealed: 'Matnlar bazada shifrlangan holda saqlanadi.',
+    uz: { nav: 'Firma bazasi', title: 'Firma bazasi', lead: 'Firma hujjatlaridan kerakli bandni toping.', sealed: 'Matnlar bazada shifrlangan holda saqlanadi.',
       ph: 'Masalan: penya kechiktirilgan kun', find: 'Qidirish', ws: 'Firma (Workspace)', none: 'Faol Workspace yo‘q. Firma bazasi pullik tarifdagi Workspace’da ishlaydi.',
       tabFind: 'Qidiruv', tabDocs: 'Hujjatlar', add: 'Hujjat qo‘shish', addHint: 'Hujjatlarimdan tanlang — matni firma bazasiga nusxalanadi (keyingi o‘zgarishlari kuzatilmaydi).',
       empty: 'Hech narsa topilmadi.', emptyDocs: 'Firma bazasida hali hujjat yo‘q. «Hujjat qo‘shish» yoki Hujjatlarim / muharrirdagi «Firma bazasiga» tugmasi bilan qo‘shing.',
       partial: 'so‘zlarning bir qismi', band: '{n}-band', page: '{n}-bet', open: 'To‘liq ko‘rish', copy: 'Nusxa olish', copied: 'Nusxalandi', insert: 'Hujjatga qo‘yish', inserted: 'Kursor turgan joyga qo‘yildi',
       remove: 'Olib tashlash', removeQ: 'Hujjat firma bazasidan olib tashlanadi (asl nusxasi o‘z joyida qoladi).', added: 'Firma bazasiga qo‘shildi', adding: 'Qo‘shilmoqda…',
-      toKb: 'Firma bazasiga', limits: 'Qidiruv so‘z ildizi bo‘yicha: «shartnoma», «shartnomaga» bir xil topiladi; so‘zning bir qismi, ma’nodosh so‘z va xato yozilgan so‘z topilmaydi.',
+      toKb: 'Firma bazasiga', limits: 'So‘z ildizi bo‘yicha qidiriladi.',
       used: '{n} / {m} hujjat', by: 'qo‘shgan', viewer: 'Siz bu firmada faqat o‘qiysiz (viewer).', thisDoc: 'Shu hujjatni firma bazasiga qo‘shish', panel: 'Firma bandlari' },
-    ru: { nav: 'База фирмы', title: 'База фирмы', lead: 'Найдите нужный пункт в прежних документах фирмы по словам: документ, пункт, страница и отрывок сразу. ИИ не используется.', sealed: 'Тексты хранятся в базе в зашифрованном виде.',
+    ru: { nav: 'База фирмы', title: 'База фирмы', lead: 'Найдите нужный пункт в документах фирмы.', sealed: 'Тексты хранятся в базе в зашифрованном виде.',
       ph: 'Например: неустойка за день просрочки', find: 'Найти', ws: 'Фирма (Workspace)', none: 'Нет активного Workspace. База фирмы работает в Workspace на платном тарифе.',
       tabFind: 'Поиск', tabDocs: 'Документы', add: 'Добавить документ', addHint: 'Выберите из «Моих документов» — текст копируется в базу фирмы (дальнейшие изменения не отслеживаются).',
       empty: 'Ничего не найдено.', emptyDocs: 'В базе фирмы пока нет документов. Добавьте кнопкой «Добавить документ» или «В базу фирмы» в «Моих документах» / редакторе.',
       partial: 'часть слов', band: 'п. {n}', page: 'стр. {n}', open: 'Показать полностью', copy: 'Копировать', copied: 'Скопировано', insert: 'Вставить в документ', inserted: 'Вставлено в место курсора',
       remove: 'Убрать', removeQ: 'Документ будет убран из базы фирмы (оригинал останется на месте).', added: 'Добавлено в базу фирмы', adding: 'Добавляется…',
-      toKb: 'В базу фирмы', limits: 'Поиск по основе слова: «договор», «договору» находятся одинаково; часть слова, синоним и опечатка не находятся.',
+      toKb: 'В базу фирмы', limits: 'Поиск по основе слова.',
       used: '{n} / {m} документов', by: 'добавил(а)', viewer: 'В этой фирме вы только читаете (viewer).', thisDoc: 'Добавить этот документ в базу фирмы', panel: 'Пункты фирмы' },
-    en: { nav: 'Firm base', title: 'Firm knowledge base', lead: 'Find a clause in your firm’s past documents by its words: the document, clause, page and passage at once. No AI is used.', sealed: 'Texts are stored encrypted.',
+    en: { nav: 'Firm base', title: 'Firm knowledge base', lead: 'Find a clause in your firm’s documents.', sealed: 'Texts are stored encrypted.',
       ph: 'E.g. penalty for each day of delay', find: 'Search', ws: 'Firm (Workspace)', none: 'No active Workspace. The firm base works in a Workspace on a paid plan.',
       tabFind: 'Search', tabDocs: 'Documents', add: 'Add a document', addHint: 'Pick from My documents — its text is copied to the firm base (later changes are not followed).',
       empty: 'Nothing found.', emptyDocs: 'No documents in the firm base yet. Add one with “Add a document” or “To the firm base” in My documents / the editor.',
       partial: 'some of the words', band: 'clause {n}', page: 'page {n}', open: 'Show all', copy: 'Copy', copied: 'Copied', insert: 'Insert into the document', inserted: 'Inserted at the cursor',
       remove: 'Remove', removeQ: 'The document leaves the firm base (the original stays where it is).', added: 'Added to the firm base', adding: 'Adding…',
-      toKb: 'To the firm base', limits: 'Search by word root: “contract” and “contracts” match alike; part of a word, a synonym or a typo does not.',
+      toKb: 'To the firm base', limits: 'Search by word root.',
       used: '{n} / {m} documents', by: 'added by', viewer: 'You only read in this firm (viewer).', thisDoc: 'Add this document to the firm base', panel: 'Firm clauses' }
   };
   function s(k, v) { var d = S[J.lang] || S.uz, x = d[k] !== undefined ? d[k] : S.uz[k]; if (typeof x === 'string' && v) Object.keys(v).forEach(function (n) { x = x.replace('{' + n + '}', v[n]); }); return x; }

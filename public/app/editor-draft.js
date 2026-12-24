@@ -10,10 +10,10 @@
   'use strict';
   var J = G.JAI, $ = J.$, esc = J.esc;
   var S = {
-    uz: { title: 'Hujjatni AI yozib bersinmi?', lead: 'Qanday hujjat kerakligini yozing yoki 🎙 bilan ayting: turi, tomonlar, summa, muddat. Loyiha shu yerga yoziladi, keyin uni o‘zingiz tahrirlaysiz.',
+    uz: { title: 'Hujjatni AI yozib bersinmi?', lead: 'Turi, tomonlar, summa va muddatni yozing yoki 🎙 bilan ayting.',
       ph: 'Masalan: Toshkentdagi kvartira uchun 1 yillik ijara shartnomasi. Ijaraga beruvchi — Karimov A., ijarachi — Saidova D. Oyiga 5 mln so‘m, har oyning 10-sanasigacha.',
       go: 'Yozish', price: 'Narxi: 1 ta hujjat yaratish', left: 'qoladi: {n}', busy: 'Loyiha yozilmoqda…', empty: 'Avval qanday hujjat kerakligini yozing.',
-      hide: 'Yopish', ready: 'Loyiha tayyor. Endi uni tekshiring — matnga hech narsa o‘z-o‘zidan kiritilmaydi, takliflarni o‘zingiz qabul qilasiz.',
+      hide: 'Yopish', ready: 'Loyiha tayyor. Endi uni tekshiring.',
       spell: 'Imlo va grammatika', legal: 'Qonunchilikka muvofiqlik (lex.uz)', units: '{u} birlik', unitsChat: '{u} chat birligi', after: 'qoladi: {r}',
       tooBig: 'hujjat bir martaga juda katta', noQuote: 'narxini olib bo‘lmadi', done: 'allaqachon tekshirilgan — natija o‘ngdagi «Tekshiruv»da',
       moved: 'Hujjat hajmi o‘zgardi — yangi narx o‘ngdagi «Tekshiruv»da. Tekshiruv boshlanmadi, tasdiqlash uchun u yerda bosing.',
@@ -25,10 +25,10 @@
       pv: 'Pasport, telefon, hisob raqamlari va tomonlar nomi AI’ga yashirib yuboriladi va loyihada o‘z joyiga qaytadi.',
       conf: 'Maxfiy hujjat',
       confOwner: 'Buni faqat hujjat egasi o‘zgartiradi.' },
-    ru: { title: 'Пусть ИИ напишет документ?', lead: 'Напишите или скажите в 🎙, какой документ нужен: вид, стороны, сумма, срок. Проект появится здесь, дальше вы правите его сами.',
+    ru: { title: 'Пусть ИИ напишет документ?', lead: 'Вид, стороны, сумма и срок — напишите или скажите в 🎙.',
       ph: 'Например: договор аренды квартиры в Ташкенте на 1 год. Арендодатель — Каримов А., арендатор — Саидова Д. 5 млн сумов в месяц, до 10-го числа.',
       go: 'Написать', price: 'Цена: 1 создание документа', left: 'останется: {n}', busy: 'Проект пишется…', empty: 'Сначала опишите, какой документ нужен.',
-      hide: 'Закрыть', ready: 'Проект готов. Теперь проверьте его — в текст ничего не вносится само, предложения вы принимаете сами.',
+      hide: 'Закрыть', ready: 'Проект готов. Теперь проверьте его.',
       spell: 'Орфография и грамматика', legal: 'Соответствие законодательству (lex.uz)', units: '{u} ед.', unitsChat: '{u} ед. чата', after: 'останется: {r}',
       tooBig: 'документ слишком большой за раз', noQuote: 'не удалось узнать цену', done: 'уже проверен — результат справа, во вкладке «Проверка»',
       moved: 'Объём документа изменился — новая цена справа, во вкладке «Проверка». Проверка не запущена, подтвердите там.',

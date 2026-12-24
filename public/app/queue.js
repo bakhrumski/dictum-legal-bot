@@ -12,8 +12,8 @@
   var S = {
     uz: {
       nav: 'Navbat', title: 'Murojaatlar navbati',
-      leadStaff: 'Sizga biriktirilgan murojaatlar: savol, fayl yoki ovozli xabar. Javobingiz master tasdiqlagach mijozga Telegram’da yuboriladi.',
-      leadMaster: 'Botga kelgan barcha murojaatlar. Biriktiring, yozilgan javobni tasdiqlang yoki o‘zingiz javob bering.',
+      leadStaff: 'Sizga biriktirilgan murojaatlar.',
+      leadMaster: 'Botga kelgan barcha murojaatlar.',
       f: { open: 'Ochiq', review: 'Tasdiq kutmoqda', rejected: 'Qayta yozish', unassigned: 'Biriktirilmagan', answered_today: 'Bugun javob berilgan', closed: 'Yopilgan', all: 'Barchasi' },
       search: 'Matn yoki mijoz bo‘yicha qidirish…', none: 'Bu ro‘yxatda murojaat yo‘q.', more: 'Yana ko‘rsatish',
       sortL: 'Tartib', sorts: { newest: 'Eng yangi', oldest: 'Eng eski', priority: 'Shoshilinch avval' }, late: '⏰ Kechikkan', urgent: '🔥 Shoshilinch',
@@ -41,8 +41,8 @@
     },
     ru: {
       nav: 'Очередь', title: 'Очередь обращений',
-      leadStaff: 'Обращения, назначенные вам: вопрос, файл или голосовое сообщение. Ответ уходит клиенту в Telegram после подтверждения мастером.',
-      leadMaster: 'Все обращения в бот. Назначайте, подтверждайте написанные ответы или отвечайте сами.',
+      leadStaff: 'Обращения, назначенные вам.',
+      leadMaster: 'Все обращения в бот.',
       f: { open: 'Открытые', review: 'Ждут подтверждения', rejected: 'На доработке', unassigned: 'Не назначены', answered_today: 'Отвечены сегодня', closed: 'Закрытые', all: 'Все' },
       search: 'Поиск по тексту или клиенту…', none: 'В этом списке обращений нет.', more: 'Показать ещё',
       sortL: 'Порядок', sorts: { newest: 'Сначала новые', oldest: 'Сначала старые', priority: 'Сначала срочные' }, late: '⏰ Просроченные', urgent: '🔥 Срочные',

@@ -7,12 +7,12 @@
   var J = G.JAI, $ = J.$, $$ = J.$$, esc = J.esc;
   var S = {
     uz: {
-      title: 'Shartnomani to‘liq tekshirish', sub: 'Bitta tekshiruvda: xatarlar va yetishmayotgan bandlar, firmangiz qoidalariga mosligi va qonunchilikdan asos. Takliflar muharrirda tayyor turadi.',
+      title: 'Shartnomani to‘liq tekshirish', sub: 'Xatarlar, yetishmayotgan bandlar va qonundan asos.',
       doc: '1. Shartnoma', upload: 'PDF, DOCX yoki skan tanlash', reading: 'O‘qilmoqda…', bad: 'Faylni o‘qib bo‘lmadi',
       rules: '2. Firma qoidalari', rulesHint: 'Ixtiyoriy. Tanlasangiz, shartnoma shu qoidalar bilan ham solishtiriladi.', none: 'Qoidalarsiz', noneSub: 'Faqat tahlil va qonunchilik', firm: 'Firma', mine: 'Meniki', builtin: 'Tayyor', nRules: 'qoida', editRules: 'Qoidalarni tahrirlash',
       price: 'Narx', units: '{n} ta tahlil birligi', pA: 'tahlil {n}', pR: 'firma qoidalari {n}', priceNote: 'Qonunchilikdan asos qidirish qo‘shimcha birlik olmaydi. Chiqmagan qism uchun birlik qaytariladi.', pricing: 'Narx hisoblanmoqda…',
       run: 'Tekshirishni boshlash', need: 'Avval shartnomani yuklang', nounit: 'Tahlil birligi yetarli emas', plans: 'Tariflar', again: 'Boshqa shartnoma',
-      working: 'Shartnoma tekshirilmoqda', workingSub: 'Odatda 1–3 daqiqa. Sahifani yopsangiz ham ish davom etadi — natija Hujjatlar → Natijalar bo‘limida turadi.',
+      working: 'Shartnoma tekshirilmoqda', workingSub: 'Odatda 1–3 daqiqa. Natija Hujjatlar → Natijalar’da.',
       failed: 'Tekshirib bo‘lmadi; birliklar qaytarildi.', gone: 'Natija topilmadi yoki muddati o‘tgan.',
       note: 'Bu AI tekshiruvi — yuridik xulosa emas. Firma qoidalari bir tomonning afzalliklari, qonun emas. Qonun iqtibosi so‘zlar manbada borligini bildiradi, izoh to‘g‘riligini yurist tekshiradi.',
       score: 'Baho', risks: 'Xatarlar', missing: 'Yetishmayotgan bandlar', law: 'Qonunchilik', rulesT: 'Firma qoidalari', charged: 'Yechildi', unitsShort: 'birlik',
@@ -23,12 +23,12 @@
       empty: 'Topilmadi', st: { ok: 'tayyor', running: 'bajarilmoqda', failed: 'bajarilmadi', skipped: 'kerak emas', skipped_error: 'bajarilmadi' }
     },
     ru: {
-      title: 'Полная проверка договора', sub: 'За одну проверку: риски и недостающие пункты, соответствие правилам фирмы и основание из законодательства. Предложения уже ждут в редакторе.',
+      title: 'Полная проверка договора', sub: 'Риски, недостающие пункты и основания в законе.',
       doc: '1. Договор', upload: 'Выбрать PDF, DOCX или скан', reading: 'Читается…', bad: 'Не удалось прочитать файл',
       rules: '2. Правила фирмы', rulesHint: 'Необязательно. Если выбрать, договор сравнивается и с этими правилами.', none: 'Без правил', noneSub: 'Только анализ и законодательство', firm: 'Фирма', mine: 'Мои', builtin: 'Готовые', nRules: 'правил', editRules: 'Изменить правила',
       price: 'Цена', units: '{n} ед. анализа', pA: 'анализ {n}', pR: 'правила фирмы {n}', priceNote: 'Поиск основания в законодательстве единиц не берёт. За часть, которая не получилась, единица возвращается.', pricing: 'Считаем цену…',
       run: 'Начать проверку', need: 'Сначала загрузите договор', nounit: 'Недостаточно единиц анализа', plans: 'Тарифы', again: 'Другой договор',
-      working: 'Договор проверяется', workingSub: 'Обычно 1–3 минуты. Страницу можно закрыть — результат будет в «Документы → Результаты».',
+      working: 'Договор проверяется', workingSub: 'Обычно 1–3 минуты. Результат — в Документы → Результаты.',
       failed: 'Проверить не удалось; единицы возвращены.', gone: 'Результат не найден или срок истёк.',
       note: 'Это проверка AI, а не юридическое заключение. Правила фирмы — предпочтения одной стороны, не закон. Цитата закона значит, что эти слова есть в источнике; верность замечания проверяет юрист.',
       score: 'Оценка', risks: 'Риски', missing: 'Недостающие пункты', law: 'Законодательство', rulesT: 'Правила фирмы', charged: 'Списано', unitsShort: 'ед.',
@@ -39,12 +39,12 @@
       empty: 'Не найдено', st: { ok: 'готово', running: 'выполняется', failed: 'не выполнено', skipped: 'не нужно', skipped_error: 'не выполнено' }
     },
     en: {
-      title: 'Full contract check', sub: 'In one check: risks and missing clauses, your firm’s rules, and the law behind the remarks. The proposals wait in the editor.',
+      title: 'Full contract check', sub: 'Risks, missing clauses and the legal basis.',
       doc: '1. Contract', upload: 'Choose a PDF, DOCX or scan', reading: 'Reading…', bad: 'Could not read the file',
       rules: '2. Firm rules', rulesHint: 'Optional. If chosen, the contract is also compared with these rules.', none: 'No rules', noneSub: 'Analysis and law only', firm: 'Firm', mine: 'Mine', builtin: 'Built-in', nRules: 'rules', editRules: 'Edit rules',
       price: 'Price', units: '{n} analysis units', pA: 'analysis {n}', pR: 'firm rules {n}', priceNote: 'The law lookup takes no extra unit. A part that does not come out gives its unit back.', pricing: 'Pricing…',
       run: 'Start the check', need: 'Upload the contract first', nounit: 'Not enough analysis units', plans: 'Plans', again: 'Another contract',
-      working: 'Checking the contract', workingSub: 'Usually 1–3 minutes. You can close the page — the result stays under Documents → Results.',
+      working: 'Checking the contract', workingSub: 'Usually 1–3 minutes. The result goes to Documents → Results.',
       failed: 'The check failed; the units were returned.', gone: 'The result was not found or has expired.',
       note: 'This is an AI check, not a legal opinion. Firm rules are one side’s preferences, not the law. A law quote means the words are in the source; a lawyer checks that the remark is right.',
       score: 'Score', risks: 'Risks', missing: 'Missing clauses', law: 'Law', rulesT: 'Firm rules', charged: 'Charged', unitsShort: 'units',
