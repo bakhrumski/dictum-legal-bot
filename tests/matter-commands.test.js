@@ -43,6 +43,8 @@ function stubStore(seed = []) {
     const cases = [
       ['Ishlarim', { action: 'list' }],
       ["ishlarimni ko'rsat", { action: 'list' }],
+      // in the bot this lists the matters there instead of giving a link (2026-12-24)
+      ['Ishlarimni och', { action: 'list' }],
       ['мои дела', { action: 'list' }],
       ['Yangi ish och: Pudratchi bilan nizo', { action: 'create', title: 'Pudratchi bilan nizo' }],
       ['новое дело: Аренда офиса', { action: 'create', title: 'Аренда офиса' }],

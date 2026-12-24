@@ -524,6 +524,15 @@ textarea.inp{height:auto;min-height:96px;padding:10px 13px;resize:vertical;line-
 /* Diktovka tugmasi (chat.js) */
 .cmp-mic[hidden]{display:none!important}
 .cmp-mic.on{background:var(--accent-soft);color:var(--cta);border-color:transparent}
+/* mikrofon - barmoq bilan oson bosiladigan (2026-12-24, egasi): chatda va Ishlar qatorida 44px, maydon ichida 40px gacha
+   (atrofi ham bosiladi); ko'k rangi uni oddiy belgilardan ajratadi */
+.chip.cmp-mic{position:relative;justify-content:center;height:44px;min-width:44px;padding:0 11px;color:var(--cta);background:var(--accent-soft);border-color:transparent}
+.chip.cmp-mic:hover{border-color:var(--cta)}
+.chip.cmp-mic svg.i{width:21px;height:21px}
+.cmp-bar .chip.cmp-mic{height:44px}
+.chip.field-mic{height:40px;min-width:40px;padding:0 9px}
+.chip.field-mic::after{content:"";position:absolute;inset:-4px}
+.chip.cmp-mic.on{box-shadow:0 0 0 2px var(--cta)}
 .cmp-mic .mic-t:empty{display:none}
 .cmp-mic .mic-t{font-variant-numeric:tabular-nums}
 
@@ -665,8 +674,9 @@ textarea.inp{height:auto;min-height:96px;padding:10px 13px;resize:vertical;line-
 .mt-cmd-row .inp{flex:1;min-width:0}
 .mt-cmd-f{position:relative;flex:1;min-width:0}
 .mt-cmd-f .inp{width:100%}
-.mt-cmd-f .inp{padding-right:44px}
-.mt-mic{position:absolute;right:6px;top:50%;transform:translateY(-50%);margin:0}
+.mt-cmd-f .inp{height:52px;padding-right:58px}
+.mt-cmd-row .pill{height:44px}
+.chip.mt-mic{position:absolute;right:4px;height:44px;min-width:44px;top:50%;transform:translateY(-50%);margin:0}
 .mt-cmd-st{font-size:13.5px;margin-top:8px;color:var(--fg);white-space:pre-line}
 .mt-cmd-st:empty{display:none}
 .mt-cmd-confirm{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}

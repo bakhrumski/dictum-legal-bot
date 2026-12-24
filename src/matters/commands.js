@@ -48,7 +48,7 @@ const tidy = s => String(s || '').replace(/\s+/gu, ' ').replace(/^[\s:—–-]+|
 // "X ishini" / "X ishiga" / "X ishi": the matter's name is X
 const NAME = "([^:]{2,120}?)";
 const PATTERNS = [
-  { action: 'list', re: /^(?:mening\s+)?(?:barcha\s+|ochiq\s+)?ishlar(?:im)?(?:ni)?(?:\s+(?:ro'yxati|ro'yxatini|ko'rsat|ko'rsating|qani|qanday))?$|^ishlar\s+ro'yxati$|^(?:мои|все|открытые)\s+дела$|^список\s+дел$|^покажи\s+(?:мои\s+)?дела$/u },
+  { action: 'list', re: /^(?:mening\s+)?(?:barcha\s+|ochiq\s+)?ishlar(?:im)?(?:ni)?(?:\s+(?:ro'yxati|ro'yxatini|ko'rsat|ko'rsating|och|oching|qani|qanday))?$|^ishlar\s+ro'yxati$|^(?:мои|все|открытые)\s+дела$|^список\s+дел$|^покажи\s+(?:мои\s+)?дела$/u },
   { action: 'create', re: /^(?:yangi\s+ish(?:ni)?\s+(?:och|oching|ochish|yarat|yarating|boshla)|ish\s+(?:och|oching|yarat|yarating))\s*[:,—–-]?\s*(.{2,160})$/u, map: m => ({ title: m[1] }) },
   // the name not said yet (2026-10-28, owner: "Yangi ish och." by voice): it is asked for
   { action: 'create', re: /^(?:yangi\s+ish(?:ni)?\s+(?:och|oching|ochish|yarat|yarating|boshla)|yangi\s+ish|новое\s+дело|создай\s+дело|заведи\s+дело)$/u, map: () => ({ title: null }) },
