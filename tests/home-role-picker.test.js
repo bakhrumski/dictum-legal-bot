@@ -14,10 +14,10 @@ test('the field chips have no hidden state: they stay on the page after a pick',
 test('the chosen field is marked', () => {
   assert.ok(views.includes("(r === rv ? ' on' : '')"));
 });
-test('a pick redraws the page under the chips and the side menu, keeping the scroll; the same field does nothing', () => {
+test('a pick changes the page under the chips and the side menu in place; the same field does nothing', () => {
   assert.ok(views.includes('if (b.dataset.r === rv) return;'));
-  assert.ok(views.includes('J.setPersona(b.dataset.r, true); J.redrawNav(); J.viewHome();'));
-  assert.ok(views.includes('if (sc) sc.scrollTop = y;'));
+  assert.ok(views.includes('J.setPersona(rv, true); J.redrawNav();'));
+  assert.ok(views.includes('J.recentRole(rc, rv)'));
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

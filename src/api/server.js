@@ -429,7 +429,17 @@ app.use(require('../auth/old-dashboard-gate').createOldDashboardGate({
   getSession: () => sessionMiddleware,
   verifyMaster: require('../rag/document-explain-route').createVerifyMaster(pool),
 }));
-app.use(express.static('public'));
+// A file of the app named with its version (/app/x.js?v=12 - index.html changes the number on every change) is kept by
+// the browser for a day without asking the server again on each page (the owner, 2026-12-24: the site felt slow).
+// A day, not longer, in case a version number was not changed; every other file is checked again as before.
+app.use(express.static('public', {
+  setHeaders(res, filePath) {
+    const req = res.req;
+    if (req && /^\/app\//.test(req.path) && req.query && typeof req.query.v === 'string' && /^[\w.-]{1,20}$/.test(req.query.v) && /\.(?:js|css|woff2?)$/.test(filePath)) {
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+    }
+  },
+}));
 if (/^https:\/\//.test(LANDING_VIDEO_BASE)) {
   app.get(/^\/videos\/([A-Za-z0-9._-]+\.(?:mp4|webm|webp|jpg|png))$/, (req, res) => {
     res.set('Cache-Control', 'public, max-age=3600');

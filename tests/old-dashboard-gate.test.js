@@ -92,7 +92,7 @@ function make(sess, dbMaster) {
   });
   await test('server registers the gate before the static files; new app is the home', async () => {
     const src = fs.readFileSync(path.join(__dirname, '../src/api/server.js'), 'utf8');
-    const g = src.indexOf("require('../auth/old-dashboard-gate')"), st = src.indexOf("app.use(express.static('public'))");
+    const g = src.indexOf("require('../auth/old-dashboard-gate')"), st = src.indexOf("app.use(express.static('public'");
     assert.ok(g > 0 && st > g);
     assert.ok(/process\.env\.APP_HOME : '\/app\/'/.test(src));
   });
