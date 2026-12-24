@@ -81,11 +81,13 @@
     if (rv) {
       // a preview (#/rol/<rol>, this tab) or the client's own view (their field; core.js J.roleAuto)
       var preview = !!J.rolePreview();
-      var chips = '<div class="rv-pick"' + (preview || !J.roleChosen() ? '' : ' hidden') + '>' + (preview ? '' : '<span class="rv-pick-t">' + esc(t(J.roleChosen() ? 'roles.label' : 'rv.pick')) + '</span>') +
+      // the field chips stay on the page with the chosen one marked (the owner, 2026-12-24): picking another field
+      // changes only what is under them - the door, the list and the side menu - and nothing moves
+      var chips = '<div class="rv-pick">' + (preview ? '' : '<span class="rv-pick-t">' + esc(t(J.roleChosen() ? 'roles.label' : 'rv.pick')) + '</span>') +
         (preview ? '' : ROLES.map(function (r) { return '<button type="button" class="chip' + (r === rv ? ' on' : '') + '" data-r="' + r + '">' + esc(t('role.' + r)) + '</button>'; }).join('')) + '</div>';
       var bar = preview
         ? '<div class="rv-bar"><span class="rv-tag">' + esc(t('rv.badge')) + ' <b>' + esc(t('role.' + rv)) + '</b></span><a href="#/rol">' + esc(t('rv.other')) + '</a><a href="#/rol/chiqish">' + esc(t('rv.exit')) + '</a></div>'
-        : (J.roleChosen() ? '<div class="rv-bar"><span class="rv-tag">' + esc(t('roles.label')) + ': <b>' + esc(t('role.' + rv)) + '</b></span><button type="button" class="link rv-change">' + esc(t('rv.change')) + '</button></div>' : '') + chips;
+        : chips;
       var lean = J.mount('<div class="home rh">' + bar + top + doorHtml() + ask +
         '<div class="recent"><h3>' + esc(t('recent')) + '</h3><div class="rows"></div></div></div>');
       $('.hello-k', lean).textContent = greet + (name ? ', ' + name : '') + '.';
@@ -104,9 +106,13 @@
       if (J.recentBlock) J.recentBlock($('.recent', lean), { max: 5, role: J.roleView ? J.roleView() : null, onItems: leanFresh, fallback: function () { $('.recent h3', lean).textContent = t('recent'); drawLeanRecent(); } });
       else { drawLeanRecent(); J.on('sessions', function () { if (document.body.contains(lean)) drawLeanRecent(); }); }
       // the client's field: picked here, saved as their type (grants nothing), the view follows it
-      var ch = $('.rv-change', lean); if (ch) ch.onclick = function () { var pk = $('.rv-pick', lean); pk.hidden = !pk.hidden; };
       $$('.rv-pick [data-r]', lean).forEach(function (b) {
-        b.onclick = function () { J.setPersona(b.dataset.r, true); J.redrawNav(); J.viewHome(); };
+        b.onclick = function () {
+          if (b.dataset.r === rv) return;
+          var sc = $('#view'), y = sc ? sc.scrollTop : 0;
+          J.setPersona(b.dataset.r, true); J.redrawNav(); J.viewHome();
+          if (sc) sc.scrollTop = y;
+        };
       });
       return;
     }
