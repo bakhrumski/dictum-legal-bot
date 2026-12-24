@@ -41,6 +41,7 @@
   J.markWorked = function () {
     if (J.didWork) return;
     J.didWork = true;
+    try { localStorage.setItem('jai-worked', '1'); } catch (e) {}
     if (G.JAIAlphabet && G.JAIAlphabet.offer) G.JAIAlphabet.offer();
   };
   // a person with any chat has worked before

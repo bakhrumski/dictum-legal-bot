@@ -61,7 +61,7 @@ async function test(name, fn) {
     assert.deepStrictEqual(run({ APP_CSP: 'off' }, '/'), {});
     assert.ok(run({ APP_CSP: 'report' }, '/')['Content-Security-Policy-Report-Only']);
     assert.ok(server.includes("app.use('/app', require('../auth/app-csp').createAppCsp());"));
-    assert.ok(server.indexOf("createAppCsp()") < server.indexOf("app.use(express.static('public'))"), 'before the static files');
+    assert.ok(server.indexOf("createAppCsp()") < server.indexOf("app.use(express.static('public'"), 'before the static files');
   });
 
   await test('S6: the app has no inline event handlers for the policy to break', () => {

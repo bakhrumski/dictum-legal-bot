@@ -43,7 +43,7 @@ async function test(name, fn) {
     const rd = f => fs.readFileSync(path.join(__dirname, '../public/app', f), 'utf8');
     const find = rd('find.js');
     assert.ok(find.includes("J.api('/api/search?q=' + encodeURIComponent(q.slice(0, 120)))"));
-    assert.ok(find.includes("J.api('/api/recent' + (byRole ? '?n=30' : ''))"));
+    assert.ok(find.includes("J.api('/api/recent' + (withRole ? '?n=30' : ''))"));
     assert.ok(/\(e\.ctrlKey \|\| e\.metaKey\)[\s\S]{0,120}KeyK/.test(find));
     assert.ok(!/innerHTML[^;]*(?:x\.title|J\.itemTitle)/.test(find), 'names go in as text');
     assert.strictEqual((rd('views.js').match(/J\.recentBlock\(\$\('\.recent', (?:v|lean)\)/g) || []).length, 2);

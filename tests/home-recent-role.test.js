@@ -53,7 +53,7 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ✓ '
   await test('the page: the home list gets the field, asks for 30, keeps "fresh home" on everything, links all chats', () => {
     const f = read('public', 'app', 'find.js'), v = read('public', 'app', 'views.js'), h = read('public', 'app', 'index.html');
     assert.ok(v.includes("{ max: 5, role: J.roleView ? J.roleView() : null,"));
-    assert.ok(f.includes("J.api('/api/recent' + (byRole ? '?n=30' : ''))"));
+    assert.ok(f.includes("J.api('/api/recent' + (withRole ? '?n=30' : ''))"));
     assert.ok(f.includes('if (opts.onItems) opts.onItems(all.slice(0, opts.max || 8));'), 'a field with no chats is not a new account');
     assert.ok(f.includes('href="#/suhbatlar"'));
     assert.ok(h.indexOf('/js/role-topics.js?v=') > h.indexOf('/js/uz-alphabet.js?v=') && h.indexOf('/js/role-topics.js?v=') < h.indexOf('/app/find.js?v='));

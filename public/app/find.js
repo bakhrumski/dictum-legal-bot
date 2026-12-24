@@ -65,20 +65,36 @@
   J.recentBlock = function (host, opts) {
     opts = opts || {};
     host.innerHTML = '<h3>' + esc(s('cont')) + '</h3><div class="rows fd-rows"><div class="skel"></div></div>';
-    var box = $('.fd-rows', host), RT = G.JAIRoleTopics, byRole = !!(opts.role && RT && RT.filters(opts.role));
-    J.api('/api/recent' + (byRole ? '?n=30' : '')).then(function (r) {
+    var box = $('.fd-rows', host), RT = G.JAIRoleTopics, withRole = !!(opts.role && RT);
+    // with a field the last 30 are read once, so that another field is shown from them at once (J.recentRole)
+    J.api('/api/recent' + (withRole ? '?n=30' : '')).then(function (r) {
       if (!document.body.contains(box)) return;
       if (!r.ok) { if (opts.onItems) opts.onItems(null); if (opts.fallback) opts.fallback(box); return; }
-      var all = r.data.items || [], list = (byRole ? RT.pick(opts.role, all) : all).slice(0, opts.max || 8);
+      var all = r.data.items || [];
+      host._recent = { all: all, opts: opts };
       // U2: the home page asks "Nimadan boshlaysiz?" while there is nothing yet (start.js) - by everything the person has
       if (opts.onItems) opts.onItems(all.slice(0, opts.max || 8));
-      // chats of other fields are kept out of the list, never lost: "Barcha suhbatlar" opens them all
-      var more = byRole && list.length < all.length ? '<a class="fd-more" href="#/suhbatlar">' + esc(s('allChats')) + '</a>' : '';
-      if (!list.length) { box.innerHTML = '<div class="empty-state" style="padding:18px 4px;text-align:left">' + esc(s(all.length ? 'roleEmpty' : 'empty')) + (more ? ' ' + more : '') + '</div>'; return; }
-      box.innerHTML = list.map(rowHtml).join('') + (more ? '<div class="fd-more-r">' + more + '</div>' : '');
-      fill(box, list);
-      $$('.fd-row', box).forEach(function (a) { a.onclick = function (e) { e.preventDefault(); J.openItem(list[+a.dataset.i]); }; });
+      drawRecent(box, all, opts.role, opts.max);
     });
+  };
+  function drawRecent(box, all, role, max) {
+    var RT = G.JAIRoleTopics, byRole = !!(role && RT && RT.filters(role));
+    var list = (byRole ? RT.pick(role, all) : all).slice(0, max || 8);
+    // chats of other fields are kept out of the list, never lost: "Barcha suhbatlar" opens them all
+    var more = byRole && list.length < all.length ? '<a class="fd-more" href="#/suhbatlar">' + esc(s('allChats')) + '</a>' : '';
+    if (!list.length) { box.innerHTML = '<div class="empty-state" style="padding:18px 4px;text-align:left">' + esc(s(all.length ? 'roleEmpty' : 'empty')) + (more ? ' ' + more : '') + '</div>'; return; }
+    box.innerHTML = list.map(rowHtml).join('') + (more ? '<div class="fd-more-r">' + more + '</div>' : '');
+    fill(box, list);
+    $$('.fd-row', box).forEach(function (a) { a.onclick = function (e) { e.preventDefault(); J.openItem(list[+a.dataset.i]); }; });
+  }
+  /** Another field picked on the home page: the list is drawn again from what was already read - no wait, nothing
+      disappears (the owner, 2026-12-24). Before the first answer, or after an error, it is read again. */
+  J.recentRole = function (host, role) {
+    var c = host && host._recent, box = host && $('.fd-rows', host);
+    if (!c || !box) return false;
+    c.opts.role = role;
+    drawRecent(box, c.all, role, c.opts.max);
+    return true;
   };
 
   /* ---------- qidiruv oynasi ---------- */

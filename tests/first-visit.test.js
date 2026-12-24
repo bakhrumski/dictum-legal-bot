@@ -49,7 +49,7 @@ test('home while /api/recent is empty (F1): the same two doors with an example q
   assert.strictEqual((views.match(/doorHtml\(\) \+/g) || []).length, 2, 'both home variants have the document door');
   assert.ok(views.includes('onItems: leanFresh') && views.includes('onItems: fullFresh'));
   assert.ok(views.includes('var leanFresh = freshHome(lean, lc, !preview);'));
-  assert.ok(/var can = allowed && !J\.isStaff\(\) && J\.startText;/.test(views));
+  assert.ok(/var can = allowed && !worked && !J\.isStaff\(\) && J\.startText;/.test(views));
   assert.ok(/var fresh = Array\.isArray\(items\) && items\.length === 0;/.test(views), 'an unreadable list keeps the page as it is');
   assert.ok(views.includes("if (ta) ta.placeholder = J.startText('askPh');"), 'a new person gets an example question');
   assert.ok(views.includes("var parts = $$('.rv-pick, .roles, .tg-host, .recent', root);"));

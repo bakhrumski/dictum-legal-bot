@@ -106,12 +106,19 @@
       if (J.recentBlock) J.recentBlock($('.recent', lean), { max: 5, role: J.roleView ? J.roleView() : null, onItems: leanFresh, fallback: function () { $('.recent h3', lean).textContent = t('recent'); drawLeanRecent(); } });
       else { drawLeanRecent(); J.on('sessions', function () { if (document.body.contains(lean)) drawLeanRecent(); }); }
       // the client's field: picked here, saved as their type (grants nothing), the view follows it
+      // a pick changes the page in place (the owner, 2026-12-24: nothing may disappear, and it must be quick): the chips
+      // stay, the mark moves, the side menu and the question box follow, and "Davom ettirish" is drawn again from the
+      // list already read - no new page and no wait for the server
       $$('.rv-pick [data-r]', lean).forEach(function (b) {
         b.onclick = function () {
           if (b.dataset.r === rv) return;
-          var sc = $('#view'), y = sc ? sc.scrollTop : 0;
-          J.setPersona(b.dataset.r, true); J.redrawNav(); J.viewHome();
-          if (sc) sc.scrollTop = y;
+          rv = b.dataset.r;
+          J.setPersona(rv, true); J.redrawNav();
+          $$('.rv-pick [data-r]', lean).forEach(function (x) { x.classList.toggle('on', x === b); });
+          var lbl = $('.rv-pick-t', lean); if (lbl) lbl.textContent = t('roles.label');
+          var ta = $('textarea', lc.el || lean); if (ta && !ta.value) ta.placeholder = t('rv.ph.' + rv);
+          var rc = $('.recent', lean);
+          if (!(J.recentRole && J.recentRole(rc, rv)) && J.recentBlock) J.recentBlock(rc, { max: 5, role: rv });
         };
       });
       return;
@@ -160,7 +167,9 @@
    */
   function freshHome(root, composer, allowed) {
     var parts = $$('.rv-pick, .roles, .tg-host, .recent', root);
-    var can = allowed && !J.isStaff() && J.startText;
+    // someone who has worked before is never "fresh": the field chips and the list show at once, not after the server
+    var worked = J.didWork; try { worked = worked || localStorage.getItem('jai-worked') === '1'; } catch (e) {}
+    var can = allowed && !worked && !J.isStaff() && J.startText;
     if (!can) return null;
     root.classList.add('home-wait');
     return function (items) {
