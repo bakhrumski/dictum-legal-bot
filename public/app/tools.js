@@ -7,7 +7,7 @@
   'use strict';
   var J = G.JAI, $ = J.$, $$ = J.$$, esc = J.esc;
   var S = {
-    uz: { title: 'Asboblar', lead: 'Platformaning barcha imkoniyatlari shu yerda. Narx — tarifingizdagi birliklarda; pullik ish boshlanishidan oldin narxi ko‘rsatiladi.',
+    uz: { title: 'Asboblar', lead: 'Pullik ishning narxi boshlanishidan oldin ko‘rsatiladi.',
       eg: 'Misol', lock: 'Silver tarifidan', notInPlan: 'Tarifingizda yo‘q', more: 'Ko‘proq',
       unit: '1 birlik = 10 sahifagacha',
       t: {
@@ -25,7 +25,7 @@
         jamoa: ['Jamoa', 'Vazifalar, hujjatlar va xabarlar hamkasblar bilan bitta joyda.', 'Ish bo‘yicha vazifani yordamchiga berish', 'Silver tarifidan'],
         moslashish: ['Moslashish', 'Javob uzunligi, alifbo va ma’lumotingiz qaysi AI’ga borishini o‘zingiz tanlaysiz.', 'Javoblar qisqa bo‘lsin', 'bepul']
       } },
-    ru: { title: 'Инструменты', lead: 'Все возможности платформы здесь. Цена — в единицах тарифа; перед платной работой цена показывается.',
+    ru: { title: 'Инструменты', lead: 'Цена платной работы показывается до начала.',
       eg: 'Пример', lock: 'С тарифа Silver', notInPlan: 'Нет в вашем тарифе', more: 'Ещё',
       unit: '1 единица = до 10 страниц',
       t: {
@@ -43,7 +43,7 @@
         jamoa: ['Команда', 'Задачи, документы и сообщения с коллегами в одном месте.', 'Поручить задачу по делу помощнику', 'С тарифа Silver'],
         moslashish: ['Настройки', 'Длина ответа, алфавит и какому AI уходят ваши данные — выбираете вы.', 'Короткие ответы', 'бесплатно']
       } },
-    en: { title: 'Tools', lead: 'Everything the platform does is here. Prices are in your plan’s units; a paid job shows its price before it starts.',
+    en: { title: 'Tools', lead: 'A paid task shows its price before it starts.',
       eg: 'Example', lock: 'From the Silver plan', notInPlan: 'Not in your plan', more: 'More',
       unit: '1 unit = up to 10 pages',
       t: {

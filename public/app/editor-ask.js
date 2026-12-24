@@ -13,7 +13,7 @@
   var S = {
     uz: { btn: 'So‘rash', title: 'Shu joy haqida so‘rash', ph: 'Masalan: bu band menga qanday xavf tug‘diradi?', send: 'Yuborish',
       ctx: 'Kontekst', whole: 'Butun hujjat', pickHint: 'Matndan band belgilasangiz, savol o‘sha joy haqida bo‘ladi.',
-      cost: 'Har savol — 1 savol (chat birligi). Javob lex.uz asosida, oddiy chatdagi tekshiruvlar bilan.',
+      cost: 'Har savol — 1 chat birligi.',
       asComment: 'Izoh qilish', asText: 'Matnga qo‘shish', commented: 'Izoh qo‘shildi', inserted: 'Matnga qo‘shildi',
       noPlace: 'Joyi hujjatda topilmadi — izoh qilib bo‘lmaydi', chats: 'Suhbatlarda ochish', newQ: 'Yangi suhbat',
       wait: 'Javob tayyorlanmoqda…', cut: 'Javob uzildi — qayta yuboring.', readonly: 'Bu hujjatga faqat o‘qish huquqingiz bor: javobni matnga qo‘shib bo‘lmaydi.',
@@ -22,7 +22,7 @@
       q: 'Hujjatdagi quyidagi joy haqida savol:\n«{quote}»\n\nSavol: {q}' },
     ru: { btn: 'Спросить', title: 'Спросить об этом месте', ph: 'Например: чем этот пункт рискован для меня?', send: 'Отправить',
       ctx: 'Контекст', whole: 'Весь документ', pickHint: 'Выделите пункт в тексте — вопрос будет о нём.',
-      cost: 'Каждый вопрос — 1 вопрос (единица чата). Ответ на основе lex.uz, с проверками как в обычном чате.',
+      cost: 'Каждый вопрос — 1 единица чата.',
       asComment: 'В комментарий', asText: 'В текст', commented: 'Комментарий добавлен', inserted: 'Добавлено в текст',
       noPlace: 'Место в документе не найдено — комментарий не добавить', chats: 'Открыть в диалогах', newQ: 'Новый диалог',
       wait: 'Готовим ответ…', cut: 'Ответ прервался — отправьте ещё раз.', readonly: 'У вас доступ только для чтения: ответ нельзя вставить в текст.',

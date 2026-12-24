@@ -9,7 +9,7 @@
 
   var S = {
     uz: {
-      title: 'Ishlar', lead: 'Bitta huquqiy ish bo‘yicha chatlar, hujjatlar, agent natijalari va yozuvlar bir joyda.',
+      title: 'Ishlar', lead: 'Ish bo‘yicha hamma narsa bir joyda.',
       new: 'Yangi ish', search: 'Ishlarni qidirish', open: 'Ochiq', closed: 'Yopilgan', all: 'Hammasi',
       empty: 'Hali ish yo‘q. Ish oching va unga chat, jadval, playbook yoki da’vo loyihasini qo‘shing.', emptyF: 'Bu filtrda ish yo‘q.',
       items: '{n} ta element', ws: 'Workspace', ro: 'Faqat o‘qish',
@@ -41,7 +41,7 @@
       yes: 'Ha', micDenied: 'Mikrofonga ruxsat berilmadi.',
     },
     ru: {
-      title: 'Дела', lead: 'Чаты, документы, результаты агентов и заметки по одному делу в одном месте.',
+      title: 'Дела', lead: 'Всё по делу в одном месте.',
       new: 'Новое дело', search: 'Поиск по делам', open: 'Открытые', closed: 'Закрытые', all: 'Все',
       empty: 'Дел пока нет. Откройте дело и добавьте в него чат, таблицу, playbook или проект иска.', emptyF: 'В этом фильтре дел нет.',
       items: 'Элементов: {n}', ws: 'Workspace', ro: 'Только чтение',
@@ -73,7 +73,7 @@
       yes: 'Да', micDenied: 'Нет доступа к микрофону.',
     },
     en: {
-      title: 'Matters', lead: 'Chats, documents, agent results and notes for one legal matter in one place.',
+      title: 'Matters', lead: 'Everything for one matter in one place.',
       new: 'New matter', search: 'Search matters', open: 'Open', closed: 'Closed', all: 'All',
       empty: 'No matters yet. Open one and add a chat, a table review, a playbook check or a claim draft to it.', emptyF: 'No matters in this filter.',
       items: '{n} items', ws: 'Workspace', ro: 'Read only',

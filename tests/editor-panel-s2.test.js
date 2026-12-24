@@ -13,7 +13,7 @@ test('no tab strip: the panel has its own page (chat, actions, history) and a "P
   assert.ok(!ed.includes('ed-dseg'), 'no segmented tab strip');
   assert.ok(ed.includes('<div class="ed-dhome" hidden>'));
   assert.ok(ed.includes('data-a="dock-home" hidden'), 'back to the panel\'s page, shown only while a panel is open');
-  assert.ok(ed.includes("$('[data-a=dock-home]', dock).onclick = showHome;") && ed.includes('if (dockBtn) dockBtn.onclick = showHome;'));
+  assert.ok(ed.includes("$('[data-a=dock-home]', dock).onclick = showHome;") && ed.includes('if (dockBtn) dockBtn.onclick = function () { if (dock.hidden) showHome(); else closeDock(); };'));
   assert.ok(ed.includes("else if (!activeTab() && !dock.hidden) homeOn = true;"), 'a panel\'s own x goes back to the panel\'s page');
 });
 

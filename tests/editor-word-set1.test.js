@@ -118,7 +118,7 @@ async function docxXml(html, opts) {
   await test('F1b: one right panel - tabs Tekshiruv / So\'rash / Izohlar (+ firm clauses), one at a time; a bottom sheet on a phone', () => {
     const ed = read('public', 'app', 'editor.js'), css = read('public', 'app', 'app.css');
     for (const a of ['ai', 'chk', 'ask', 'kb', 'cm']) assert.ok(!ed.includes('data-a="' + a + '"'), 'no top-bar button "' + a + '"');
-    assert.ok(ed.includes('data-a="dock" hidden'), 'one button, shown only while the panel is closed');
+    assert.ok(ed.includes('data-a="dock" aria-pressed="false"'), 'one button, always in its place: it opens and closes the panel (2026-12-24)');
     assert.ok(/\{ k: 'check', label: [^\n]*els: \[CHK && CHK\.el, AI && AI\.el\]\.filter\(Boolean\)/.test(ed), 'technical and legal checks share the first tab');
     assert.ok(ed.includes("TABS.forEach(function (x) { if (x !== t) x.els.forEach(function (el) { el.hidden = true; }); });"), 'one tab at a time');
     assert.ok(ed.includes("mo.observe(el, { attributes: true, attributeFilter: ['hidden'] })"), 'the strip follows a panel shown by its own code');
