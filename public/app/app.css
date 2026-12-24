@@ -1369,3 +1369,7 @@ html[lang=ru] .ed-doc hr[data-page-break]::after{content:"Разрыв стра�
 .ed-pg-measure .ed-pgap{display:none!important}
 .ed-paper.ed-paged .ed-doc hr[data-page-break]{margin:14px -76px 0;border-top-color:transparent}
 @media print{.ed-pgap{display:none!important}body.ed-on .ed-paper,body.ed-on .ed-doc{min-height:0!important}.ed-paper.ed-paged .ed-doc hr[data-page-break]{margin:0}}
+
+/* "Davom ettirish" for the person's field: the way to every chat under the list (find.js, role-topics.js) */
+.fd-more-r{padding:8px 4px 0;font-size:13px}
+.fd-more{color:var(--cta);text-decoration:none}.fd-more:hover{text-decoration:underline}

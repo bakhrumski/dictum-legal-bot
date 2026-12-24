@@ -9,15 +9,18 @@
     uz: { find: 'Qidirish', ph: 'Suhbat, hujjat, ish yoki bo‘lim nomi…', pages: 'Bo‘limlar', none: 'Hech narsa topilmadi. Nomidagi so‘zni yozing — matn ichidan qidirilmaydi.',
       hint: 'Nomi bo‘yicha: suhbatlar, hujjatlar, ishlar, natijalar', cont: 'Davom ettirish', empty: 'Hali hech narsa yo‘q — savol bering yoki hujjat yuklang.',
       kinds: { chat: 'Suhbat', doc: 'Hujjat', editor: 'Muharrirda', matter: 'Ish', run: 'Natija', page: 'Bo‘lim' }, shared: 'ulashilgan', closed: 'yopilgan',
-      keys: '↑↓ tanlash · Enter ochish · Esc yopish', fail: 'Qidiruv bajarilmadi' },
+      keys: '↑↓ tanlash · Enter ochish · Esc yopish', fail: 'Qidiruv bajarilmadi',
+      roleEmpty: 'Bu soha bo‘yicha hali suhbat yo‘q.', allChats: 'Barcha suhbatlar' },
     ru: { find: 'Поиск', ph: 'Название чата, документа, дела или раздела…', pages: 'Разделы', none: 'Ничего не найдено. Введите слово из названия — по тексту не ищем.',
       hint: 'По названию: чаты, документы, дела, результаты', cont: 'Продолжить', empty: 'Пока ничего нет — задайте вопрос или загрузите документ.',
       kinds: { chat: 'Чат', doc: 'Документ', editor: 'В редакторе', matter: 'Дело', run: 'Результат', page: 'Раздел' }, shared: 'общий', closed: 'закрыто',
-      keys: '↑↓ выбор · Enter открыть · Esc закрыть', fail: 'Поиск не выполнен' },
+      keys: '↑↓ выбор · Enter открыть · Esc закрыть', fail: 'Поиск не выполнен',
+      roleEmpty: 'По этой сфере чатов пока нет.', allChats: 'Все чаты' },
     en: { find: 'Search', ph: 'Name of a chat, document, matter or section…', pages: 'Sections', none: 'Nothing found. Type a word from the name — text is not searched.',
       hint: 'By name: chats, documents, matters, results', cont: 'Continue', empty: 'Nothing yet — ask a question or upload a document.',
       kinds: { chat: 'Chat', doc: 'Document', editor: 'In editor', matter: 'Matter', run: 'Result', page: 'Section' }, shared: 'shared', closed: 'closed',
-      keys: '↑↓ select · Enter open · Esc close', fail: 'Search failed' }
+      keys: '↑↓ select · Enter open · Esc close', fail: 'Search failed',
+      roleEmpty: 'No chats in this field yet.', allChats: 'All chats' }
   };
   function s(k) { var d = S[J.lang] || S.uz; return d[k] !== undefined ? d[k] : S.uz[k]; }
   J.findText = s;
@@ -58,18 +61,21 @@
 
   /* ---------- Davom ettirish (bosh sahifa) ---------- */
   /** Draws the last items of every kind into host; falls back to the recent chats when the server has no list. */
+  /** opts.role: the person's field (core.js J.roleView) - its chats only, documents and matters always (public/js/role-topics.js) */
   J.recentBlock = function (host, opts) {
     opts = opts || {};
     host.innerHTML = '<h3>' + esc(s('cont')) + '</h3><div class="rows fd-rows"><div class="skel"></div></div>';
-    var box = $('.fd-rows', host);
-    J.api('/api/recent').then(function (r) {
+    var box = $('.fd-rows', host), RT = G.JAIRoleTopics, byRole = !!(opts.role && RT && RT.filters(opts.role));
+    J.api('/api/recent' + (byRole ? '?n=30' : '')).then(function (r) {
       if (!document.body.contains(box)) return;
       if (!r.ok) { if (opts.onItems) opts.onItems(null); if (opts.fallback) opts.fallback(box); return; }
-      var list = (r.data.items || []).slice(0, opts.max || 8);
-      // U2: the home page asks "Nimadan boshlaysiz?" while there is nothing yet (start.js)
-      if (opts.onItems) opts.onItems(list);
-      if (!list.length) { box.innerHTML = '<div class="empty-state" style="padding:18px 4px;text-align:left">' + esc(s('empty')) + '</div>'; return; }
-      box.innerHTML = list.map(rowHtml).join('');
+      var all = r.data.items || [], list = (byRole ? RT.pick(opts.role, all) : all).slice(0, opts.max || 8);
+      // U2: the home page asks "Nimadan boshlaysiz?" while there is nothing yet (start.js) - by everything the person has
+      if (opts.onItems) opts.onItems(all.slice(0, opts.max || 8));
+      // chats of other fields are kept out of the list, never lost: "Barcha suhbatlar" opens them all
+      var more = byRole && list.length < all.length ? '<a class="fd-more" href="#/suhbatlar">' + esc(s('allChats')) + '</a>' : '';
+      if (!list.length) { box.innerHTML = '<div class="empty-state" style="padding:18px 4px;text-align:left">' + esc(s(all.length ? 'roleEmpty' : 'empty')) + (more ? ' ' + more : '') + '</div>'; return; }
+      box.innerHTML = list.map(rowHtml).join('') + (more ? '<div class="fd-more-r">' + more + '</div>' : '');
       fill(box, list);
       $$('.fd-row', box).forEach(function (a) { a.onclick = function (e) { e.preventDefault(); J.openItem(list[+a.dataset.i]); }; });
     });

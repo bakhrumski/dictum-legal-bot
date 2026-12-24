@@ -101,7 +101,7 @@
       // U1: "Davom ettirish" - the last items of every kind (find.js); the recent chats when it cannot load
       // U2 / F1: nothing yet -> no field chips and no empty list, an example question in the box
       var leanFresh = freshHome(lean, lc, !preview);
-      if (J.recentBlock) J.recentBlock($('.recent', lean), { max: 5, onItems: leanFresh, fallback: function () { $('.recent h3', lean).textContent = t('recent'); drawLeanRecent(); } });
+      if (J.recentBlock) J.recentBlock($('.recent', lean), { max: 5, role: J.roleView ? J.roleView() : null, onItems: leanFresh, fallback: function () { $('.recent h3', lean).textContent = t('recent'); drawLeanRecent(); } });
       else { drawLeanRecent(); J.on('sessions', function () { if (document.body.contains(lean)) drawLeanRecent(); }); }
       // the client's field: picked here, saved as their type (grants nothing), the view follows it
       var ch = $('.rv-change', lean); if (ch) ch.onclick = function () { var pk = $('.rv-pick', lean); pk.hidden = !pk.hidden; };
