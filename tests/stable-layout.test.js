@@ -25,6 +25,11 @@ test('editor: the panel button never hides (it opens and closes the panel); the 
   assert.ok(css.includes('.ed-st{min-width:8em}'), 'saving / saved keep one width');
 });
 
+test('editor: the panel button shows when the panel is open', () => {
+  assert.ok(css.includes('.ed-top .pill.ghost[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--cta);color:var(--cta-dark)}'));
+  assert.ok(ed.includes("dockBtn.setAttribute('aria-pressed', open ? 'true' : 'false')"));
+});
+
 test('page texts are short: no lead of more than 90 letters on the pages that were cut', () => {
   const keys = [['library.js', 'lead'], ['matters.js', 'lead'], ['tools.js', 'lead'], ['firm-kb.js', 'lead'], ['contract.js', 'sub'], ['playbook.js', 'sub'],
     ['tabular.js', 'sub'], ['editor-draft.js', 'lead'], ['adaptive.js', 'lead'], ['queue.js', 'leadStaff'], ['queue.js', 'leadMaster']];
