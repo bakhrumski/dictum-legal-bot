@@ -19,7 +19,8 @@
  * starts by itself.
  *
  * Who gets it: VOICE_INSTANT = master (default: a database master only),
- * all, off (the card with [Bajarish] for everyone, as before).
+ * all, off (the card with [Bajarish] for everyone, as before). The "Buyruq"
+ * button of every page (PR 2) has the same three values: VOICE_BUTTON.
  */
 
 const RULES = {
@@ -48,9 +49,9 @@ function ruleOf(cmd) {
 }
 
 /** Whether commands start at once for this account; a failed check means the card with its button. */
-function createInstantGate({ pool }) {
+function createInstantGate({ pool, name = 'VOICE_INSTANT' }) {
   return async (adminId) => {
-    const mode = String(process.env.VOICE_INSTANT || 'master').toLowerCase();
+    const mode = String(process.env[name] || 'master').toLowerCase();
     if (mode === 'off' || !adminId) return false;
     if (mode === 'all') return true;
     try {

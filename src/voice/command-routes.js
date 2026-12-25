@@ -3,12 +3,14 @@
 /**
  * Voice commands level 2 over HTTP (V1, docs/design/ovozli-buyruqlar-2.md §4):
  *
- *   POST /api/voice/command/parse { text, place: 'chat'|'matters', voice, lang }
+ *   GET  /api/voice/command/button -> { button }: whether this account sees "Buyruq" on every page (VOICE_BUTTON)
+ *   POST /api/voice/command/parse { text, place: 'chat'|'matters'|'button', voice, lang }
  *        -> { command: null } | { command: { kind, action, label, name, route?, href?, token, level, undo, instant } }
  *           instant: the page runs it at once (src/voice/actions.js, VOICE_INSTANT)
- *   POST /api/voice/command/run   { token, lastMatterId, context: { chatId, title } }
- *        -> open / blocked: { route | href } (the page goes there), by name: { item } or { find, many };
+ *   POST /api/voice/command/run   { token, lastMatterId, matterId, context: { chatId, title } }
+ *        -> open / blocked: { route | href } (the page goes there), by name: { item } or { find, many, items };
  *           matter: what src/matters/commands.js answers (its own confirmations stay);
+ *           several under one name: { matters, again } - run again with token: again, matterId;
  *           context: copy / Word / analysis are done by the page; attaching the
  *           chat to a named matter is written here (else the page's picker)
  *
@@ -27,10 +29,11 @@ const commands = require('./commands');
 const events = require('./command-events');
 const actions = require('./actions');
 
-function mountVoiceCommandRoutes(app, { requireAuth, requireSameOrigin, requireMasterAdmin = null, pool, matterStore = null }) {
+function mountVoiceCommandRoutes(app, { requireAuth, requireSameOrigin, requireMasterAdmin = null, pool, matterStore = null, dictationOn = () => true }) {
   const off = () => String(process.env.VOICE_COMMANDS || '').toLowerCase() === 'off';
   const me = req => req.session.adminId;
   const startsAtOnce = actions.createInstantGate({ pool });
+  const hasButton = actions.createInstantGate({ pool, name: 'VOICE_BUTTON' });
   const guard = fn => async (req, res) => {
     res.set('Cache-Control', 'no-store');
     if (off()) return res.status(503).json({ error: 'unavailable' });
@@ -40,9 +43,13 @@ function mountVoiceCommandRoutes(app, { requireAuth, requireSameOrigin, requireM
     }
   };
 
+  app.get('/api/voice/command/button', requireAuth, guard(async (req, res) => {
+    res.json({ button: !!dictationOn() && await hasButton(me(req)) });
+  }));
+
   app.post('/api/voice/command/parse', requireSameOrigin, requireAuth, guard(async (req, res) => {
     const b = req.body || {};
-    const place = ['chat', 'matters'].includes(b.place) ? b.place : 'chat';
+    const place = ['chat', 'matters', 'button'].includes(b.place) ? b.place : 'chat';
     const cmd = commands.parse(b.text, { place, voice: b.voice === true });
     if (!cmd) return res.json({ command: null });
     const via = b.voice === true ? 'voice' : 'text';
@@ -58,10 +65,10 @@ function mountVoiceCommandRoutes(app, { requireAuth, requireSameOrigin, requireM
     const store = matterStore || require('../matters/store').createMatterStore({ db: pool, resolveEntitlement: require('../rag/tariff-ledger').resolveEntitlement });
     const ctx = b.context && typeof b.context === 'object' ? { chatId: b.context.chatId, title: b.context.title } : null;
     const held = commands.peek(b.token, me(req));
-    const out = await commands.run(b.token, { adminId: me(req), store, db: pool, lastMatterId: b.lastMatterId || null, context: ctx });
+    const out = await commands.run(b.token, { adminId: me(req), store, db: pool, lastMatterId: b.lastMatterId || null, matterId: b.matterId || null, context: ctx });
     if (!out.ok) return res.status(out.status || 400).json({ error: out.error, message: out.message || null });
     // run, or run and it asked something back (a name, a matter to pick, a confirmation)
-    if (held) events.note(pool, { ...held, outcome: out.needsTitle || out.needsPick || out.confirm ? 'ask' : 'run' });
+    if (held) events.note(pool, { ...held, outcome: out.needsTitle || out.needsPick || out.confirm || out.again ? 'ask' : 'run' });
     const { ok, ...rest } = out;
     res.json(rest);
   }));

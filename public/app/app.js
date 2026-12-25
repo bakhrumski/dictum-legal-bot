@@ -31,6 +31,7 @@
     }).join('');
     markNav();
     if (J.drawBottomNav) J.drawBottomNav();
+    if (J.drawCommand) J.drawCommand();
   }
   J.redrawNav = function () { drawNav(); };
   function markNav() {

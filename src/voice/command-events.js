@@ -13,7 +13,7 @@
  * cancel ([Bekor]).
  */
 
-const PLACES = ['chat', 'matters', 'telegram'];
+const PLACES = ['chat', 'matters', 'telegram', 'button'];
 const KINDS = ['open', 'matter', 'context', 'blocked'];
 const OUTCOMES = ['shown', 'run', 'ask', 'as_question', 'cancel'];
 

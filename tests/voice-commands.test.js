@@ -69,7 +69,7 @@ const V = { place: 'chat', voice: true };
   });
 
   await test('legal questions are not commands: no string of the tests and no evaluation question is taken for one', () => {
-    const own = new Set([path.basename(__filename), 'matter-commands.test.js', 'matters.db.test.js', 'voice-glossary.db.test.js', 'uz-alphabet.test.js']);
+    const own = new Set([path.basename(__filename), 'voice-button.test.js', 'matter-commands.test.js', 'matters.db.test.js', 'voice-glossary.db.test.js', 'uz-alphabet.test.js']);
     const seen = new Set();
     for (const f of fs.readdirSync(__dirname)) {
       if (!f.endsWith('.js') || own.has(f)) continue;
@@ -82,7 +82,7 @@ const V = { place: 'chat', voice: true };
     // strings that ARE commands on purpose elsewhere: the bot's account action "limitim qancha?" (account-tools
     // tests), and page names used as labels - saying a page's name opens it, which is the point
     const meant = new Set(['Limitim qancha?', 'limit ', 'Hujjat tahlili', 'Jadvalli tahlil', 'Tayyor buyruqlar']);
-    const hits = [...seen].filter(q => !meant.has(q) && (vc.parse(q, { place: 'matters' }) || vc.parse(q, { place: 'telegram' }) || vc.parse(q, { place: 'chat', voice: true })));
+    const hits = [...seen].filter(q => !meant.has(q) && (vc.parse(q, { place: 'matters' }) || vc.parse(q, { place: 'telegram' }) || vc.parse(q, { place: 'chat', voice: true }) || vc.parse(q, { place: 'button', voice: true })));
     assert.ok(seen.size > 1000, `strings scanned: ${seen.size}`);
     assert.deepStrictEqual(hits, []);
   });
@@ -282,7 +282,8 @@ const V = { place: 'chat', voice: true };
     assert.match(routes, /rule\.starts && await startsAtOnce/u);
     const page = fs.readFileSync(path.join(__dirname, '../public/app/chat.js'), 'utf8');
     assert.match(page, /if \(instant\) \{ card\.hidden = true; runIt\(null\); \}/u);
-    assert.match(page, /st\.files\.length \|\| st\.busy[^\n]*c\.instant = false/u, 'leaving the page must lose nothing');
+    assert.match(page, /function loses\(\) \{ return !!\(st\.files\.length \|\| st\.busy/u);
+    assert.match(page, /if \(loses\(\)[^\n]*c\.instant = false/u, 'leaving the page must lose nothing');
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);
