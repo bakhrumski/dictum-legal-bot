@@ -145,6 +145,26 @@ const UI = [
     re: [/^(?:kunduzgi|yorug'|oq)\s+(?:rejim|ko'rinish)(?:ni|ga)?(?:\s+(?:yoq|yoqing|o't|o'tkaz|qo'y))?$/u, /^tungi\s+rejim(?:ni)?\s+o'chir(?:ing)?$/u, /^(?:включи\s+)?(?:светл(?:ая|ую)\s+тем[ау]|дневной\s+режим)$/u] },
 ];
 
+/**
+ * Moving about, said in passing (2026-12-25, owner: "“Orqaga qayt” buyrug'ini tanimadi").
+ * Done by the page like the theme. leaves: the page is left or loaded again, so
+ * a draft waits for [Bajarish] (public/app/command.js).
+ */
+const to = "(?:ga|cha(?:ga)?)?(?:\\s+(?:o't|o'ting|o'tkaz|o'tkazing|o'zgartir|o'zgartiring|almashtir|almashtiring|qil|qiling|qo'y))?";
+const lang2 = (uz, ru) => [new RegExp(`^(?:til(?:ni)?\\s+)?${uz}(?:\\s+til(?:i|ini)?)?${to}$`, 'u'), new RegExp(`^(?:(?:переключи|смени|поменяй|сделай|включи)(?:\\s+язык)?(?:\\s+на)?\\s+)?(?:${ru})(?:\\s+язык)?$`, 'u')];
+UI.push(
+  { action: 'back', leaves: true, label: { uz: 'Orqaga', ru: 'Назад' },
+    re: [/^(?:(?:bitta|bir)\s+)?(?:orqaga|ortga)(?:\s+(?:qayt|qayting|qaytar|qaytaring|yur|yuring|o't))?$/u, /^(?:oldingi|avvalgi)\s+sahifa(?:ga)?(?:\s+(?:qayt|qayting|o't|och|oching))?$/u, /^(?:вернись|вернуться|верни|иди)?\s*назад$/u, /^(?:вернись|(?:на\s+)?предыдущ(?:ая|ую)\s+страниц[ау])$/u] },
+  { action: 'refresh', leaves: true, label: { uz: 'Sahifani yangilash', ru: 'Обновить страницу' },
+    re: [/^sahifa(?:ni)?\s+(?:yangila|yangilang|qayta\s+yukla)$/u, /^(?:обнови|перезагрузи)\s+страницу$/u] },
+  { action: 'lang_uz', leaves: true, label: { uz: 'O‘zbek tili', ru: 'Узбекский язык' }, re: lang2("o'zbek", 'узбекский|узбекском|по-узбекски') },
+  { action: 'lang_ru', leaves: true, label: { uz: 'Rus tili', ru: 'Русский язык' }, re: lang2('rus', 'русский|русском|по-русски') },
+  { action: 'lang_en', leaves: true, label: { uz: 'Ingliz tili', ru: 'Английский язык' }, re: lang2('ingliz', 'английский|английском|по-английски') },
+  { action: 'scroll_down', label: { uz: 'Pastga', ru: 'Вниз' }, re: [/^(?:sahifa(?:ni)?\s+)?past(?:ga|roqqa)(?:\s+(?:tush|tushing|tushir|o't))?$/u, /^(?:листай\s+|прокрути\s+)?(?:вниз|ниже)$/u] },
+  { action: 'scroll_up', label: { uz: 'Yuqoriga', ru: 'Вверх' }, re: [/^(?:sahifa(?:ni)?\s+)?(?:yuqori|tepa)(?:ga|roqqa)(?:\s+(?:chiq|chiqing|chiqar|o't))?$/u, /^(?:листай\s+|прокрути\s+)?(?:вверх|выше)$/u] },
+  { action: 'search', label: { uz: 'Qidiruv', ru: 'Поиск' }, re: [new RegExp(`^qidir(?:uv|ish)(?:ni|ga)?${OPEN}$`, 'u'), /^(?:открой\s+)?поиск$/u] },
+);
+
 /** 3.4: never by voice - the card offers the page where it is done by hand. */
 const BLOCKED = [
   { action: 'delete_account', route: '/hisob', re: [/^(?:akkaunt(?:im)?|hisob(?:im)?)(?:ni)?\s+(?:o'chir|o'chiring|o'chirib\s+tashla)$/u, /^удали(?:ть)?\s+(?:мой\s+)?аккаунт$/u] },
@@ -175,7 +195,13 @@ const TEXTS = {
  * bot answers open and blocked commands with a link (`appPath`); matter
  * commands keep their own path there (src/matters/commands.js).
  */
-function parse(text, { place = 'chat', voice = false } = {}) {
+function parse(text, opts = {}) {
+  const cmd = parseLatin(text, opts);
+  if (cmd || !/[\u0400-\u04FF]/u.test(String(text || ''))) return cmd;
+  // Uzbek speech is often written down in Cyrillic when the page is Russian: read once more in Latin letters
+  return parseLatin(require('../drafting/doc-layout').cyrToLat(String(text)), opts);
+}
+function parseLatin(text, { place = 'chat', voice = false } = {}) {
   const raw = String(text || '').trim();
   if (!raw || raw.length > MAX_LEN) return null;
   if (place === 'chat' && !voice) return null;
@@ -186,7 +212,7 @@ function parse(text, { place = 'chat', voice = false } = {}) {
   }
   if (place !== 'telegram') {
     for (const u of UI) {
-      if (u.re.some(re => re.test(t))) return { kind: 'context', action: u.action, label: u.label[L] || u.label.uz, name: u.label[L] || u.label.uz, lang: L };
+      if (u.re.some(re => re.test(t))) return { kind: 'context', action: u.action, label: u.label[L] || u.label.uz, name: u.label[L] || u.label.uz, leaves: !!u.leaves, lang: L };
     }
   }
   if (place === 'chat' || place === 'button') {

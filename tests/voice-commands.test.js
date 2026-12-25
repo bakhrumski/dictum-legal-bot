@@ -81,7 +81,7 @@ const V = { place: 'chat', voice: true };
       "Akkauntimni o'chirsam ma'lumotlarim qoladimi?", 'Tariflar qachon oshadi', 'Мой лимит закончился, что делать?']) seen.add(q);
     // strings that ARE commands on purpose elsewhere: the bot's account action "limitim qancha?" (account-tools
     // tests), and page names used as labels - saying a page's name opens it, which is the point
-    const meant = new Set(['Limitim qancha?', 'limit ', 'Hujjat tahlili', 'Jadvalli tahlil', 'Tayyor buyruqlar']);
+    const meant = new Set(['Limitim qancha?', 'qidiruv ', 'limit ', 'Hujjat tahlili', 'Jadvalli tahlil', 'Tayyor buyruqlar']);
     const hits = [...seen].filter(q => !meant.has(q) && (vc.parse(q, { place: 'matters' }) || vc.parse(q, { place: 'telegram' }) || vc.parse(q, { place: 'chat', voice: true }) || vc.parse(q, { place: 'button', voice: true })));
     assert.ok(seen.size > 1000, `strings scanned: ${seen.size}`);
     assert.deepStrictEqual(hits, []);

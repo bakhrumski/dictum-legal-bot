@@ -81,12 +81,13 @@
     // a staff lawyer works for the platform: shown as "Ekspert" (a client lawyer is role user with client type lawyer)
     $('#me small').textContent = J.isStaff() ? (u.role === 'lawyer' ? 'Ekspert' : u.role) : (u.username ? '@' + u.username : '');
   }
+  function langButtons() { return ['uz', 'ru', 'en'].map(function (l) { return '<button type="button" data-l="' + l + '" class="' + (l === J.lang ? 'on' : '') + '" aria-pressed="' + (l === J.lang) + '">' + l.toUpperCase() + '</button>'; }).join(''); }
   function meMenu() {
     var old = $('#mePop'); if (old) { old.remove(); return; }
     var btn = $('#me'), r = btn.getBoundingClientRect();
     var pop = J.h('<div class="popover" id="mePop" role="menu">' +
       '<button class="mi" data-a="acc">' + J.icon('user') + '<span class="mi-t">' + esc(t('me.account')) + '</span></button>' +
-      '<div class="mi" style="cursor:default">' + J.icon('globe') + '<span class="mi-t">' + esc(t('me.lang')) + '</span><span class="seg">' + ['uz', 'ru', 'en'].map(function (l) { return '<button data-l="' + l + '" class="' + (l === J.lang ? 'on' : '') + '">' + l.toUpperCase() + '</button>'; }).join('') + '</span></div>' +
+      '<div class="mi" style="cursor:default">' + J.icon('globe') + '<span class="mi-t">' + esc(t('me.lang')) + '</span><span class="seg">' + langButtons() + '</span></div>' +
       '<button class="mi" data-a="tg">' + J.icon('tg') + '<span class="mi-t">' + esc(t('tg.menu')) + '</span>' + (J.tg && J.tg.linked ? '<span class="tag">✓</span>' : '') + '</button>' +
       '<button class="mi" data-a="theme">' + J.icon('moon') + '<span class="mi-t">' + esc(t('me.theme')) + '</span><span class="tag">' + (J.theme === 'dark' ? '●' : '○') + '</span></button>' +
       '<a class="mi" href="/index.html">' + J.icon('globe') + '<span class="mi-t">' + esc(t('me.site')) + '</span></a>' +
@@ -151,6 +152,9 @@
     J.applyI18n(document);
     $('#newBtn').onclick = J.newChat;
     $('#me').onclick = meMenu;
+    // the phone's side panel: the language is there without opening the account menu
+    $('#sideLang').innerHTML = langButtons();
+    $$('#sideLang [data-l]').forEach(function (b) { b.onclick = function () { if (b.dataset.l !== J.lang) J.setLang(b.dataset.l); }; });
     $('#burger').onclick = function () { document.body.classList.toggle('nav-open'); };
     // chap panelni yig'ish: kompyuterda faqat belgilar qoladi (tanlov eslab qolinadi); telefonda panelni yopadi
     $('#collapse').onclick = function () {
@@ -160,7 +164,7 @@
       this.setAttribute('aria-expanded', String(!mini)); this.title = t(mini ? 'side.expand' : 'side.collapse');
     };
     if (document.documentElement.classList.contains('side-mini')) { $('#collapse').setAttribute('aria-expanded', 'false'); $('#collapse').title = t('side.expand'); }
-    document.addEventListener('click', function (e) { if (document.body.classList.contains('nav-open') && !e.target.closest('.side') && !e.target.closest('#burger')) document.body.classList.remove('nav-open'); });
+    document.addEventListener('click', function (e) { if (document.body.classList.contains('nav-open') && !e.target.closest('.side') && !e.target.closest('#mePop') && !e.target.closest('#burger')) document.body.classList.remove('nav-open'); });
     $$('#scope button').forEach(function (b) { b.onclick = function () { J.go(b.dataset.s === 'team' ? '#/jamoa?ai' : '#/'); }; });
     await J.loadBots();
     J.tg.bot = J.bots.legal;

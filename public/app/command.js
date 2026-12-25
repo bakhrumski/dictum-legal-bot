@@ -25,10 +25,10 @@
 
   /* ---------- gap tugaganini sezish ----------
      level: J.micMeter's 0..1, ten times a second. The floor follows the room's noise: down at once, up slowly.
-     'stop' - something was said and 1.8 s of quiet followed; 'quiet' - nothing for 10 s. A level that never moves
+     'stop' - something was said and 1.4 s of quiet followed; 'quiet' - nothing for 10 s. A level that never moves
      (no audio context) decides nothing: the person presses [Tayyor]. */
   J.speechEnd = function (o) {
-    var hold = (o && o.hold) || 1800, wait = (o && o.wait) || 10000;
+    var hold = (o && o.hold) || 1400, wait = (o && o.wait) || 10000;
     var floor = 0.03, loud = 0, heard = false, quietAt = 0, startAt = 0, alive = false;
     return function (level, now) {
       startAt = startAt || now;
@@ -173,28 +173,34 @@
     var w = show('busy', s('busy'), '<div class="cw-w"><span class="spin"></span></div>'), fd = new FormData();
     fd.append('file', blob, 'command.' + (/ogg/.test(blob.type) ? 'ogg' : /mp4|aac/.test(blob.type) ? 'm4a' : 'webm'));
     fd.append('lang', J.lang === 'ru' ? 'ru' : 'uz');
+    // the answer already holds the command: one trip to the server, not two
+    fd.append('place', 'button');
     var r = await J.api('/api/voice/dictate', { method: 'POST', body: fd });
     if (w.gone) return;
     if (!r.ok) { typed(s('title'), '', J.errMsg(r.data) + ' ' + s('type')); return; }
-    understand(String(r.data.text || '').trim(), true);
+    understand(String(r.data.text || '').trim(), true, r.data);
   }
 
   /** The words of a command: a pick from the open list, a command of this page, or nothing (and nothing is done). */
-  async function understand(text, voice) {
+  async function understand(text, voice, said) {
     var w = win; if (!w) return;
     if (w.choice) {
-      var n = J.pickSpoken(text, w.choice.titles);
+      var n = -1;
+      (said && said.texts || [text]).forEach(function (x) { if (n < 0) n = J.pickSpoken(x, w.choice.titles); });
       if (n > -1) { var c0 = w.choice; w.choice = null; show('card', s('title'), ''); w.body.appendChild(c0.card); c0.choose(n); return; }
       w.choice = null;
     }
-    var p = await J.api('/api/voice/command/parse', { method: 'POST', body: { text: text, place: 'button', voice: voice } });
-    if (w.gone) return;
-    var c = p.ok && p.data && p.data.command;
+    var c = said && said.command;
+    if (!said || said.command === undefined) {
+      var p = await J.api('/api/voice/command/parse', { method: 'POST', body: { text: text, place: 'button', voice: voice } });
+      if (w.gone) return;
+      c = p.ok && p.data && p.data.command;
+    }
     if (!c) { typed(s('miss'), text, s('missNote')); return; }
     var box = J.openComposer && document.body.contains(J.openComposer.el) ? J.openComposer : null;
     if (c.kind === 'context' && !J.voiceUi[c.action] && !(box && box.can(c))) { typed(s('here'), text, s('hereNote')); return; }
     // leaving the page would lose a draft, a file or an answer being written: the card waits for its button
-    if ((c.kind !== 'context' && box && (box.loses() || box.draft())) || (c.action === 'copy_answer' && !J.canCopyLater())) c.instant = false;
+    if (((c.kind !== 'context' || c.leaves) && box && (box.loses() || box.draft())) || (c.action === 'copy_answer' && !J.canCopyLater())) c.instant = false;
     var m = /^#\/ishlar\/([^/?]+)/.exec(location.hash || '');
     show('card', s('title'), '<div class="cw-w"><span class="spin"></span><span class="muted">' + esc(s('run')) + '</span></div>');
     var card = J.voiceCard(w.body, c, text, {

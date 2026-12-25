@@ -180,8 +180,21 @@
   /** What the page itself does (src/voice/commands.js UI). Returns how to take it back, or null when it was so already. */
   J.voiceUi = {
     theme_dark: function () { if (J.theme === 'dark') return null; J.toggleTheme(); return J.toggleTheme; },
-    theme_light: function () { if (J.theme !== 'dark') return null; J.toggleTheme(); return J.toggleTheme; }
+    theme_light: function () { if (J.theme !== 'dark') return null; J.toggleTheme(); return J.toggleTheme; },
+    // moving about: seen at once, so nothing is said about it (undefined)
+    back: function () { if (trail.length > 1) history.back(); else J.go('#/'); },
+    refresh: function () { location.reload(); },
+    lang_uz: function () { return toLang('uz'); }, lang_ru: function () { return toLang('ru'); }, lang_en: function () { return toLang('en'); },
+    scroll_down: function () { scrollPage(1); }, scroll_up: function () { scrollPage(-1); },
+    search: function () { J.openFind(''); }
   };
+  var trail = []; // the pages opened since the app was loaded: "orqaga" never leaves the app
+  J.on('route', function (h) { if (trail[trail.length - 2] === h) trail.pop(); else if (trail[trail.length - 1] !== h) trail.push(h); });
+  function toLang(l) { if (J.lang === l) return null; J.setLang(l); }
+  function scrollPage(d) {
+    var el = [$('.chatv .thread'), $('.ed-scroll'), $('#view')].filter(function (x) { return x && x.scrollHeight > x.clientHeight + 4; })[0];
+    if (el) el.scrollBy({ top: d * el.clientHeight * 0.85, behavior: 'smooth' });
+  }
   /** Where an "open" command leads: a page, one thing found by its name, or the search window with the words. */
   J.voiceGo = function (d) {
     if (d.href) { location.href = d.href; return; }
@@ -240,8 +253,13 @@
         J.api('/api/voice/command/run', { method: 'POST', body: { token: c.token } });
         var back = J.voiceUi[c.action]();
         close(); if (opts.onDone) opts.onDone({ kind: 'context', action: c.action });
-        if (back) opened(c.label, back); else J.toast(c.label);
+        if (back) opened(c.label, back); else if (back === null) J.toast(c.label);
         return;
+      }
+      // a page known already opens at once; the server only counts it
+      if (instant && c.direct && !b) {
+        J.api('/api/voice/command/run', { method: 'POST', body: { token: token } });
+        return go({ kind: 'open', route: c.route, href: c.href });
       }
       // V4: an action on the open chat sends the chat it is about (saved first when it is new)
       var ctx = c.kind === 'context' && opts.context ? await opts.context() : null;
@@ -491,7 +509,7 @@
       if (c.kind === 'context' && !J.voiceUi[c.action] && !canAct(c)) return;
       // at once only when leaving the page loses nothing: no file waiting, no answer being written, the chat saved
       var chatId = opts.chatId ? opts.chatId() : null;
-      if (loses() || (c.action === 'copy_answer' && !J.canCopyLater())) c.instant = false;
+      if (loses() && (c.kind !== 'context' || c.leaves || !J.voiceUi[c.action]) || (c.action === 'copy_answer' && !J.canCopyLater())) c.instant = false;
       vcCard = J.voiceCard(el, c, text, {
         ask: true,
         askAgain: function (q) { J.askAgain(chatId, q); },

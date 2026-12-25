@@ -839,6 +839,7 @@ app.post('/api/voice/transcribe', require('../auth/same-origin').requireSameOrig
 const VOICE_DICTATE_MAX_SEC = 120;
 // each account's own speech glossary (src/voice/user-glossary.js, migration 021)
 const userGlossary = require('../voice/user-glossary').mountGlossaryRoutes(app, { db: pool, requireAuth, requireSameOrigin: require('../auth/same-origin').requireSameOrigin });
+let voiceCommands = null; // set where the command routes are mounted
 function dictationOn() {
   try { return String(process.env.VOICE_DICTATION || 'on').toLowerCase() !== 'off' && require('../ai/stt').sttEnabled(); } catch (_) { return false; }
 }
@@ -855,6 +856,15 @@ app.post('/api/voice/dictate', require('../auth/same-origin').requireSameOrigin,
   if (measured == null) return res.status(422).json({ error: 'audio_unreadable', message: said.say('unreadable', lang) });
   if (measured > VOICE_DICTATE_MAX_SEC + 5) return res.status(413).json({ error: 'too_long', message: said.say('too_long', lang) });
   try {
+    // the "Buyruq" button: read as Uzbek and as Russian at once, and answered with the command itself
+    if (req.body.place === 'button' && voiceCommands) {
+      const t0 = Date.now();
+      const heard = await require('../voice/command-speech').hearCommand(req.file.buffer, { contentType: audioMime(req.file), durationSec: Math.max(1, Math.round(measured)), filename: req.file.originalname || 'command.webm' });
+      console.log(`[VOICE] command: ${measured.toFixed(1)}s of speech read in ${Date.now() - t0} ms (${heard.lang || 'nothing heard'})`);
+      if (!heard.text) return res.status(422).json({ error: 'no_speech', message: said.say('no_speech', lang) });
+      const command = heard.text.length <= 300 ? await voiceCommands.describe(heard.text, req.session.adminId, { place: 'button', voice: true }) : null;
+      return res.json({ text: heard.text.slice(0, 4000), texts: heard.texts.map(x => x.slice(0, 300)), provider: heard.provider, command });
+    }
     const r = await require('../ai/stt').transcribeDetailed(req.file.buffer, {
       contentType: audioMime(req.file), language: lang, mixed: lang === 'ru', diarize: false, durationSec: Math.max(1, Math.round(measured)), filename: req.file.originalname || 'dictation.webm',
     });
@@ -12478,7 +12488,7 @@ async function runMigrations() {
     // Voice commands level 2 (docs/design/ovozli-buyruqlar-2.md): a spoken
     // command becomes a card; nothing runs until its token is run. No AI, no unit.
     try {
-      require('../voice/command-routes').mountVoiceCommandRoutes(app, {
+      voiceCommands = require('../voice/command-routes').mountVoiceCommandRoutes(app, {
         requireAuth, requireSameOrigin: require('../auth/same-origin').requireSameOrigin, requireMasterAdmin, pool, matterStore, dictationOn,
       });
     } catch (e) { console.log('[VOICE-CMD] Mount skipped:', e.message); }

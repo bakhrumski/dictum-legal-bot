@@ -1587,6 +1587,18 @@ Known state of the suites (Sept 2026):
   chat come from `J.openComposer`; a draft there, a file, a running answer or
   an unsaved chat keeps the card with [Bajarish]. "yozuv qo'sh ..." needs no
   colon any more. `tests/voice-button.test.js`.
+  After the owner's first try on a phone (2026-12-25): the button's recording
+  is read as Uzbek and as Russian at once (`src/voice/command-speech.js`; the
+  page's language says nothing about a one-second command) and the reading
+  that is a command wins; `/api/voice/dictate` with `place=button` answers
+  with the command itself, a known page opens without waiting for `run`
+  (`direct`), the end of speech is 1.4 s. Uzbek written down in Cyrillic is
+  read again in Latin letters (`parse`). New `UI` commands, done by the page
+  (`J.voiceUi`): back, refresh, language, scroll, search; `leaves` marks those
+  that leave the page, so a draft waits for [Bajarish]. The log line
+  `[VOICE] command: ... ms` says how long the reading took. On a phone the
+  account menu (`#mePop`) opens over the side panel, and the language is in
+  the panel itself (`#sideLang`).
   V5 (2026-10-30, migration 035): in Telegram an open / blocked command,
   typed or spoken, is answered with its link and one URL button (intent
   `ilova_sahifa` after the matter and account actions, `appPath`; nothing is

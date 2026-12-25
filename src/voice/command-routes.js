@@ -43,6 +43,20 @@ function mountVoiceCommandRoutes(app, { requireAuth, requireSameOrigin, requireM
     }
   };
 
+  /** What the page gets for a text: the command with its token, or null. Also used by /api/voice/dictate for the button. */
+  async function describe(text, adminId, { place, voice }) {
+    const cmd = commands.parse(text, { place, voice });
+    if (!cmd) return null;
+    const via = voice ? 'voice' : 'text';
+    const token = commands.issue(cmd, adminId, Date.now(), { place, via });
+    events.note(pool, { place, kind: cmd.kind, action: cmd.action, outcome: 'shown', via, lang: cmd.lang });
+    const rule = actions.ruleOf(cmd);
+    const instant = rule.starts && await startsAtOnce(adminId);
+    // direct: the page is known already, so it opens without waiting for /run
+    const direct = cmd.kind === 'open' && !cmd.q && !!cmd.route;
+    return { kind: cmd.kind, action: cmd.action, label: cmd.label, name: cmd.name || null, route: cmd.route, href: cmd.href, token, level: rule.level, undo: rule.undo, leaves: !!cmd.leaves, direct, instant };
+  }
+
   app.get('/api/voice/command/button', requireAuth, guard(async (req, res) => {
     res.json({ button: !!dictationOn() && await hasButton(me(req)) });
   }));
@@ -50,14 +64,7 @@ function mountVoiceCommandRoutes(app, { requireAuth, requireSameOrigin, requireM
   app.post('/api/voice/command/parse', requireSameOrigin, requireAuth, guard(async (req, res) => {
     const b = req.body || {};
     const place = ['chat', 'matters', 'button'].includes(b.place) ? b.place : 'chat';
-    const cmd = commands.parse(b.text, { place, voice: b.voice === true });
-    if (!cmd) return res.json({ command: null });
-    const via = b.voice === true ? 'voice' : 'text';
-    const token = commands.issue(cmd, me(req), Date.now(), { place, via });
-    events.note(pool, { place, kind: cmd.kind, action: cmd.action, outcome: 'shown', via, lang: cmd.lang });
-    const rule = actions.ruleOf(cmd);
-    const instant = rule.starts && await startsAtOnce(me(req));
-    res.json({ command: { kind: cmd.kind, action: cmd.action, label: cmd.label, name: cmd.name || null, route: cmd.route, href: cmd.href, token, level: rule.level, undo: rule.undo, instant } });
+    res.json({ command: await describe(b.text, me(req), { place, voice: b.voice === true }) });
   }));
 
   app.post('/api/voice/command/run', requireSameOrigin, requireAuth, guard(async (req, res) => {
@@ -97,6 +104,7 @@ function mountVoiceCommandRoutes(app, { requireAuth, requireSameOrigin, requireM
       }
     });
   }
+  return { describe };
 }
 
 module.exports = { mountVoiceCommandRoutes };
