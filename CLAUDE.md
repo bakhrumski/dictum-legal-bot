@@ -1042,7 +1042,13 @@ Known state of the suites (Sept 2026):
   `GEMINI_API_KEY` is set (it is, for OCR) and VoiceLab behind it;
   `STT_PROVIDER=voicelab` puts VoiceLab back first. The Gemini reply parser
   was never checked against a live call (`/api/admin/stt/compare` shows the
-  raw reply); a failure falls to VoiceLab. Moslashish names Google and
+  raw reply); a failure falls to VoiceLab.
+  (2026-12-25: every voice call had failed with "fetch failed" since cheerio
+  1.2 / undici 7.30 (#639) - the upload set its own Content-Length, which
+  Node's fetch doubled; never set Content-Length on a `fetch`. An iPhone
+  records audio/mp4, not on Gemini's list: decoded to WAV first. Failures
+  name the step and cause, and a master reads them on the page:
+  `src/voice/dictate-messages.js`.) Moslashish names Google and
   ElevenLabs (USA) for voice; the interview consent says "Google yoki
   VoiceLab, DeepSeek". `tests/tts.test.js`, `tests/gemini-transcribe.test.js`.
 - Telegram: a linked staff account's own messages (role master, lawyer or

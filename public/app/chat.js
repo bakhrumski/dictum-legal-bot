@@ -435,7 +435,7 @@
           fd.append('lang', J.lang === 'ru' ? 'ru' : 'uz');
           var r = await J.api('/api/voice/dictate', { method: 'POST', body: fd });
           reset();
-          if (!r.ok) { J.toast(J.errMsg(r.data), 5000); return; }
+          if (!r.ok) { J.toast(J.errMsg(r.data), r.data && r.data.engines ? 15000 : 5000); return; }
           var wasEmpty = !ta.value.trim();
           ta.value = (ta.value.trim() ? ta.value.trim() + ' ' : '') + r.data.text; grow(); sync(); ta.focus();
           // level 2: a spoken command becomes a card - it never runs by itself (docs/design/ovozli-buyruqlar-2.md)

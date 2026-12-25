@@ -845,26 +845,30 @@ function dictationOn() {
 app.post('/api/voice/dictate', require('../auth/same-origin').requireSameOrigin, requireAuth, (req, res, next) => {
   sttUpload.single('file')(req, res, (err) => err ? res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'Fayl juda katta' : err.message }) : next());
 }, async (req, res) => {
-  if (!dictationOn()) return res.status(501).json({ error: 'dictation_off', message: "Ovozli kiritish hozir o'chiq." });
-  if (!req.file || !req.file.buffer || !req.file.buffer.length) return res.status(400).json({ error: 'Audio kerak' });
-  if (req.file.buffer.length > 4 * 1024 * 1024) return res.status(413).json({ error: 'too_large', message: '2 daqiqagacha gapiring.' });
+  // every answer in the language of the page (src/voice/dictate-messages.js)
+  const said = require('../voice/dictate-messages');
+  const lang = req.body && req.body.lang === 'ru' ? 'ru' : 'uz';
+  if (!dictationOn()) return res.status(501).json({ error: 'dictation_off', message: said.say('off', lang) });
+  if (!req.file || !req.file.buffer || !req.file.buffer.length) return res.status(400).json({ error: 'audio_empty', message: said.say('empty', lang) });
+  if (req.file.buffer.length > 4 * 1024 * 1024) return res.status(413).json({ error: 'too_large', message: said.say('too_long', lang) });
   const measured = await require('../ai/audio-duration').probeAudioSeconds(req.file.buffer);
-  if (measured == null) return res.status(422).json({ error: 'audio_unreadable', message: "Ovozni o'qib bo'lmadi. Qayta urinib ko'ring." });
-  if (measured > VOICE_DICTATE_MAX_SEC + 5) return res.status(413).json({ error: 'too_long', message: '2 daqiqagacha gapiring.' });
+  if (measured == null) return res.status(422).json({ error: 'audio_unreadable', message: said.say('unreadable', lang) });
+  if (measured > VOICE_DICTATE_MAX_SEC + 5) return res.status(413).json({ error: 'too_long', message: said.say('too_long', lang) });
   try {
-    const lang = req.body && req.body.lang === 'ru' ? 'ru' : 'uz';
     const r = await require('../ai/stt').transcribeDetailed(req.file.buffer, {
-      contentType: audioMime(req.file), language: lang, diarize: false, durationSec: Math.max(1, Math.round(measured)), filename: req.file.originalname || 'dictation.webm',
+      contentType: audioMime(req.file), language: lang, mixed: lang === 'ru', diarize: false, durationSec: Math.max(1, Math.round(measured)), filename: req.file.originalname || 'dictation.webm',
     });
     const text = String(r.text || (r.segments || []).map(g => g.text).join(' ') || '').replace(/\s+/gu, ' ').trim();
-    if (!text) return res.status(422).json({ error: 'no_speech', message: "Gap eshitilmadi. Qayta urinib ko'ring." });
+    if (!text) return res.status(422).json({ error: 'no_speech', message: said.say('no_speech', lang) });
     // words that look like a mis-heard legal term, offered - never replaced; the person's own glossary first
     let suggestions = [];
     try { suggestions = await userGlossary.suggest(req.session.adminId, text.slice(0, 4000)); } catch (_) { suggestions = []; }
     res.json({ text: text.slice(0, 4000), provider: r.provider, suggestions });
   } catch (e) {
     console.error('[VOICE] dictate:', e.message);
-    res.status(502).json({ error: 'stt_failed', message: "Ovozni matnga aylantirib bo'lmadi." });
+    // a master also reads which engine failed and why, without the Render log
+    const master = req.session.role === 'master' && await verifyMasterForRedact(req.session.adminId).catch(() => false);
+    res.status(502).json(said.failure(lang, e.engines, master));
   }
 });
 

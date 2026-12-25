@@ -367,7 +367,9 @@ textarea.inp{height:auto;min-height:96px;padding:10px 13px;resize:vertical;line-
 .done-ic svg.i{width:24px;height:24px;stroke-width:2}
 
 /* ---------- xabarlar ---------- */
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:11px 18px;border-radius:12px;font-size:14px;z-index:80;box-shadow:var(--shadow);max-width:calc(100% - 32px);animation:rise .25s}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:11px 18px;border-radius:12px;font-size:14px;z-index:80;box-shadow:var(--shadow);max-width:calc(100% - 32px);animation:toastin .25s}
+@keyframes toastin{from{opacity:0;transform:translate(-50%,10px)}}
+body:has(.chatv) .toast{bottom:196px}
 .popover{position:absolute;z-index:40;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:6px;min-width:220px}
 
 /* ---------- jamoa (Workspace modulini ilova uslubiga moslash) ---------- */
@@ -527,7 +529,9 @@ textarea.inp{height:auto;min-height:96px;padding:10px 13px;resize:vertical;line-
 /* mikrofon - barmoq bilan oson bosiladigan (2026-12-24, egasi): chatda va Ishlar qatorida 44px, maydon ichida 40px gacha
    (atrofi ham bosiladi); ko'k rangi uni oddiy belgilardan ajratadi */
 .chip.cmp-mic{position:relative;justify-content:center;height:44px;min-width:44px;padding:0 11px;color:var(--cta);background:var(--accent-soft);border-color:transparent}
-.chip.cmp-mic:hover{border-color:var(--cta)}
+/* only where there is a real pointer: on a phone the ring stayed after a tap and looked like recording (2026-12-25) */
+@media (hover:hover){.chip.cmp-mic:hover{border-color:var(--cta)}}
+@media (hover:none){.chip.cmp-mic:not(.on):hover{border-color:transparent}}
 .chip.cmp-mic svg.i{width:21px;height:21px}
 .cmp-bar .chip.cmp-mic{height:44px}
 .chip.field-mic{height:40px;min-width:40px;padding:0 9px}
@@ -1344,6 +1348,9 @@ html[lang=ru] .ed-doc hr[data-page-break]::after{content:"Разрыв стра�
   .bnav a.on{color:var(--fg);background:var(--panel)}
   body:not(.ed-on):not(.booting) .main{padding-bottom:calc(58px + env(safe-area-inset-bottom))}
   body.ed-on .bnav,body.booting .bnav{display:none}
+  /* a message stands above the bottom menu; in a chat, whose question box is there, under the title */
+  body:not(.ed-on):not(.booting) .toast{bottom:calc(76px + env(safe-area-inset-bottom));width:max-content}
+  body:not(.ed-on):not(.booting):has(.chatv) .toast{bottom:auto;top:calc(64px + env(safe-area-inset-top))}
 }
 /* the composer's buttons wrap on a narrow phone; the send button keeps its place at the end of the row */
 @media (max-width:480px){.cmp-bar{flex-wrap:wrap;row-gap:6px}.cmp-bar .send{margin-left:auto}}
