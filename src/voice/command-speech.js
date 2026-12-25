@@ -21,6 +21,12 @@ const CYRILLIC = /[\u0400-\u04FF]/u;
 /** A command that carries no said name or text: both readings would do the same. */
 const plain = c => !!c && (c.kind === 'blocked' || (c.kind === 'open' && !c.q) || (c.kind === 'context' && !c.matter) || (c.kind === 'matter' && c.action === 'list'));
 
+/** Of the readings that heard something ({ lang, text, cmd }): the one to go by. */
+function better(got) {
+  const uz = got.find(x => x.lang === 'uz' && x.text), ru = got.find(x => x.lang === 'ru' && x.text);
+  return (uz && uz.cmd && uz) || (ru && ru.cmd && ru) || (uz && (!CYRILLIC.test(uz.text) || !ru) ? uz : ru) || null;
+}
+
 /** { text, texts, provider, lang } - throws like the engine when no reading succeeded. */
 async function hearCommand(buffer, { contentType, durationSec, filename, place = 'button', stt = require('../ai/stt'), decode = require('../ai/gemini-transcribe').toAccepted } = {}) {
   const parse = text => commands.parse(text, { place, voice: true });
@@ -47,9 +53,8 @@ async function hearCommand(buffer, { contentType, durationSec, filename, place =
     if (bad && all.every(x => x.status === 'rejected')) throw bad.reason;
     return { text: '', texts: [], provider: null, lang: null };
   }
-  const uz = got.find(x => x.lang === 'uz'), ru = got.find(x => x.lang === 'ru');
-  const best = (uz && uz.cmd && uz) || (ru && ru.cmd && ru) || (uz && (!CYRILLIC.test(uz.text) || !ru) ? uz : ru);
+  const best = better(got);
   return { text: best.text, texts: [best, ...got.filter(x => x !== best)].map(x => x.text), provider: best.provider, lang: best.lang };
 }
 
-module.exports = { hearCommand };
+module.exports = { hearCommand, better, plain };

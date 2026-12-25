@@ -1620,6 +1620,17 @@ Known state of the suites (Sept 2026):
   "Ovozli buyruqlar" (`/app/#/boshqaruv/ovoz`, `GET /api/admin/voice-commands`,
   master), with the question share (as_question / shown) as the
   false-recognition signal.
+  Live text (2026-12-25, owner: "Ha, chiqar va boshla"): the words appear in the
+  window while the person speaks. The page sends 16 kHz PCM (`pcm-worklet.js`)
+  to our own WebSocket `/api/voice/live` (`src/voice/live-speech.js`, attached
+  beside the editor's; same Origin, session, `VOICE_BUTTON`, one an account),
+  which passes it to two Gemini Live sessions, uz-UZ and ru-RU
+  (`src/ai/gemini-live-transcribe.js`, `GEMINI_LIVE_STT_MODEL` =
+  gemini-transcribe-live-1); the key never reaches the browser. A plain
+  command on the screen and half a second of quiet: it runs without waiting for
+  the rest of the silence. The recording is made beside it and is sent as before
+  when the live text gives nothing (`off`, a cut socket, 2.6 s); a master sees
+  why. `VOICE_LIVE=off` leaves the recording alone. `tests/voice-live.test.js`.
 - `src/editor/` (2026-10-30, D1 of `docs/design/hujjat-muharriri.md`; owner:
   every plan, sharing by link with any platform user later in D3, AI
   spelling from the AI limit plus our own rule checker in D5): a document
