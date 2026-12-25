@@ -198,3 +198,10 @@ Savollar (asl matn):
 - **Kimga:** `VOICE_BUTTON` = master (odatiy), all, off. Diktovka o'chiq bo'lsa tugma yo'q.
 - **Sanash:** `voice_command_events.place = 'button'` (057-migratsiya).
 - **Kirmagani:** erkin gapni AI bilan tushunish (3-PR), ko'p qadamli reja (4-PR), muharrir ichidagi amallar (5-PR).
+
+### 11.1. Telefondagi birinchi sinovdan keyin (2026-12-25)
+
+- **Tanish:** yozuv bir vaqtda o'zbekcha va ruscha o'qiladi, qaysi biri buyruq bo'lsa, o'shasi olinadi. Sahifa tili ahamiyatsiz. Kirillda yozilgan o'zbekcha ham tushuniladi.
+- **Tezlik:** javobning o'zida buyruq keladi, ma'lum sahifa serverni kutmay ochiladi, gap tugashi 1,4 soniya. Server jurnalida o'qish vaqti yoziladi.
+- **Yangi buyruqlar:** orqaga, sahifani yangilash, til (o'zbek, rus, ingliz), pastga, yuqoriga, qidiruv.
+- **Til tugmasi:** telefonda yon panelning o'zida; hisob menyusi endi panel ustida ochiladi.

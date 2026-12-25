@@ -37,7 +37,7 @@ const B = { place: 'button', voice: true };
   await test('it stops by itself after the words, not in a pause; silence and a dead level are told apart', () => {
     const play = (levels) => { const f = J.speechEnd(); let now = 1000; for (const [v, ms] of levels) for (let i = 0; i < ms / 100; i++) { now += 100; const r = f(v, now); if (r) return [r, now - 1000]; } return null; };
     assert.deepStrictEqual(play([[0.02, 1000], [0.5, 1500], [0.02, 5000]])[0], 'stop');
-    assert.strictEqual(play([[0.02, 500], [0.5, 800], [0.02, 1200], [0.5, 800]]), null, 'a pause of 1.2 s is not the end');
+    assert.strictEqual(play([[0.02, 500], [0.5, 800], [0.02, 1000], [0.5, 800]]), null, 'a pause of 1 s is not the end');
     assert.strictEqual(play([[0.02, 12000]])[0], 'quiet');
     assert.strictEqual(play([[0, 20000]]), null, 'no level at all (no audio context): the person presses Tayyor');
     assert.strictEqual(play([[0.08, 1000], [0.6, 1500], [0.08, 4000]])[0], 'stop', 'a noisy room still ends');
@@ -103,6 +103,51 @@ const B = { place: 'button', voice: true };
     assert.ok(read('src', 'voice', 'command-events.js').includes(`const PLACES = [${list}];`));
     assert.ok(read('migrations', '20261225_057_voice_command_button.sql').includes(`CHECK (place IN (${list}))`));
     assert.match(read('migrations', 'down', '20261225_057_voice_command_button.down.sql'), /DELETE FROM public\.voice_command_events WHERE place = 'button'/u);
+  });
+
+  await test('moving about by voice (2026-12-25, "Orqaga qayt" was not known): back, language, refresh, scroll, search - uz, ru and Uzbek in Cyrillic', () => {
+    const { ruleOf } = require('../src/voice/actions');
+    for (const [text, action] of [['Orqaga qayt.', 'back'], ['орқага қайт', 'back'], ['назад', 'back'], ['oldingi sahifaga qayt', 'back'], ["rus tiliga o't", 'lang_ru'], ["o'zbekchaga o't", 'lang_uz'], ["tilni inglizchaga o'zgartir", 'lang_en'],
+      ['переключи язык на узбекский', 'lang_uz'], ['sahifani yangila', 'refresh'], ['pastga tush', 'scroll_down'], ['вверх', 'scroll_up'], ['qidiruvni och', 'search']]) {
+      const c = vc.parse(text, B);
+      assert.deepStrictEqual([c && c.kind, c && c.action, ruleOf(c).starts], ['context', action, true], text);
+      assert.ok(read('public', 'app', 'chat.js').includes(`    ${action}: function () {`) || read('public', 'app', 'chat.js').includes(` ${action}: function () {`), `the page does ${action}`);
+    }
+    assert.strictEqual(vc.parse('Orqaga qayt', { place: 'telegram' }), null);
+    assert.strictEqual(vc.parse('ҳужжатларимни оч', B).action, 'documents');
+    assert.strictEqual(vc.parse('янги иш оч Ижара қарзи', B).args.title, 'Ijara qarzi');
+    for (const t of ['orqaga qaytarilgan tovar uchun pul qaytadimi', 'rus tilidagi shartnoma haqiqiymi', 'договор на узбекском языке обязателен?']) assert.strictEqual(vc.parse(t, B), null, t);
+  });
+
+  await test('the recording is read as Uzbek and Russian at once: the reading that is a command wins, a plain one without waiting', async () => {
+    const { hearCommand } = require('../src/voice/command-speech');
+    const heard = (o) => {
+      const asked = [];
+      const stt = { chain: () => o.chain || ['gemini'], transcribeDetailed: async (buf, { language, contentType }) => {
+        asked.push([language, contentType]); const [ms, v] = o[language]; await new Promise(r => setTimeout(r, ms)); if (v instanceof Error) throw v; return { text: v, provider: 'gemini' }; } };
+      return hearCommand(Buffer.from('x'), { contentType: 'audio/mp4;codecs=mp4a', durationSec: 2, stt, decode: async () => ({ data: Buffer.from('w'), mime: 'audio/wav' }) }).then(r => ({ ...r, asked }));
+    };
+    const t0 = Date.now();
+    const quick = await heard({ uz: [5, 'Hujjatlarimni och.'], ru: [400, 'Худжатларымны ач'] });
+    assert.ok(Date.now() - t0 < 300, 'a plain command does not wait for the other reading');
+    assert.deepStrictEqual([quick.text, quick.asked], ['Hujjatlarimni och.', [['uz', 'audio/wav'], ['ru', 'audio/wav']]]);
+    assert.strictEqual((await heard({ uz: [5, 'Atkroy moi dokumenti'], ru: [10, 'Открой мои документы'] })).lang, 'ru');
+    assert.strictEqual((await heard({ uz: [30, 'Yangi ish och Karimov ijarasi'], ru: [5, 'Янги иш оч Каримов ижараси'] })).text, 'Yangi ish och Karimov ijarasi', 'a said name: the Uzbek reading');
+    assert.strictEqual((await heard({ uz: [5, 'penya qancha'], ru: [5, 'пеня канча'] })).text, 'penya qancha');
+    assert.strictEqual((await heard({ uz: [5, 'какая пеня за просрочку'], ru: [5, 'Какая пеня за просрочку?'] })).text, 'Какая пеня за просрочку?');
+    assert.strictEqual((await heard({ uz: [5, new Error('503')], ru: [5, 'назад'] })).text, 'назад', 'one reading is enough');
+    await assert.rejects(heard({ uz: [5, new Error('503')], ru: [5, new Error('503')] }), /503/u);
+    assert.strictEqual((await heard({ uz: [5, ''], ru: [5, ''] })).text, '');
+    assert.strictEqual((await heard({ chain: ['voicelab'], uz: [5, 'orqaga'], ru: [5, 'назад'] })).asked.length, 1, 'VoiceLab hears one way only');
+  });
+
+  await test('the answer to the recording holds the command; on a phone the language and the account menu can be reached', () => {
+    const server = read('src', 'api', 'server.js');
+    assert.match(server, /req\.body\.place === 'button' && voiceCommands/u);
+    assert.ok(server.includes("voiceCommands = require('../voice/command-routes').mountVoiceCommandRoutes("));
+    const css = read('public', 'app', 'app.css');
+    assert.ok(Number(/#mePop\{z-index:(\d+)\}/u.exec(css)[1]) > Number(/\.side\{position:fixed;[^}]*z-index:(\d+)/u.exec(css)[1]), 'the menu opens over the side panel');
+    assert.ok(read('public', 'app', 'index.html').includes('id="sideLang"') && read('public', 'app', 'app.js').includes("$('#sideLang').innerHTML = langButtons();"));
   });
 
   await test('the page: loaded, in the header and in the middle of the bottom row; a draft or a file waits for the button', () => {

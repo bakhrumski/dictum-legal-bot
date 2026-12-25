@@ -29,6 +29,7 @@ const RULES = {
   'context:word_answer': { level: 1, starts: true, undo: null },
   'context:theme_dark': { level: 1, starts: true, undo: 'toggle' },
   'context:theme_light': { level: 1, starts: true, undo: 'toggle' },
+  ...Object.fromEntries(['back', 'refresh', 'lang_uz', 'lang_ru', 'lang_en', 'scroll_down', 'scroll_up', 'search'].map(a => [`context:${a}`, { level: 1, starts: true, undo: null }])),
   'context:analyze_doc': { level: 3, starts: true, undo: 'back' },
   'context:attach_matter': { level: 2, starts: false, undo: null },
   'matter:list': { level: 1, starts: true, undo: 'back' },
