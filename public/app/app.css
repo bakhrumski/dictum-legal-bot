@@ -749,7 +749,10 @@ body:has(.chatv) .toast{bottom:196px}
 .vc-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .vc-acts .vc-name{flex:1 1 220px;min-width:0}
 /* ovozli agent, 1-PR: darhol bajarilgan buyruq qatori - sahifa ustida, hech narsani surmaydi */
-.vc-bar{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:12px;width:max-content;max-width:min(680px,calc(100% - 32px));padding:10px 10px 10px 14px;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:var(--shadow);animation:rise .25s}
+.vc-bar{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:12px;width:max-content;max-width:min(680px,calc(100% - 32px));padding:10px 10px 10px 14px;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:var(--shadow);animation:vcin .2s ease-out}
+/* up only: the shared `rise` would drop the -50% shift and the row would slide in from the right */
+@keyframes vcin{from{opacity:0;transform:translate(-50%,10px)}}
+@media (prefers-reduced-motion:reduce){.vc-bar,.cw{animation:none}}
 /* in a chat the row stands above the question box, not on it */
 body:has(.chatv) .vc-bar{bottom:196px}
 .vc-ok{width:28px;height:28px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--cta)}
@@ -760,6 +763,47 @@ body:has(.chatv) .vc-bar{bottom:196px}
 .vc-bt small:empty{display:none}
 .vc-ba{display:flex;gap:8px;flex-wrap:wrap}
 @media (max-width:900px){.vc-bar{bottom:calc(76px + env(safe-area-inset-bottom));width:calc(100% - 24px);max-width:none;flex-wrap:wrap}body:has(.chatv) .vc-bar{bottom:calc(248px + env(safe-area-inset-bottom))}.vc-bar .vc-ba{order:4;flex:1 0 100%}.vc-bar .vc-ba:empty{display:none}}
+/* numbered choices: several matters or documents under one name */
+.vc-list{flex:1 0 100%;display:flex;flex-direction:column;gap:6px}
+.vc-row{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg);font:inherit;font-size:14.5px;text-align:left;cursor:pointer}
+.vc-row:hover{border-color:var(--cta)}
+.vc-row .n{width:24px;height:24px;flex:none;border-radius:8px;display:grid;place-items:center;background:var(--accent-soft);color:var(--cta);font-size:13px;font-weight:600}
+.vc-rt{min-width:0;overflow-wrap:anywhere}
+.vc-pn{flex:1 0 100%;font-size:12.5px;margin:0}
+/* "Buyruq" (ovozli agent, 2-PR): tugma yuqorida, telefonda pastki qatorning o'rtasida; oynasi pastda, sahifani surmaydi */
+.cmd-top{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;flex:none;border:1px solid var(--line);border-radius:99px;background:var(--surface);color:var(--fg);font:inherit;font-size:13.5px;font-weight:500;cursor:pointer}
+.cmd-top .i{width:17px;height:17px;color:var(--cta)}
+@media (hover:hover){.cmd-top:hover{border-color:var(--cta)}}
+.cmd-top.on{background:var(--accent-soft);border-color:var(--cta);color:var(--cta)}
+.cw{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:85;width:min(560px,calc(100% - 32px));max-height:min(70vh,560px);overflow:auto;padding:14px 16px 16px;border:1px solid var(--line);border-radius:18px;background:var(--surface);box-shadow:var(--shadow);animation:vcin .2s ease-out}
+.cw-listen{border-color:var(--cta)}
+.cw-h{display:flex;align-items:center;gap:10px}
+.cw-h .cw-t{flex:1;min-width:0;font-weight:600;font-size:15px}
+.cw-ic{width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--cta)}
+.cw-ic .i{width:18px;height:18px}
+.cw-listen .cw-ic{background:var(--cta);color:#fff}
+.cw-b{margin-top:10px}
+.cw-m{display:flex;justify-content:center;min-height:34px}
+.cw-m .mic-meter{font-size:14px;transform:scale(1.35)}
+.cw-q{margin:6px 0 0;text-align:center;font-size:18px;font-weight:500}
+.cw-listen .vc-acts{justify-content:center}
+.cw .vc-acts .pill{height:40px}
+.cw .vc-acts .pill .i{width:16px;height:16px}
+.cw-f{margin:10px 0 0;font-size:12.5px;overflow-wrap:anywhere}
+.cw-listen .cw-f{text-align:center}
+.cw-type .inp{width:100%}
+.cw-w{display:flex;align-items:center;gap:10px;min-height:40px;font-size:13.5px}
+.cw .vc-card{border:0;padding:0;margin:0;background:none}
+.cw .vc-t,.cw .vc-card:not([hidden])~.cw-w{display:none}
+.bn-mic{display:none}
+@media (max-width:900px){
+  .cw{width:calc(100% - 24px);bottom:calc(72px + env(safe-area-inset-bottom))}
+  body.ed-on .cw{bottom:calc(12px + env(safe-area-inset-bottom))}
+  /* on a phone the button of the header is only for the editor, which has no bottom row */
+  body:not(.ed-on) .cmd-top{display:none}
+}
+@media (max-width:520px){.cmd-top span{display:none}.cmd-top{width:40px;height:40px;padding:0;justify-content:center}}
+@media print{.cmd-top,.cw,.vc-bar{display:none!important}}
 /* rollar bo'yicha ko'rinish (#/rol) */
 .rv-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:13px;margin-bottom:18px}
 .rv-tag{background:var(--accent-soft);color:var(--cta-dark);border-radius:99px;padding:3px 10px}
@@ -1346,6 +1390,10 @@ html[lang=ru] .ed-doc hr[data-page-break]::after{content:"Разрыв стра�
   .bnav a,.bnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border:0;background:none;color:var(--muted);font:inherit;font-size:11.5px;text-decoration:none;cursor:pointer;border-radius:10px}
   .bnav .i{width:20px;height:20px}
   .bnav a.on{color:var(--fg);background:var(--panel)}
+  .bnav .bn-mic{flex:0 0 52px;height:52px;margin:-2px 6px 0;padding:0;justify-content:center;border-radius:50%;background:var(--cta);color:#fff}
+  .bnav .bn-mic span{display:none}
+  .bnav .bn-mic .i{width:24px;height:24px}
+  .bnav .bn-mic.on{box-shadow:0 0 0 4px var(--accent-soft)}
   body:not(.ed-on):not(.booting) .main{padding-bottom:calc(58px + env(safe-area-inset-bottom))}
   body.ed-on .bnav,body.booting .bnav{display:none}
   /* a message stands above the bottom menu; in a chat, whose question box is there, under the title */

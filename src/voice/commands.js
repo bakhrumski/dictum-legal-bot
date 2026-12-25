@@ -169,7 +169,8 @@ const TEXTS = {
 };
 
 /**
- * The command a text is, or null. place: 'chat' | 'matters' | 'telegram';
+ * The command a text is, or null. place: 'chat' | 'matters' | 'button' (the
+ * "Buyruq" button of every page: said or typed there) | 'telegram';
  * in the chat only a spoken text counts (voice: true). In Telegram (V5) the
  * bot answers open and blocked commands with a link (`appPath`); matter
  * commands keep their own path there (src/matters/commands.js).
@@ -188,7 +189,7 @@ function parse(text, { place = 'chat', voice = false } = {}) {
       if (u.re.some(re => re.test(t))) return { kind: 'context', action: u.action, label: u.label[L] || u.label.uz, name: u.label[L] || u.label.uz, lang: L };
     }
   }
-  if (place === 'chat') {
+  if (place === 'chat' || place === 'button') {
     for (const c of CONTEXT) {
       for (const re of c.re) {
         const m = re.exec(t);
@@ -219,7 +220,8 @@ function parse(text, { place = 'chat', voice = false } = {}) {
 
 /**
  * A name among the account's own things: { item } when exactly one fits,
- * else { find, many }: the words for the search window. Said words carry
+ * else { find, many, items }: the words for the search window, and up to five
+ * to choose from by number. Said words carry
  * endings the titles do not ("pudratchining"), so a miss is tried once more
  * by the words' beginnings.
  */
@@ -231,7 +233,7 @@ async function findByName(cmd, { adminId, db, search = null }) {
     const all = (await look(adminId, q)).items;
     const items = cmd.kinds ? all.filter(x => cmd.kinds.includes(x.kind)) : all;
     if (items.length === 1) return { item: { kind: items[0].kind, id: items[0].id, title: items[0].title, meta: items[0].meta || null } };
-    if (items.length) return { find: q, many: items.length };
+    if (items.length) return { find: q, many: items.length, items: items.slice(0, 5).map(x => ({ kind: x.kind, id: x.id, title: x.title, meta: x.meta || null })) };
   }
   return { find: cmd.q, many: 0 };
 }
@@ -288,7 +290,7 @@ function drop(token, adminId) {
  * only; matter: src/matters/commands.js as a spoken command (its writes are
  * shown as heard and wait for their own confirmation).
  */
-async function run(token, { adminId, store = null, db = null, search = null, lastMatterId = null, context = null, now = Date.now() } = {}) {
+async function run(token, { adminId, store = null, db = null, search = null, lastMatterId = null, matterId = null, context = null, now = Date.now() } = {}) {
   sweep(now);
   const p = pending.get(String(token || ''));
   if (!p || p.adminId !== Number(adminId)) return { ok: false, status: 410, error: 'gone', message: TEXTS.uz.gone };
@@ -320,8 +322,11 @@ async function run(token, { adminId, store = null, db = null, search = null, las
   }
   if (cmd.kind === 'matter') {
     if (!store) return { ok: false, status: 503, error: 'matters_unavailable' };
-    const out = await matterCommands.runCommand(cmd.args, { adminId, store, lang: cmd.lang, lastId: lastMatterId, voice: true });
-    return { ok: true, kind: 'matter', action: cmd.action, ...out };
+    // several matters under the said name: the page asks which, and runs the same command again for the one picked
+    const args = matterId ? { ...cmd.args, matterId: String(matterId) } : cmd.args;
+    const out = await matterCommands.runCommand(args, { adminId, store, lang: cmd.lang, lastId: lastMatterId, voice: true });
+    const again = out && out.action === 'matter_ambiguous' ? { again: issue(cmd, adminId, now, { place: p.place, via: p.via }) } : {};
+    return { ok: true, kind: 'matter', action: cmd.action, ...out, ...again };
   }
   return { ok: false, status: 400, error: 'unknown' };
 }

@@ -1570,6 +1570,23 @@ Known state of the suites (Sept 2026):
   New phrases, app only: nine pages, dark / light, and `FINDS` (a chat or
   document by name through `src/search`; one opens, several open the search
   window). An attached file, a running answer or an unsaved chat keeps the card.
+  Voice agent PR 2 (2026-12-25, owner: "Ha, boshla"): the "Buyruq" button of
+  every page - `public/app/command.js`, in the header on a computer, a round
+  one in the middle of the bottom row on a phone, in the header of the editor
+  there. Who sees it: `GET /api/voice/command/button`, `VOICE_BUTTON` = master
+  by default / all / off, and only with dictation on; the last answer is kept
+  in the browser so the row does not change after it is drawn. One press
+  listens and stops by itself 1.8 s after the words (`J.speechEnd`; 30 s at
+  most); the recording goes to `/api/voice/dictate`, the text to `parse` with
+  place `button` (migration 057), the result is the same `J.voiceCard` inside
+  a fixed window that moves nothing. Several matters under one name (any
+  matter command) or several documents: a numbered list, pressed or said
+  ("ikkinchisi", `J.pickSpoken`); `run` answers `again`, a token for the same
+  command, sent back with `matterId`. No command: nothing is done, the words
+  are corrected, sent as a question or said again. The actions of the open
+  chat come from `J.openComposer`; a draft there, a file, a running answer or
+  an unsaved chat keeps the card with [Bajarish]. "yozuv qo'sh ..." needs no
+  colon any more. `tests/voice-button.test.js`.
   V5 (2026-10-30, migration 035): in Telegram an open / blocked command,
   typed or spoken, is answered with its link and one URL button (intent
   `ilova_sahifa` after the matter and account actions, `appPath`; nothing is

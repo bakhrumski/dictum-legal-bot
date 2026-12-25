@@ -47,16 +47,20 @@ const tidy = s => String(s || '').replace(/\s+/gu, ' ').replace(/^[\s:—–-]+|
 
 // "X ishini" / "X ishiga" / "X ishi": the matter's name is X
 const NAME = "([^:]{2,120}?)";
+// speech has no colon: after "yozuv qo'sh" the text may follow at once; after a bare "yozuv" the sign is still needed
+const WRITE = "(?:qo'shing|qo'sh|yozing|yoz)(?:\\s*[:,—–-]\\s*|\\s+)";
+const NOTE = `(?:yozuv|eslatma|izoh)(?:\\s+${WRITE}|\\s*[:,—–-]\\s*)(.{2,})`;
 const PATTERNS = [
   { action: 'list', re: /^(?:mening\s+)?(?:barcha\s+|ochiq\s+)?ishlar(?:im)?(?:ni)?(?:\s+(?:ro'yxati|ro'yxatini|ko'rsat|ko'rsating|och|oching|qani|qanday))?$|^ishlar\s+ro'yxati$|^(?:мои|все|открытые)\s+дела$|^список\s+дел$|^покажи\s+(?:мои\s+)?дела$/u },
   { action: 'create', re: /^(?:yangi\s+ish(?:ni)?\s+(?:och|oching|ochish|yarat|yarating|boshla)|ish\s+(?:och|oching|yarat|yarating))\s*[:,—–-]?\s*(.{2,160})$/u, map: m => ({ title: m[1] }) },
   // the name not said yet (2026-10-28, owner: "Yangi ish och." by voice): it is asked for
   { action: 'create', re: /^(?:yangi\s+ish(?:ni)?\s+(?:och|oching|ochish|yarat|yarating|boshla)|yangi\s+ish|новое\s+дело|создай\s+дело|заведи\s+дело)$/u, map: () => ({ title: null }) },
   { action: 'create', re: /^(?:новое\s+дело|создай\s+дело|открой\s+новое\s+дело|заведи\s+дело)\s*[:,—–-]?\s*(.{2,160})$/u, map: m => ({ title: m[1] }) },
-  { action: 'note', re: new RegExp(`^${NAME}\\s+ishiga\\s+(?:yozuv|eslatma|izoh)(?:\\s+(?:qo'sh|qo'shing|yoz|yozing))?\\s*[:,—–-]\\s*(.{2,})$`, 'u'), map: m => ({ matter: m[1], text: m[2] }) },
-  { action: 'note', re: /^(?:yozuv|eslatma)\s+(?:qo'sh|qo'shing|yoz|yozing)\s*[:,—–-]\s*(.{2,})$/u, map: m => ({ matter: null, text: m[1] }) },
+  { action: 'note', re: new RegExp(`^${NAME}\\s+ishiga\\s+${NOTE}$`, 'u'), map: m => ({ matter: m[1], text: m[2] }) },
+  { action: 'note', re: new RegExp(`^(?:shu|bu|ushbu)\\s+ishga\\s+${NOTE}$`, 'u'), map: m => ({ matter: null, text: m[1] }) },
+  { action: 'note', re: new RegExp(`^(?:yozuv|eslatma)\\s+${WRITE}(.{2,})$`, 'u'), map: m => ({ matter: null, text: m[1] }) },
   { action: 'note', re: new RegExp(`^(?:заметка|запиши)\\s+в\\s+дело\\s+${NAME}\\s*[:,—–-]\\s*(.{2,})$`, 'u'), map: m => ({ matter: m[1], text: m[2] }) },
-  { action: 'note', re: /^(?:добавь\s+заметку|заметка)\s*[:,—–-]\s*(.{2,})$/u, map: m => ({ matter: null, text: m[1] }) },
+  { action: 'note', re: /^(?:добавь\s+заметку(?:\s*[:,—–-]\s*|\s+(?!в\s+дело))|заметка\s*[:,—–-]\s*)(.{2,})$/u, map: m => ({ matter: null, text: m[1] }) },
   { action: 'reopen', re: new RegExp(`^${NAME}\\s+ishini\\s+qayta\\s+(?:och|oching|ochish)$`, 'u'), map: m => ({ matter: m[1] }) },
   { action: 'reopen', re: new RegExp(`^(?:открой\\s+снова|верни)\\s+дело\\s+${NAME}$`, 'u'), map: m => ({ matter: m[1] }) },
   { action: 'close', re: /^(?:bu\s+|shu\s+|oxirgi\s+)?ishni\s+(?:yop|yoping|tugat|tugating)$/u, map: () => ({ matter: null }) },
@@ -110,6 +114,13 @@ function resolveMatter(name, matters = [], { lastId = null } = {}) {
   if (!scored.length) return { none: true };
   const top = scored.filter(x => x.score === scored[0].score && x.open === scored[0].open);
   return top.length === 1 ? { matter: top[0].m } : { many: top.slice(0, 5).map(x => x.m) };
+}
+
+/** The matter a command is about: the one picked from the list (cmd.matterId, among the person's own), else by its said name. */
+function theMatter(cmd, matters, opts) {
+  if (!cmd.matterId) return resolveMatter(cmd.matter, matters, opts);
+  const m = matters.find(x => x.id === cmd.matterId && x.access === 'write');
+  return m ? { matter: m } : { none: true };
 }
 
 function T(lang) {
@@ -168,7 +179,7 @@ async function runCommand(cmd, { adminId, store, lang = 'uz', lastId = null, now
       return { action: 'matter_created', matterId: m.id, reply: fill(t.created, { t: m.title }), undo: keepUndo({ adminId, action: 'create', matterId: m.id, title: m.title, now }) };
     }
     case 'note': {
-      const r = resolveMatter(cmd.matter, all, { lastId });
+      const r = theMatter(cmd, all, { lastId });
       if (r.none) return { action: 'matter_not_found', reply: cmd.matter ? fill(t.notFound, { n: cmd.matter, l: names(all.filter(m => m.status === 'open')) }) : t.noMatter };
       if (r.many) return { action: 'matter_ambiguous', reply: fill(t.many, { n: cmd.matter, l: names(r.many) }), matters: r.many.map(m => ({ id: m.id, title: m.title })) };
       if (voice) return heard({ adminId, action: 'note', matterId: r.matter.id, title: r.matter.title, text: cmd.text, now, t, suggest: suggest ? await suggest(cmd.text) : [] });
@@ -177,7 +188,7 @@ async function runCommand(cmd, { adminId, store, lang = 'uz', lastId = null, now
       return { action: 'matter_noted', matterId: r.matter.id, reply: fill(t.noted, { t: r.matter.title }), undo: keepUndo({ adminId, action: 'note', matterId: r.matter.id, itemId: item.id, title: r.matter.title, now }) };
     }
     case 'show': {
-      const r = resolveMatter(cmd.matter, all, { lastId });
+      const r = theMatter(cmd, all, { lastId });
       if (r.none) return { action: 'matter_not_found', reply: fill(t.notFound, { n: cmd.matter, l: names(all) }) };
       if (r.many) return { action: 'matter_ambiguous', reply: fill(t.many, { n: cmd.matter, l: names(r.many) }), matters: r.many.map(m => ({ id: m.id, title: m.title })) };
       const m = await store.get(r.matter.id, adminId);
@@ -186,7 +197,7 @@ async function runCommand(cmd, { adminId, store, lang = 'uz', lastId = null, now
     }
     case 'close':
     case 'reopen': {
-      const r = resolveMatter(cmd.matter, all.filter(m => m.status === (cmd.action === 'close' ? 'open' : 'closed')), { lastId });
+      const r = theMatter(cmd, all.filter(m => m.status === (cmd.action === 'close' ? 'open' : 'closed')), { lastId });
       if (r.none) return { action: 'matter_not_found', reply: fill(t.notFound, { n: cmd.matter, l: names(all) }) };
       if (r.many) return { action: 'matter_ambiguous', reply: fill(t.many, { n: cmd.matter, l: names(r.many) }), matters: r.many.map(m => ({ id: m.id, title: m.title })) };
       sweep(now);

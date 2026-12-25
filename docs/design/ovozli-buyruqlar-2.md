@@ -186,3 +186,15 @@ Savollar (asl matn):
 - **O'zgarmagani:** o'chirish, yuborish, to'lov ovoz bilan yo'q; hujjat tahlili narxini o'z sahifasi so'raydi; fayl biriktirilgan, javob yozilayotgan yoki saqlanmagan suhbatda karta avvalgidek tugmani kutadi.
 - **Kimga:** `VOICE_INSTANT` = master (odatiy), all, off. Yangi iboralar hammaga ochiq (odatdagi karta bilan), Telegramda emas.
 - **Sanash:** bajarilgandan keyingi [Orqaga] = `cancel`, [Savol sifatida yuborish] = `as_question` (`voice_command_events`, migratsiyasiz).
+
+## 11. Ovozli agent, 2-PR: «Buyruq» tugmasi (2026-12-25, egasi: «Ha, boshla»)
+
+- **Qayerda:** kompyuterda har bir sahifaning yuqorisida, telefonda pastki qatorning o'rtasida, telefondagi muharrirda (pastki qator yo'q) yuqorida. Chatning o'z mikrofoni avvalgidek savol uchun.
+- **Bir bosish:** gap tugagach o'zi to'xtaydi (1,8 soniya jimlik) yoki [Tayyor]. Ko'pi bilan 30 soniya.
+- **Bajarish** 1-PR bilan bir xil: oddiy amal darhol, yozadigani tasdiq bilan, o'chirish, yuborish va to'lov hech qachon. Natija qatorida [Orqaga] yoki [Qaytarish] va [Yana buyruq].
+- **Noaniq nom:** ro'yxat raqam bilan chiqadi, bosiladi yoki «ikkinchisi» deyiladi. Yopish va yozuv ham shu ro'yxatdan o'tadi, keyin baribir tasdiq so'raydi.
+- **Buyruq bo'lmasa:** hech narsa bajarilmaydi; matn tuzatiladi, savol sifatida yuboriladi yoki qayta aytiladi.
+- **Yo'qolmaydi:** savol maydonida yozilgan matn, fayl, yozilayotgan javob yoki saqlanmagan suhbat bo'lsa, sahifadan chiqadigan buyruq [Bajarish] ni kutadi. Muharrir ketishda o'zi saqlaydi.
+- **Kimga:** `VOICE_BUTTON` = master (odatiy), all, off. Diktovka o'chiq bo'lsa tugma yo'q.
+- **Sanash:** `voice_command_events.place = 'button'` (057-migratsiya).
+- **Kirmagani:** erkin gapni AI bilan tushunish (3-PR), ko'p qadamli reja (4-PR), muharrir ichidagi amallar (5-PR).

@@ -106,6 +106,8 @@
     if (!bar) { bar = J.h('<nav class="bnav" id="bnav" aria-label="Menu"></nav>'); document.body.appendChild(bar); }
     bar.innerHTML = BOTTOM.map(function (b) { return '<a href="' + b[0] + '" data-r="' + b[0] + '">' + J.icon(b[1]) + '<span>' + esc(J.t(b[2])) + '</span></a>'; }).join('') +
       '<button type="button" data-a="more">' + J.icon('more') + '<span>' + esc(s('more')) + '</span></button>';
+    // "Buyruq" (command.js) in the middle: Savol, Hujjatlar, 🎤, Asboblar, Ko'proq
+    if (J.commandOn && J.commandOn()) bar.insertBefore(J.commandButton('bn-mic'), bar.children[2]);
     $('[data-a=more]', bar).onclick = function (e) { e.stopPropagation(); document.body.classList.toggle('nav-open'); };
     J.markBottomNav();
   };
