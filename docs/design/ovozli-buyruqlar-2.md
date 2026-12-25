@@ -175,3 +175,14 @@ Savollar (asl matn):
 5. **O'lchov jadvali** (`voice_command_events`, faqat kodlar) kerakmi?
    Taklif: ha, V5 da.
 6. **Telegram'da ochish buyruqlari** havola bilan javob bersinmi? Taklif: ha.
+
+## 10. Ovozli agent, 1-PR (2026-12-24, egasi: «Ha, 1-PRni boshla»)
+
+§9 ning 2-javobi o'zgardi: oddiy va qaytarsa bo'ladigan buyruq endi [Bajarish] ni kutmaydi.
+
+- **Ro'yxat:** `src/voice/actions.js` - har amalning darajasi (1 darhol, 2 «ha» bilan, 3 narx + «ha», 4 oxirgi bosish qo'lda) va qaytarish yo'li. Ro'yxatda yo'q amal o'zi boshlanmaydi.
+- **Darhol:** sahifa, ish, suhbat yoki hujjatni ochish, qidirish, nusxalash, ko'rinish. Pastdagi qatorda [Orqaga] va [Savol sifatida yuborish].
+- **Yozadigan buyruq** (yangi ish, yozuv, yopish, qayta ochish): birinchi karta o'rniga darrov «shunday eshitdim» tasdig'i, [Tuzatish] bilan; bajarilgach [Qaytarish] (10 daqiqa, bir marta). Yangi ish faqat bo'sh bo'lsa qaytadi.
+- **O'zgarmagani:** o'chirish, yuborish, to'lov ovoz bilan yo'q; hujjat tahlili narxini o'z sahifasi so'raydi; fayl biriktirilgan, javob yozilayotgan yoki saqlanmagan suhbatda karta avvalgidek tugmani kutadi.
+- **Kimga:** `VOICE_INSTANT` = master (odatiy), all, off. Yangi iboralar hammaga ochiq (odatdagi karta bilan), Telegramda emas.
+- **Sanash:** bajarilgandan keyingi [Orqaga] = `cancel`, [Savol sifatida yuborish] = `as_question` (`voice_command_events`, migratsiyasiz).

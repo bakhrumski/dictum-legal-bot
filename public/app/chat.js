@@ -139,10 +139,65 @@
     var p = await J.api('/api/voice/command/parse', { method: 'POST', body: { text: text, place: place, voice: true } });
     return (p.ok && p.data && p.data.command) || null;
   };
-  /** host: the card goes first inside it. opts: ask (show "Savol sifatida"), onAsk, onClose, onDone, beforeRun. Returns { close }. */
+  /* ---------- ovozli agent, 1-PR (2026-12-24): oddiy va qaytarsa bo'ladigan buyruq darhol bajariladi (c.instant -
+     src/voice/actions.js, VOICE_INSTANT). Nima bo'lgani pastdagi qatorda ko'rinadi: [Orqaga] / [Qaytarish], chatdan
+     aytilgan bo'lsa [Savol sifatida yuborish]. Qator 10 soniyada yoki boshqa sahifaga o'tganda yopiladi. ---------- */
+  var bar = null;
+  function closeBar() { if (bar) { clearTimeout(bar.timer); bar.el.remove(); bar = null; } }
+  /** o: { text, heard, undoLabel, onUndo, onAsk } */
+  J.voiceBar = function (o) {
+    closeBar();
+    var el = J.h('<div class="vc-bar" role="status"><span class="vc-ok">' + J.icon('check') + '</span><span class="vc-bt"><b></b><small class="muted"></small></span><span class="vc-ba">' +
+      (o.onUndo ? '<button type="button" class="pill sm ghost" data-v="undo">' + J.icon('back') + '<span></span></button>' : '') +
+      (o.onAsk ? '<button type="button" class="pill sm ghost" data-v="ask">' + esc(t('vcmd.ask')) + '</button>' : '') +
+      '</span><button type="button" class="ib" data-v="x" aria-label="' + esc(t('vcmd.close')) + '">' + J.icon('x') + '</button></div>');
+    // the server's replies open with an emoji for Telegram; the row has its own mark
+    $('b', el).textContent = String(o.text || '').replace(/^(?:✅|↩️)\s*/, '');
+    $('small', el).textContent = o.heard ? '«' + o.heard + '»' : '';
+    if (o.onUndo) { $('[data-v=undo] span', el).textContent = o.undoLabel || t('vcmd.undo'); $('[data-v=undo]', el).onclick = function () { closeBar(); o.onUndo(); }; }
+    if (o.onAsk) $('[data-v=ask]', el).onclick = function () { closeBar(); o.onAsk(); };
+    $('[data-v=x]', el).onclick = closeBar;
+    document.body.appendChild(el);
+    var me = bar = { el: el, hash: location.hash || '#/', timer: null };
+    function later() { clearTimeout(me.timer); me.timer = setTimeout(function () { if (bar === me) closeBar(); }, 10000); }
+    el.onmouseenter = el.onfocusin = function () { clearTimeout(me.timer); };
+    el.onmouseleave = el.onfocusout = later;
+    later();
+  };
+  J.on('route', function (h) { if (bar && '#' + h !== bar.hash) closeBar(); });
+  /** "Qaytarish" of a written command: d.undo from /api/matters/command (10 minutes, once). */
+  J.matterUndo = function (d) {
+    return async function () {
+      var r = await J.api('/api/matters/command', { method: 'POST', body: { undo: d.undo, lang: J.lang === 'ru' ? 'ru' : 'uz' } });
+      if (!r.ok) { J.toast(J.errMsg(r.data), 5000); return; }
+      J.toast(r.data.reply, 5000);
+      if (r.data.action === 'matter_undone') J.go(r.data.matterId ? '#/ishlar/' + r.data.matterId : '#/ishlar');
+    };
+  };
+  /** What the page itself does (src/voice/commands.js UI). Returns how to take it back, or null when it was so already. */
+  J.voiceUi = {
+    theme_dark: function () { if (J.theme === 'dark') return null; J.toggleTheme(); return J.toggleTheme; },
+    theme_light: function () { if (J.theme !== 'dark') return null; J.toggleTheme(); return J.toggleTheme; }
+  };
+  /** Where an "open" command leads: a page, one thing found by its name, or the search window with the words. */
+  J.voiceGo = function (d) {
+    if (d.href) { location.href = d.href; return; }
+    if (d.item && J.openItem) { J.openItem(d.item); return; }
+    if (d.find && J.openFind) { J.openFind(d.find); return; }
+    if (d.route) J.go('#' + d.route);
+  };
+  /** A command that was a question after all: asked in the chat it was said in, or in a new one. */
+  J.askAgain = function (chatId, text) {
+    var p = { text: text, skill: null, files: [] };
+    if (chatId) { C.again = { id: String(chatId), payload: p }; J.go('#/c/' + chatId); } else J.startChat(p);
+  };
+  // after the seconds of speech recognition only Chromium still lets a page copy without a fresh press
+  J.canCopyLater = function () { return /Chrome\//.test(navigator.userAgent || ''); };
+
+  /** host: the card goes first inside it. opts: ask (show "Savol sifatida"), onAsk, askAgain(text), onClose, onDone, beforeRun. Returns { close }. */
   J.voiceCard = function (host, c, heard, opts) {
     opts = opts || {};
-    var blocked = c.kind === 'blocked', closed = false;
+    var blocked = c.kind === 'blocked', closed = false, instant = !!c.instant, from = location.hash || '#/';
     var card = J.h('<div class="vc-card" aria-live="polite"><div class="vc-h"><span class="vc-t">' + J.icon('mic') + esc(t('vcmd.title')) + '</span><b class="vc-l"></b></div>' +
       '<p class="vc-heard muted"><span>' + esc(t('vcmd.heard')) + '</span> <i></i></p>' +
       '<div class="vc-acts"><button type="button" class="pill sm" data-v="run">' + esc(blocked ? t('vcmd.open') : t('vcmd.run')) + '</button>' +
@@ -154,45 +209,99 @@
     function close() { if (!closed) { closed = true; card.remove(); } }
     function go(d) {
       close(); if (opts.onDone) opts.onDone(d);
-      if (d.href) { location.href = d.href; return; }
-      if (d.route) J.go('#' + d.route);
+      J.voiceGo(d);
+      if (instant && !d.href && !d.find) opened((d.item && d.item.title) || d.title || c.name || c.label);
+    }
+    /** the row under the page after a command that ran at once; "Orqaga" goes to where it was said */
+    function opened(what, undo) {
+      var moved = (location.hash || '#/') !== from;
+      J.voiceBar({ text: undo ? what : t('vcmd.opened', { t: what }), heard: heard, undoLabel: undo ? t('vcmd.undo') : t('vcmd.back'),
+        onUndo: undo ? function () { told('cancel'); undo(); } : (moved ? function () { told('cancel'); J.go(from); } : null),
+        onAsk: opts.askAgain ? function () { told('as_question'); opts.askAgain(heard); } : null });
+    }
+    /** a written command: said in the row with [Qaytarish], or in a toast when there is nothing to take back */
+    function wrote(d) {
+      close(); if (opts.onDone) opts.onDone(d);
+      J.go(d.matterId ? '#/ishlar/' + d.matterId : '#/ishlar');
+      if (d.undo) J.voiceBar({ text: d.reply, onUndo: J.matterUndo(d) }); else if (d.reply) J.toast(d.reply, 5000);
     }
     // V5: a cancel, or a question taken for a command, is counted as codes only (src/voice/command-events.js)
     function told(outcome) { J.api('/api/voice/command/event', { method: 'POST', body: { token: c.token, outcome: outcome } }); }
     $('[data-v=no]', card).onclick = function () { told('cancel'); close(); if (opts.onClose) opts.onClose(); };
     if (opts.ask) $('[data-v=ask]', card).onclick = function () { told('as_question'); close(); if (opts.onAsk) opts.onAsk(); };
-    $('[data-v=run]', card).onclick = async function () {
-      var b = this; b.disabled = true;
-      if (opts.beforeRun) opts.beforeRun();
+    async function runIt(b) {
+      if (b) b.disabled = true;
+      if (b && opts.beforeRun) opts.beforeRun();
+      if (c.kind === 'context' && J.voiceUi[c.action]) {
+        J.api('/api/voice/command/run', { method: 'POST', body: { token: c.token } });
+        var back = J.voiceUi[c.action]();
+        close(); if (opts.onDone) opts.onDone({ kind: 'context', action: c.action });
+        if (back) opened(c.label, back); else J.toast(c.label);
+        return;
+      }
       // V4: an action on the open chat sends the chat it is about (saved first when it is new)
       var ctx = c.kind === 'context' && opts.context ? await opts.context() : null;
       var r = await J.api('/api/voice/command/run', { method: 'POST', body: { token: c.token, lastMatterId: opts.lastMatterId || null, context: ctx } });
-      b.disabled = false;
+      if (b) b.disabled = false;
       if (!r.ok) { J.toast(r.status === 410 ? t('vcmd.gone') : J.errMsg(r.data), 5000); close(); if (opts.onClose) opts.onClose(); return; }
       var d = r.data;
       if (d.kind === 'open' || d.kind === 'blocked') return go(d);
-      if (d.kind === 'context') { close(); if (opts.onDone) opts.onDone(d); if (opts.onContext) opts.onContext(d); return; }
+      if (d.kind === 'context') { close(); if (opts.onDone) opts.onDone(d); if (opts.onContext) opts.onContext(d); if (instant && c.action === 'analyze_doc') opened(c.name || c.label); return; }
       // a matter command: a write waits for its own confirmation (src/matters/commands.js)
       if (d.confirm && d.confirm.token) {
-        var acts = $('.vc-acts', card);
-        acts.innerHTML = '<button type="button" class="pill sm" data-v="ok">' + esc(t('vcmd.confirm')) + '</button><button type="button" class="pill sm ghost" data-v="no">' + esc(t('vcmd.cancel')) + '</button>';
+        card.hidden = false;
+        var acts = $('.vc-acts', card), writes = d.confirm.action === 'create' || d.confirm.action === 'note';
+        acts.innerHTML = '<button type="button" class="pill sm" data-v="ok">' + esc(t('vcmd.confirm')) + '</button>' +
+          (writes ? '<button type="button" class="pill sm ghost" data-v="fix">' + esc(t('vcmd.fix')) + '</button>' : '') +
+          (instant && opts.ask ? '<button type="button" class="pill sm ghost" data-v="ask">' + esc(t('vcmd.ask')) + '</button>' : '') +
+          '<button type="button" class="pill sm ghost" data-v="no">' + esc(t('vcmd.cancel')) + '</button>';
+        if (writes) $('[data-v=fix]', acts).onclick = function () { fixHeard(d); };
+        if (instant && opts.ask) $('[data-v=ask]', acts).onclick = function () { told('as_question'); J.api('/api/matters/command', { method: 'POST', body: { cancel: d.confirm.token } }); close(); if (opts.onAsk) opts.onAsk(); };
         $('[data-v=no]', acts).onclick = function () { J.api('/api/matters/command', { method: 'POST', body: { cancel: d.confirm.token } }); close(); if (opts.onClose) opts.onClose(); };
         $('[data-v=ok]', acts).onclick = async function () {
           var x = await J.api('/api/matters/command', { method: 'POST', body: { confirm: d.confirm.token } });
           if (!x.ok) { J.toast(J.errMsg(x.data), 5000); return; }
-          if (x.data.reply) J.toast(x.data.reply, 5000);
-          go({ route: x.data.matterId ? '/ishlar/' + x.data.matterId : '/ishlar' });
+          wrote(x.data);
         };
         return;
       }
+      // several matters under the said name: picked by a press, never guessed; no such matter: nothing is opened
+      if (instant && c.action === 'show' && d.matters && d.matters.length) { pickMatter(d); return; }
+      if (instant && (d.action === 'matter_not_found' || d.action === 'matter_ambiguous')) { card.hidden = false; $('.vc-heard', card).textContent = d.reply; $('[data-v=run]', card).remove(); return; }
       // "yangi ish och" with no name: the next step is the name, not a toast (2026-10-30, owner)
       if (d.needsTitle) {
         if (opts.onNeedsTitle) { close(); opts.onNeedsTitle(d); return; }
-        askTitle(d); return;
+        card.hidden = false; askTitle(d); return;
       }
-      if (d.reply) J.toast(d.reply, 6000);
-      go({ route: d.matterId ? '/ishlar/' + d.matterId : '/ishlar' });
-    };
+      if (d.reply && !instant) J.toast(d.reply, 6000);
+      go({ route: d.matterId ? '/ishlar/' + d.matterId : '/ishlar', title: d.title });
+    }
+    $('[data-v=run]', card).onclick = function () { runIt(this); };
+    function pickMatter(d) {
+      card.hidden = false;
+      $('.vc-l', card).textContent = t('vcmd.which');
+      var acts = $('.vc-acts', card);
+      acts.innerHTML = d.matters.map(function (m, i) { return '<button type="button" class="pill sm ghost" data-m="' + i + '"></button>'; }).join('') + '<button type="button" class="pill sm ghost" data-v="no">' + esc(t('vcmd.cancel')) + '</button>';
+      $$('[data-m]', acts).forEach(function (b) { var m = d.matters[+b.dataset.m]; b.textContent = (+b.dataset.m + 1) + '. ' + m.title; b.onclick = function () { go({ route: '/ishlar/' + m.id, title: m.title }); }; });
+      $('[data-v=no]', acts).onclick = function () { told('cancel'); close(); if (opts.onClose) opts.onClose(); };
+    }
+    /** a misheard name or note, corrected in the card before anything is written */
+    function fixHeard(d) {
+      var acts = $('.vc-acts', card), was = d.confirm.action === 'note' ? (d.confirm.text || '') : d.confirm.title;
+      acts.innerHTML = '<input class="inp vc-name" maxlength="' + (d.confirm.action === 'note' ? 300 : 160) + '"><button type="button" class="pill sm" data-v="ok">' + esc(t('vcmd.save')) + '</button><button type="button" class="pill sm ghost" data-v="no">' + esc(t('vcmd.cancel')) + '</button>';
+      var inp = $('.vc-name', acts);
+      inp.value = was; inp.setAttribute('aria-label', t('vcmd.fix'));
+      $('[data-v=no]', acts).onclick = function () { J.api('/api/matters/command', { method: 'POST', body: { cancel: d.confirm.token } }); close(); if (opts.onClose) opts.onClose(); };
+      async function ok() {
+        if (inp.value.trim().length < 2) { inp.focus(); return; }
+        var x = await J.api('/api/matters/command', { method: 'POST', body: { correct: d.confirm.token, value: inp.value.trim(), lang: J.lang === 'ru' ? 'ru' : 'uz' } });
+        if (!x.ok) { J.toast(J.errMsg(x.data), 5000); return; }
+        wrote(x.data);
+      }
+      $('[data-v=ok]', acts).onclick = ok;
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); ok(); } });
+      inp.focus();
+    }
     /** the name asked inside the card: typed (or dictated into the field), then opened as written */
     function askTitle(d) {
       $('.vc-heard', card).textContent = d.reply;
@@ -206,13 +315,13 @@
         if (v.length < 2) { name.focus(); return; }
         var x = await J.api('/api/matters/command', { method: 'POST', body: { text: (J.lang === 'ru' ? 'новое дело: ' : 'yangi ish och: ') + v, lang: J.lang === 'ru' ? 'ru' : 'uz' } });
         if (!x.ok) { J.toast(J.errMsg(x.data), 5000); return; }
-        if (x.data.reply) J.toast(x.data.reply, 5000);
-        go({ route: x.data.matterId ? '/ishlar/' + x.data.matterId : '/ishlar' });
+        wrote(x.data);
       }
       $('[data-v=ok]', acts).onclick = ok;
       name.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); ok(); } });
       name.focus();
     }
+    if (instant) { card.hidden = true; runIt(null); }
     return { close: close, el: card };
   };
 
@@ -343,8 +452,8 @@
       };
     })();
 
-    /* ---------- ovozli buyruq (2-daraja): POST /api/voice/command/parse -> karta (J.voiceCard); faqat [Bajarish]
-       bosilganda /run. Yozilgan matn buyruq emas - faqat gapirilgani. ---------- */
+    /* ---------- ovozli buyruq (2-daraja): POST /api/voice/command/parse -> karta (J.voiceCard): [Bajarish] bosilganda
+       /run, oddiy amal esa darhol (c.instant). Yozilgan matn buyruq emas - faqat gapirilgani. ---------- */
     var vcCard = null;
     function closeCard() { if (vcCard) { vcCard.close(); vcCard = null; } }
     async function voiceCommand(text) {
@@ -354,12 +463,16 @@
       if (!c || ta.value.trim() !== String(text).trim()) return;
       // V4: an action on the open chat needs something to act on, else the text stays a question
       var vx = opts.voiceContext || null, doc = null;
-      if (c.kind === 'context') {
+      if (c.kind === 'context' && !J.voiceUi[c.action]) {
         doc = st.files.filter(function (f) { return f.status === 'ready'; }).pop() || (vx && vx.doc ? vx.doc() : null);
         if (c.action === 'analyze_doc' ? !doc : !(vx && vx.has(c.action))) return;
       }
+      // at once only when leaving the page loses nothing: no file waiting, no answer being written, the chat saved
+      var chatId = opts.chatId ? opts.chatId() : null;
+      if (st.files.length || st.busy || (opts.unsaved && opts.unsaved()) || (c.action === 'copy_answer' && !J.canCopyLater())) c.instant = false;
       vcCard = J.voiceCard(el, c, text, {
         ask: true,
+        askAgain: function (q) { J.askAgain(chatId, q); },
         context: vx ? vx.context : null,
         onContext: function (d) {
           if (d.action === 'analyze_doc') { J.analyzePrefill = doc; J.go('#/tahlil'); return; }
@@ -476,6 +589,8 @@
     };
     var cmp = J.composer($('.dock', v), {
       voiceContext: voiceContext,
+      chatId: function () { return C.id; },
+      unsaved: function () { return C.history.length > 0 && !C.id; },
       placeholder: t('cmp.ph2'),
       hasDocs: function () { return C.docs.length > 0; },
       onSend: function (p) {
@@ -753,6 +868,7 @@
       var lastQ = '';
       C.history.forEach(function (m) { if (m.role === 'user') { lastQ = m.text; userBubble(m.text); } else finishAi(aiBox(), { reply: m.text, nextActions: m.nextActions, citator: m.citator, firm: m.firm }, lastQ); });
       scroll();
+      if (C.again) { var ag = C.again; C.again = null; if (ag.id === String(id)) send(ag.payload); }
     } else {
       J.setTitle(t('new'));
       if (C.pending) { var p = C.pending; C.pending = null; send(p); }

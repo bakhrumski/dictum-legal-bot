@@ -81,7 +81,7 @@ const V = { place: 'chat', voice: true };
       "Akkauntimni o'chirsam ma'lumotlarim qoladimi?", 'Tariflar qachon oshadi', 'Мой лимит закончился, что делать?']) seen.add(q);
     // strings that ARE commands on purpose elsewhere: the bot's account action "limitim qancha?" (account-tools
     // tests), and page names used as labels - saying a page's name opens it, which is the point
-    const meant = new Set(['Limitim qancha?', 'limit ', 'Hujjat tahlili', 'Jadvalli tahlil']);
+    const meant = new Set(['Limitim qancha?', 'limit ', 'Hujjat tahlili', 'Jadvalli tahlil', 'Tayyor buyruqlar']);
     const hits = [...seen].filter(q => !meant.has(q) && (vc.parse(q, { place: 'matters' }) || vc.parse(q, { place: 'telegram' }) || vc.parse(q, { place: 'chat', voice: true })));
     assert.ok(seen.size > 1000, `strings scanned: ${seen.size}`);
     assert.deepStrictEqual(hits, []);
@@ -211,6 +211,78 @@ const V = { place: 'chat', voice: true };
     const src = fs.readFileSync(path.join(__dirname, '../src/agents/telegram-agent.js'), 'utf8');
     assert.match(src, /place: 'telegram', kind: page\.kind, action: page\.action, outcome: 'shown'/u);
     assert.match(src, /place: 'telegram', kind: 'matter'/u);
+  });
+
+  const actions = require('../src/voice/actions');
+  await test('voice agent PR 1: every command has a rule; only reversible ones start at once, deletion, sending and payments never', () => {
+    for (const p of vc.PAGES) assert.ok(actions.ruleOf({ kind: 'open', action: p.action }).starts, p.action);
+    for (const f of vc.FINDS) assert.strictEqual(actions.ruleOf({ kind: 'open', action: f.action }).level, 1);
+    for (const c of [...vc.CONTEXT, ...vc.UI]) assert.ok(actions.RULES[`context:${c.action}`], c.action);
+    for (const a of ['list', 'show', 'create', 'note', 'close', 'reopen']) assert.ok(actions.RULES[`matter:${a}`], a);
+    for (const b of vc.BLOCKED) assert.deepStrictEqual(actions.ruleOf({ kind: 'blocked', action: b.action }), { level: 4, starts: false, undo: null });
+    assert.strictEqual(actions.ruleOf({ kind: 'context', action: 'attach_matter' }).starts, false, 'it writes with no confirmation of its own');
+    assert.strictEqual(actions.ruleOf({ kind: 'matter', action: 'something_new' }).starts, false, 'not in the register: never by itself');
+    assert.strictEqual(actions.ruleOf(null).starts, false);
+  });
+
+  await test('voice agent PR 1: at once for the master by default; VOICE_INSTANT=all / off; a failed check means the button', async () => {
+    const pool = role => ({ query: async () => { if (!role) throw new Error('down'); return { rows: [{ role }] }; } });
+    const was = process.env.VOICE_INSTANT;
+    try {
+      delete process.env.VOICE_INSTANT;
+      assert.strictEqual(await actions.createInstantGate({ pool: pool('master') })(7), true);
+      assert.strictEqual(await actions.createInstantGate({ pool: pool('user') })(7), false);
+      assert.strictEqual(await actions.createInstantGate({ pool: pool(null) })(7), false);
+      process.env.VOICE_INSTANT = 'all';
+      assert.strictEqual(await actions.createInstantGate({ pool: pool('user') })(7), true);
+      process.env.VOICE_INSTANT = 'off';
+      assert.strictEqual(await actions.createInstantGate({ pool: pool('master') })(7), false);
+    } finally { if (was === undefined) delete process.env.VOICE_INSTANT; else process.env.VOICE_INSTANT = was; }
+  });
+
+  await test('voice agent PR 1: the pages that had no phrase, how the app looks, and finding by name - in the app only', () => {
+    const cases = [['tahrirdagi hujjatlarni och', 'editor_docs'], ['natijalarni och', 'results'], ['firma bazasini och', 'firm_kb'], ["da'vo arizasi agentini och", 'claim_agent'],
+      ["shartnomani to'liq tekshirishni och", 'contract_review'], ['tayyor buyruqlarni och', 'skills'], ['asboblarni och', 'tools'], ['yuristdagi ishlarimni och', 'portal'], ['bosh sahifani och', 'home'],
+      ['мои дела у юриста', 'portal'], ['tungi rejimni yoq', 'theme_dark'], ["tungi rejimni o'chir", 'theme_light'], ['тёмная тема', 'theme_dark']];
+    for (const [text, action] of cases) {
+      const c = vc.parse(text, V);
+      assert.ok(c && c.action === action, `${text} -> ${JSON.stringify(c)}`);
+      assert.strictEqual(vc.parse(text, { place: 'telegram' }), null, `${text} in the bot`);
+    }
+    const finds = [['ijara haqidagi suhbatni och', 'find_chat', 'ijara'], ['ijara shartnomasini muharrirda och', 'find_editor', 'ijara shartnoma'], ['Alfa nomli hujjatni och', 'find_doc', 'alfa'],
+      ['Karimov deb qidir', 'find', 'karimov'], ['открой чат про аренду', 'find_chat', 'аренду']];
+    for (const [text, action, q] of finds) { const c = vc.parse(text, V); assert.deepStrictEqual([c && c.kind, c && c.action, c && c.q], ['open', action, q], text); }
+    for (const text of ['shu hujjatni muharrirda och', 'natijani muharrirda och', "Karimov deb yozilgan bo'lsa nima qilaman?"]) assert.strictEqual(vc.parse(text, V), null, text);
+    const show = vc.parse('Pudratchi ishini och', V);
+    assert.deepStrictEqual([show.kind, show.action, show.args.matter], ['matter', 'show', 'pudratchi']);
+    assert.strictEqual(vc.parse('Pudratchi ishini qayta och', V).action, 'reopen');
+    assert.strictEqual(vc.parse('yangi ish och: Pudratchi', V).action, 'create');
+  });
+
+  await test('voice agent PR 1: one thing under the name opens; several or none go to the search window; a said ending is forgiven', async () => {
+    const all = [{ kind: 'chat', id: '1', title: 'Ijara jarimasi' }, { kind: 'editor', id: '2', title: 'Ijara shartnomasi' }, { kind: 'chat', id: '3', title: 'Pudratchi avansi' }];
+    const search = async (me, q) => { assert.strictEqual(me, 7); return { items: all.filter(x => q.split(' ').every(w => x.title.toLowerCase().includes(w))) }; };
+    const run = text => vc.run(vc.issue(vc.parse(text, V), 7), { adminId: 7, search });
+    assert.strictEqual((await run('ijara haqidagi suhbatni och')).item.id, '1', 'only chats are looked at');
+    assert.strictEqual((await run('ijara shartnomasini muharrirda och')).item.id, '2');
+    assert.strictEqual((await run('pudratchining suhbatini och')).item.id, '3');
+    assert.deepStrictEqual([(await run('ijara deb qidir')).find, (await run('ijara deb qidir')).many], ['ijara', 2]);
+    assert.deepStrictEqual([(await run('karimov deb qidir')).find, (await run('karimov deb qidir')).many], ['karimov', 0]);
+    process.env.SEARCH = 'off';
+    try { assert.strictEqual((await run('ijara haqidagi suhbatni och')).route, '/suhbatlar'); } finally { delete process.env.SEARCH; }
+  });
+
+  await test('voice agent PR 1: a command taken back, or a question after all, is counted once - for that account', async () => {
+    const t = vc.issue(vc.parse('hujjatlarim', V), 7, 1000);
+    await vc.run(t, { adminId: 7, now: 2000 });
+    assert.strictEqual(vc.takeDone(t, 8, 3000), null);
+    assert.deepStrictEqual(vc.takeDone(t, 7, 3000), { kind: 'open', action: 'documents', lang: 'uz', place: 'chat', via: 'voice' });
+    assert.strictEqual(vc.takeDone(t, 7, 3000), null);
+    const routes = fs.readFileSync(path.join(__dirname, '../src/voice/command-routes.js'), 'utf8');
+    assert.match(routes, /rule\.starts && await startsAtOnce/u);
+    const page = fs.readFileSync(path.join(__dirname, '../public/app/chat.js'), 'utf8');
+    assert.match(page, /if \(instant\) \{ card\.hidden = true; runIt\(null\); \}/u);
+    assert.match(page, /st\.files\.length \|\| st\.busy[^\n]*c\.instant = false/u, 'leaving the page must lose nothing');
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);

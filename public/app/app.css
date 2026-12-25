@@ -524,6 +524,15 @@ textarea.inp{height:auto;min-height:96px;padding:10px 13px;resize:vertical;line-
 /* Diktovka tugmasi (chat.js) */
 .cmp-mic[hidden]{display:none!important}
 .cmp-mic.on{background:var(--accent-soft);color:var(--cta);border-color:transparent}
+/* mikrofon - barmoq bilan oson bosiladigan (2026-12-24, egasi): chatda va Ishlar qatorida 44px, maydon ichida 40px gacha
+   (atrofi ham bosiladi); ko'k rangi uni oddiy belgilardan ajratadi */
+.chip.cmp-mic{position:relative;justify-content:center;height:44px;min-width:44px;padding:0 11px;color:var(--cta);background:var(--accent-soft);border-color:transparent}
+.chip.cmp-mic:hover{border-color:var(--cta)}
+.chip.cmp-mic svg.i{width:21px;height:21px}
+.cmp-bar .chip.cmp-mic{height:44px}
+.chip.field-mic{height:40px;min-width:40px;padding:0 9px}
+.chip.field-mic::after{content:"";position:absolute;inset:-4px}
+.chip.cmp-mic.on{box-shadow:0 0 0 2px var(--cta)}
 .cmp-mic .mic-t:empty{display:none}
 .cmp-mic .mic-t{font-variant-numeric:tabular-nums}
 
@@ -665,8 +674,9 @@ textarea.inp{height:auto;min-height:96px;padding:10px 13px;resize:vertical;line-
 .mt-cmd-row .inp{flex:1;min-width:0}
 .mt-cmd-f{position:relative;flex:1;min-width:0}
 .mt-cmd-f .inp{width:100%}
-.mt-cmd-f .inp{padding-right:44px}
-.mt-mic{position:absolute;right:6px;top:50%;transform:translateY(-50%);margin:0}
+.mt-cmd-f .inp{height:52px;padding-right:58px}
+.mt-cmd-row .pill{height:44px}
+.chip.mt-mic{position:absolute;right:4px;height:44px;min-width:44px;top:50%;transform:translateY(-50%);margin:0}
 .mt-cmd-st{font-size:13.5px;margin-top:8px;color:var(--fg);white-space:pre-line}
 .mt-cmd-st:empty{display:none}
 .mt-cmd-confirm{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -734,6 +744,18 @@ textarea.inp{height:auto;min-height:96px;padding:10px 13px;resize:vertical;line-
 .vc-heard i{font-style:normal}
 .vc-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .vc-acts .vc-name{flex:1 1 220px;min-width:0}
+/* ovozli agent, 1-PR: darhol bajarilgan buyruq qatori - sahifa ustida, hech narsani surmaydi */
+.vc-bar{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:12px;width:max-content;max-width:min(680px,calc(100% - 32px));padding:10px 10px 10px 14px;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:var(--shadow);animation:rise .25s}
+/* in a chat the row stands above the question box, not on it */
+body:has(.chatv) .vc-bar{bottom:196px}
+.vc-ok{width:28px;height:28px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--cta)}
+.vc-ok svg.i{width:16px;height:16px}
+.vc-bt{min-width:0;flex:1}
+.vc-bt b{display:block;font-weight:600;font-size:14.5px;overflow-wrap:anywhere}
+.vc-bt small{display:block;font-size:12.5px;overflow-wrap:anywhere}
+.vc-bt small:empty{display:none}
+.vc-ba{display:flex;gap:8px;flex-wrap:wrap}
+@media (max-width:900px){.vc-bar{bottom:calc(76px + env(safe-area-inset-bottom));width:calc(100% - 24px);max-width:none;flex-wrap:wrap}body:has(.chatv) .vc-bar{bottom:calc(248px + env(safe-area-inset-bottom))}.vc-bar .vc-ba{order:4;flex:1 0 100%}.vc-bar .vc-ba:empty{display:none}}
 /* rollar bo'yicha ko'rinish (#/rol) */
 .rv-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:13px;margin-bottom:18px}
 .rv-tag{background:var(--accent-soft);color:var(--cta-dark);border-radius:99px;padding:3px 10px}

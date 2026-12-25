@@ -244,11 +244,13 @@
     /** level 2 (docs/design/ovozli-buyruqlar-2.md): the catalogue's card, the same as the chat's */
     function showCard(c, heard) {
       closeCard();
+      // a name or note with a glossary suggestion ("Qudratxo'ja" → "Pudratchi"?) is looked at in the box first, as before
+      if (c.kind === 'matter' && dictated && dictated.suggested.length) c.instant = false;
       // the card sits at the top of the command bar itself (root may be the whole page)
       card = J.voiceCard($('.mt-cmd', root) || root, c, heard, {
         lastMatterId: matterId || current() || null, beforeRun: learnHeard,
         onClose: function () { card = null; input.focus(); },
-        onDone: function () { card = null; input.value = ''; st.textContent = ''; },
+        onDone: function () { card = null; dictated = null; input.value = ''; st.textContent = ''; },
         // "yangi ish och" with no name: the bar itself waits for the name - spoken by its 🎙 or typed
         onNeedsTitle: function (d) { card = null; askName(d.reply); },
       });
@@ -278,9 +280,11 @@
       if (!extra && !awaitingTitle && J.parseVoiceCommand) {
         var c = await J.parseVoiceCommand(text, 'matters');
         if (c && c.kind === 'blocked') { showCard(c, String(text).trim()); return; }
+        // typed and "Bajarish" pressed: how the app looks changes at once
+        if (c && c.kind === 'context' && J.voiceUi[c.action]) { c.instant = true; showCard(c, String(text).trim()); return; }
         if (c && c.kind === 'open') {
           var o = await J.api('/api/voice/command/run', { method: 'POST', body: { token: c.token } });
-          if (o.ok) { input.value = ''; if (o.data.href) location.href = o.data.href; else if (o.data.route) J.go('#' + o.data.route); return; }
+          if (o.ok) { input.value = ''; J.voiceGo(o.data); return; }
         }
       }
       stopName();
@@ -302,8 +306,10 @@
       if (d.needsTitle) { awaitingTitle = true; askName(d.reply); return; }
       if (d.matterId) setCurrent(d.matterId);
       // a command that redraws the page says what it did in a toast (the bar is drawn again)
-      if ((d.action === 'matter_created' || d.action === 'matter_shown') && d.matterId) { J.toast(d.reply, 5000); J.go('#/ishlar/' + d.matterId); return; }
-      if (after && /^matter_(noted|closed|reopened)$/.test(d.action)) { J.toast(d.reply, 5000); after(d); return; }
+      // a write can be taken back from the row under the page (d.undo, voice agent PR 1)
+      function say() { if (d.undo) J.voiceBar({ text: d.reply, onUndo: J.matterUndo(d) }); else J.toast(d.reply, 5000); }
+      if ((d.action === 'matter_created' || d.action === 'matter_shown') && d.matterId) { J.go('#/ishlar/' + d.matterId); say(); return; }
+      if (after && /^matter_(noted|closed|reopened)$/.test(d.action)) { after(d); say(); return; }
       st.textContent = d.reply || '';
     }
     /** the dictated text waits in the box; a glossary suggestion is one click away */
@@ -351,7 +357,7 @@
         heardCheck(r.data.suggestions || [], awaitingTitle ? s('cmdNameHeard') : null);
         // the name asked for: the heard words wait in the box for "Bajarish", they are not a command
         if (awaitingTitle) return;
-        // a spoken command becomes the card; it runs only by its [Bajarish]
+        // a spoken command becomes the card; a simple one runs at once, the rest by its button (c.instant)
         if (J.parseVoiceCommand && input.value.trim()) {
           var c = await J.parseVoiceCommand(input.value, 'matters');
           if (c && input.value === dictated.heard) showCard(c, input.value);

@@ -1552,6 +1552,18 @@ Known state of the suites (Sept 2026):
   "shu" is still the page). After it (#536): a nameless "yangi ish och" asks
   for the name - the Ishlar bar waits for it (spoken by its 🎙 or typed, then
   Bajarish), the chat card shows its own name field with a mic (`.vc-name`).
+  Voice agent PR 1 (2026-12-24, owner: "Ha, 1-PRni boshla"; replaces "opening
+  waits for the button" of §9): `src/voice/actions.js` is the register - each
+  action's level (1 at once, 2 as heard + yes, 3 price + yes, 4 last press by
+  hand) and how it goes back; what is not in it never starts by itself. A
+  level 1 command runs at once (`command.instant`, `VOICE_INSTANT` = master by
+  default / all / off) and says so in `J.voiceBar` ([Orqaga], [Savol sifatida
+  yuborish]); a matter write skips the first card and goes to its own "as
+  heard" confirmation with [Tuzatish] (`{ correct, value }`), then has
+  [Qaytarish] (`{ undo }`, 10 minutes, once; a new matter only while empty).
+  New phrases, app only: nine pages, dark / light, and `FINDS` (a chat or
+  document by name through `src/search`; one opens, several open the search
+  window). An attached file, a running answer or an unsaved chat keeps the card.
   V5 (2026-10-30, migration 035): in Telegram an open / blocked command,
   typed or spoken, is answered with its link and one URL button (intent
   `ilova_sahifa` after the matter and account actions, `appPath`; nothing is

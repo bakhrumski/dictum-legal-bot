@@ -4,9 +4,10 @@
  * Voice commands level 2 over HTTP (V1, docs/design/ovozli-buyruqlar-2.md §4):
  *
  *   POST /api/voice/command/parse { text, place: 'chat'|'matters', voice, lang }
- *        -> { command: null } | { command: { kind, action, label, route?, href?, token } }
+ *        -> { command: null } | { command: { kind, action, label, name, route?, href?, token, level, undo, instant } }
+ *           instant: the page runs it at once (src/voice/actions.js, VOICE_INSTANT)
  *   POST /api/voice/command/run   { token, lastMatterId, context: { chatId, title } }
- *        -> open / blocked: { route | href } (the page goes there);
+ *        -> open / blocked: { route | href } (the page goes there), by name: { item } or { find, many };
  *           matter: what src/matters/commands.js answers (its own confirmations stay);
  *           context: copy / Word / analysis are done by the page; attaching the
  *           chat to a named matter is written here (else the page's picker)
@@ -24,10 +25,12 @@
 
 const commands = require('./commands');
 const events = require('./command-events');
+const actions = require('./actions');
 
 function mountVoiceCommandRoutes(app, { requireAuth, requireSameOrigin, requireMasterAdmin = null, pool, matterStore = null }) {
   const off = () => String(process.env.VOICE_COMMANDS || '').toLowerCase() === 'off';
   const me = req => req.session.adminId;
+  const startsAtOnce = actions.createInstantGate({ pool });
   const guard = fn => async (req, res) => {
     res.set('Cache-Control', 'no-store');
     if (off()) return res.status(503).json({ error: 'unavailable' });
@@ -45,7 +48,9 @@ function mountVoiceCommandRoutes(app, { requireAuth, requireSameOrigin, requireM
     const via = b.voice === true ? 'voice' : 'text';
     const token = commands.issue(cmd, me(req), Date.now(), { place, via });
     events.note(pool, { place, kind: cmd.kind, action: cmd.action, outcome: 'shown', via, lang: cmd.lang });
-    res.json({ command: { kind: cmd.kind, action: cmd.action, label: cmd.label, route: cmd.route, href: cmd.href, token } });
+    const rule = actions.ruleOf(cmd);
+    const instant = rule.starts && await startsAtOnce(me(req));
+    res.json({ command: { kind: cmd.kind, action: cmd.action, label: cmd.label, name: cmd.name || null, route: cmd.route, href: cmd.href, token, level: rule.level, undo: rule.undo, instant } });
   }));
 
   app.post('/api/voice/command/run', requireSameOrigin, requireAuth, guard(async (req, res) => {
@@ -66,9 +71,11 @@ function mountVoiceCommandRoutes(app, { requireAuth, requireSameOrigin, requireM
     const outcome = ['as_question', 'cancel'].includes(b.outcome) ? b.outcome : null;
     if (!outcome) return res.status(400).json({ error: 'outcome' });
     const held = commands.peek(b.token, me(req));
-    if (held) {
+    // before a run, or right after one (taken back with "Orqaga" / "Qaytarish", or it was a question)
+    const codes = held || commands.takeDone(b.token, me(req));
+    if (codes) {
       commands.drop(b.token, me(req));
-      events.note(pool, { ...held, outcome });
+      events.note(pool, { ...codes, outcome });
     }
     res.json({ ok: true });
   }));

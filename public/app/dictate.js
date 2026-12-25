@@ -36,7 +36,9 @@
     var r = field.getBoundingClientRect();
     if (!r.width || r.bottom < 0 || r.top > G.innerHeight) { btn.hidden = true; return; }
     btn.hidden = false;
-    var h = btn.offsetHeight || 32;
+    // as big as the field allows, up to 40px (the finger's area is 4px wider on every side)
+    var h = field.tagName === 'TEXTAREA' ? 40 : Math.max(30, Math.min(40, Math.round(r.height) - 2));
+    btn.style.height = h + 'px'; btn.style.minWidth = h + 'px';
     var top = field.tagName === 'TEXTAREA' ? r.top + 6 : r.top + Math.max(0, (r.height - h) / 2);
     btn.style.top = Math.round(top) + 'px';
     btn.style.right = Math.round(Math.max(4, G.innerWidth - r.right + 6)) + 'px';
@@ -46,7 +48,7 @@
     if (!btn) make();
     field = el;
     // room for the button at the field's end (kept so it is put back)
-    if (!padded.has(el)) { padded.set(el, el.style.paddingRight); el.style.paddingRight = '44px'; }
+    if (!padded.has(el)) { padded.set(el, el.style.paddingRight); el.style.paddingRight = '52px'; }
     place();
   }
   function hide(force) {

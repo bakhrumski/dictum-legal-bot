@@ -13,7 +13,7 @@
  *   DELETE /api/matters/:id                   owner only, soft
  *   POST   /api/matters/:id/items             { kind: chat|scan|note, ref?, title?, note? }
  *   DELETE /api/matters/:id/items/:itemId     the link only
- *   POST   /api/matters/command               { text, lastMatterId } | { confirm } | { cancel }:
+ *   POST   /api/matters/command               { text, lastMatterId } | { confirm } | { cancel } | { undo } | { correct, value }:
  *                                             a typed or dictated command (src/matters/commands.js)
  *
  * `MATTERS=off` answers 503 on all of them.
@@ -95,6 +95,9 @@ function mountMatterRoutes(app, { requireAuth, requireSameOrigin, pool, resolveE
     const lang = b.lang === 'ru' || /[\u0400-\u04ff]/u.test(String(b.text || '')) ? 'ru' : 'uz';
     if (b.cancel) { commands.cancelConfirm(b.cancel, me(req)); return res.json({ action: 'matter_confirm_cancelled' }); }
     if (b.confirm) return res.json(await commands.confirmCommand(b.confirm, { adminId: me(req), store, lang }));
+    // voice agent PR 1: "Qaytarish", and a heard name or note corrected before it is written
+    if (b.undo) return res.json(await commands.undoCommand(b.undo, { adminId: me(req), store, lang }));
+    if (b.correct) return res.json((await commands.correctPending(b.correct, b.value, { adminId: me(req), store, lang })) || { action: 'matter_confirm_expired', reply: commands.texts(lang).expired });
     const cmd = commands.parseCommand(b.text);
     if (!cmd) return res.status(422).json({ error: 'not_a_command', message: lang === 'ru' ? 'Команда не распознана. Примеры: «мои дела», «новое дело: …», «заметка в дело …: …».' : "Buyruq tushunilmadi. Masalan: «ishlarim», «yangi ish och: …», «… ishiga yozuv: …»." });
     const out = await commands.runCommand(cmd, { adminId: me(req), store, lang, lastId: b.lastMatterId || null });
