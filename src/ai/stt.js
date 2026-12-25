@@ -17,6 +17,7 @@
 
 const voicelab = require('./voicelab-speech');
 const gemini = require('./gemini-transcribe');
+const { classifyError } = require('./provider-health');
 
 function available(name) { return name === 'gemini' ? gemini.hasKey() : voicelab.sttEnabled(); }
 function primary() {
@@ -35,11 +36,13 @@ function chain() {
 
 function sttEnabled() { return chain().length > 0; }
 
-/** { text, segments, provider } — segments only from an engine that gives them. */
+/** { text, segments, provider } — segments only from an engine that gives them.
+ *  When every engine fails, the error carries engines: [{ engine, code, reason }] (keys cut out). */
 async function transcribeDetailed(buffer, options = {}) {
   const engines = chain();
   if (!engines.length) throw new Error('No speech-to-text engine is configured');
   let lastError = null;
+  const failures = [];
   for (const name of engines) {
     try {
       if (name === 'gemini') {
@@ -50,9 +53,12 @@ async function transcribeDetailed(buffer, options = {}) {
       return { text, segments: [], provider: 'voicelab', model: 'voicelab/stt' };
     } catch (e) {
       lastError = e;
+      const c = classifyError(e);
+      failures.push({ engine: name, code: c.code, reason: c.reason });
       console.warn(`[STT] ${name} failed${engines.length > 1 ? ', trying the next engine' : ''}:`, e.message);
     }
   }
+  if (lastError && typeof lastError === 'object') lastError.engines = failures;
   throw lastError;
 }
 

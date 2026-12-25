@@ -94,7 +94,7 @@
       fd.append('lang', J.lang === 'ru' ? 'ru' : 'uz');
       var r = await J.api('/api/voice/dictate', { method: 'POST', body: fd });
       reset();
-      if (!r.ok) { J.toast(J.errMsg(r.data), 5000); return; }
+      if (!r.ok) { J.toast(J.errMsg(r.data), r.data && r.data.engines ? 15000 : 5000); return; }
       if (document.body.contains(target)) insert(target, r.data.text);
       // a word that looks like a mis-heard legal term is named, never changed (src/voice/glossary.js)
       var sg = r.data.suggestions || [];

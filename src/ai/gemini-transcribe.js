@@ -16,6 +16,18 @@
  *
  * Docs: https://ai.google.dev/gemini-api/docs/transcribe
  *
+ * No Content-Length on the upload (2026-12-25, "fetch failed" on the site):
+ * Node's fetch adds its own, so the header became "70000, 70000". Node's own
+ * HTTP client let that pass; since cheerio 1.2 (#639) the process sends
+ * through undici 7.30, which refuses it before anything leaves. fetch
+ * computes the length of a Buffer itself.
+ *
+ * Audio types (2026-12-25): the docs list the 13 types in ACCEPTED and not
+ * audio/mp4, which is what an iPhone's browser records - it was sent as it
+ * came. Such a recording is now decoded first (toAccepted): WAV when short,
+ * OGG/Opus when long. A listed type the API still refuses is decoded and
+ * sent once more.
+ *
  * Off unless GEMINI_API_KEY is set. The response shape of the Interactions
  * API is read defensively (output_text, outputs[], steps[]), because only the
  * SDK accessor is documented; /api/admin/stt/compare shows the raw response
@@ -23,6 +35,25 @@
  */
 
 const usageLedger = require('./usage-ledger');
+const { toSpeechWav, wavToOggOpus } = require('./voicelab-speech');
+
+const ACCEPTED = new Set(['audio/wav', 'audio/mp3', 'audio/aiff', 'audio/aac', 'audio/ogg', 'audio/flac', 'audio/mpeg',
+  'audio/m4a', 'audio/l16', 'audio/opus', 'audio/alaw', 'audio/mulaw', 'audio/webm']);
+const WAV_MAX_SEC = 180; // 16 kHz mono WAV is ~2 MB a minute; a longer recording goes as OGG/Opus
+
+/** The recording in a type the API lists. m4a is an mp4 file under another name, so it is decoded too. */
+async function toAccepted(buffer, mime, { durationSec, force = false } = {}) {
+  if (!force && ACCEPTED.has(mime) && mime !== 'audio/m4a') return { data: buffer, mime };
+  try {
+    if (Number(durationSec) > WAV_MAX_SEC) return { data: await wavToOggOpus(buffer, { timeoutMs: 120000 }), mime: 'audio/ogg' };
+    return { data: await toSpeechWav(buffer), mime: 'audio/wav' };
+  } catch (e) {
+    console.warn('[GEMINI-STT] could not decode the recording, sending it as it is:', e.message);
+    return { data: buffer, mime: mime === 'audio/mp4' || mime === 'audio/x-m4a' ? 'audio/m4a' : mime };
+  }
+}
+/** The API refused this recording (not the key, the quota or the model). */
+const refusesAudio = e => (e.status === 400 || e.status === 415 || e.status === 422) && !/api.?key|billing|quota/iu.test(e.message);
 
 const MODEL = () => String(process.env.GEMINI_STT_MODEL || 'gemini-3.5-transcribe').trim();
 const BASE = 'https://generativelanguage.googleapis.com';
@@ -48,8 +79,17 @@ function httpError(status, text, what) {
   return e;
 }
 
+/** "fetch failed" says nothing: name the step and the cause under it (no key and no audio is in either). */
+async function step(what, run) {
+  try { return await run(); } catch (e) {
+    if (!e || e.status || e.name === 'TimeoutError' || e.name === 'AbortError' || !e.cause) throw e;
+    const c = e.cause;
+    throw Object.assign(new Error(`Gemini ${what}: ${e.message} (${[c.code, c.message].filter(Boolean).join(' ').slice(0, 160)})`), { cause: c });
+  }
+}
+
 async function uploadFile(buffer, mimeType, { timeoutMs = 60000, fetchImpl = fetch } = {}) {
-  const start = await fetchImpl(`${BASE}/upload/v1beta/files`, {
+  const start = await step('upload start', () => fetchImpl(`${BASE}/upload/v1beta/files`, {
     method: 'POST',
     headers: {
       'x-goog-api-key': apiKey(),
@@ -61,16 +101,16 @@ async function uploadFile(buffer, mimeType, { timeoutMs = 60000, fetchImpl = fet
     },
     body: JSON.stringify({ file: { display_name: `stt-${Date.now()}` } }),
     signal: AbortSignal.timeout(timeoutMs),
-  });
+  }));
   if (!start.ok) throw httpError(start.status, await start.text().catch(() => ''), 'upload start');
   const url = start.headers.get('x-goog-upload-url');
   if (!url) throw new Error('Gemini upload: no upload url');
-  const up = await fetchImpl(url, {
+  const up = await step('upload', () => fetchImpl(url, {
     method: 'POST',
-    headers: { 'X-Goog-Upload-Offset': '0', 'X-Goog-Upload-Command': 'upload, finalize', 'Content-Length': String(buffer.length) },
+    headers: { 'X-Goog-Upload-Offset': '0', 'X-Goog-Upload-Command': 'upload, finalize' },
     body: buffer,
     signal: AbortSignal.timeout(timeoutMs),
-  });
+  }));
   if (!up.ok) throw httpError(up.status, await up.text().catch(() => ''), 'upload');
   const data = await up.json();
   let file = data && data.file;
@@ -146,7 +186,8 @@ function usageOf(resp) {
 /**
  * Transcribe audio. Returns { text, segments, raw, model, ms }.
  * options: contentType, language ('uz' | 'ru' | 'en' | 'auto'), diarize,
- * mode ('verbatim' | 'smart'), durationSec (for the cost estimate).
+ * mode ('verbatim' | 'smart'), durationSec (for the cost estimate), mixed
+ * (hear the language instead of assuming `language`).
  */
 async function transcribeDetailed(buffer, options = {}) {
   if (!hasKey()) throw new Error('GEMINI_API_KEY is not set');
@@ -154,36 +195,51 @@ async function transcribeDetailed(buffer, options = {}) {
   const bound = { usd: null, reason: 'audio length known only after decoding; ~ $0.005 a minute' };
   return usageLedger.track({ provider: 'gemini', model, stage: 'stt', bound, retryTransient: 1 }, async (call) => {
     const started = Date.now();
-    const mime = String(options.contentType || 'audio/ogg').split(';')[0];
-    const file = await uploadFile(buffer, mime, { fetchImpl: options.fetchImpl });
+    const given = String(options.contentType || 'audio/ogg').split(';')[0].trim().toLowerCase();
+    const first = await toAccepted(buffer, given, options);
     try {
-      const lang = langCode(options.language || process.env.GEMINI_STT_LANGUAGE || 'uz');
-      const tc = {};
-      if (lang) tc.language_codes = [lang];
-      if (options.mode === 'smart') tc.mode = 'smart';
-      else if (options.diarize) tc.mode = { type: 'verbatim', diarization_mode: 'speaker' };
-      const body = { model, input: [{ type: 'audio', uri: file.uri, mime_type: mime }] };
-      if (Object.keys(tc).length) body.generation_config = { transcription_config: tc };
-      const res = await (options.fetchImpl || fetch)(`${BASE}/v1beta/interactions`, {
-        method: 'POST',
-        headers: { 'x-goog-api-key': apiKey(), 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(Number(process.env.GEMINI_STT_TIMEOUT_MS) || 180000),
-      });
-      if (!res.ok) throw httpError(res.status, await res.text().catch(() => ''), 'transcribe');
-      const raw = await res.json();
-      const text = textOf(raw).trim();
-      const u = usageOf(raw);
-      const audioMs = Number.isFinite(Number(options.durationSec)) && options.durationSec > 0 ? Math.round(options.durationSec * 1000) : null;
-      if (u.inTokens != null || u.outTokens != null) {
-        call.usage({ inTokens: u.inTokens || 0, outTokens: u.outTokens || 0, audioMs });
-      } else if (audioMs) {
-        // no token counts in the response: estimate from the audio length
-        call.usage({ inTokens: Math.round(audioMs / 1000 * EST_AUDIO_TOKENS_PER_SEC), outTokens: Math.ceil(text.length / 4), audioMs, estimated: true });
+      return await once(first);
+    } catch (e) {
+      if (!refusesAudio(e)) throw e;
+      const again = first.data === buffer ? await toAccepted(buffer, given, { ...options, force: true }) : first;
+      // one recording it cannot read must not pause the engine for everyone (provider-health: a 400 is "permanent")
+      if (again.data === first.data) { e.providerAnswered = true; throw e; }
+      await call.retry('decoded', e);
+      try { return await once(again); } catch (e2) { if (refusesAudio(e2)) e2.providerAnswered = true; throw e2; }
+    }
+
+    async function once({ data, mime }) {
+      const file = await uploadFile(data, mime, { fetchImpl: options.fetchImpl });
+      try {
+        // mixed: the language is heard, not assumed (a person whose page is Russian also speaks Uzbek)
+        const lang = options.mixed ? null : langCode(options.language || process.env.GEMINI_STT_LANGUAGE || 'uz');
+        const tc = {};
+        if (lang) tc.language_codes = [lang];
+        if (options.mode === 'smart') tc.mode = 'smart';
+        else if (options.diarize) tc.mode = { type: 'verbatim', diarization_mode: 'speaker' };
+        const body = { model, input: [{ type: 'audio', uri: file.uri, mime_type: mime }] };
+        if (Object.keys(tc).length) body.generation_config = { transcription_config: tc };
+        const res = await step('transcribe', () => (options.fetchImpl || fetch)(`${BASE}/v1beta/interactions`, {
+          method: 'POST',
+          headers: { 'x-goog-api-key': apiKey(), 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(Number(process.env.GEMINI_STT_TIMEOUT_MS) || 180000),
+        }));
+        if (!res.ok) throw httpError(res.status, await res.text().catch(() => ''), 'transcribe');
+        const raw = await res.json();
+        const text = textOf(raw).trim();
+        const u = usageOf(raw);
+        const audioMs = Number.isFinite(Number(options.durationSec)) && options.durationSec > 0 ? Math.round(options.durationSec * 1000) : null;
+        if (u.inTokens != null || u.outTokens != null) {
+          call.usage({ inTokens: u.inTokens || 0, outTokens: u.outTokens || 0, audioMs });
+        } else if (audioMs) {
+          // no token counts in the response: estimate from the audio length
+          call.usage({ inTokens: Math.round(audioMs / 1000 * EST_AUDIO_TOKENS_PER_SEC), outTokens: Math.ceil(text.length / 4), audioMs, estimated: true });
+        }
+        return { text, segments: segmentsOf(raw), raw, model, ms: Date.now() - started };
+      } finally {
+        deleteFile(file.name, options.fetchImpl);
       }
-      return { text, segments: segmentsOf(raw), raw, model, ms: Date.now() - started };
-    } finally {
-      deleteFile(file.name, options.fetchImpl);
     }
   });
 }
@@ -192,4 +248,4 @@ async function transcribe(buffer, options = {}) {
   return (await transcribeDetailed(buffer, options)).text;
 }
 
-module.exports = { hasKey, transcribe, transcribeDetailed, textOf, segmentsOf, usageOf, langCode, MODEL };
+module.exports = { ACCEPTED, toAccepted, hasKey, transcribe, transcribeDetailed, textOf, segmentsOf, usageOf, langCode, MODEL };
