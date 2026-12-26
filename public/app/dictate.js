@@ -133,6 +133,8 @@
     });
     G.addEventListener('scroll', function () { if (field) place(); }, true);
     G.addEventListener('resize', function () { if (field) place(); });
+    // a window that slides in with its field focused: the button goes where the field came to rest
+    document.addEventListener('animationend', function (e) { if (field && e.target.contains(field)) place(); });
     J.on && J.on('route', function () { if (rec && rec.state === 'recording') rec.stop(); hide(true); });
   }
 

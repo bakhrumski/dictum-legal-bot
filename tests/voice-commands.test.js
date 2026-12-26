@@ -330,6 +330,24 @@ const V = { place: 'chat', voice: true };
     assert.deepStrictEqual([c.action, c.route, c.direct], ['queue', '/navbat', true]);
   });
 
+  await test('the documents\' names: a tidier name is only proposed, one document is renamed by its name (2026-12-26)', async () => {
+    const B = { place: 'button', voice: true }, N = require('../public/js/tidy-name');
+    for (const text of ['hujjatlar nomini tartibga keltir', 'Hujjatlarimni nomlarini tartibla.', 'fayllar nomini tozala', 'приведи в порядок названия документов']) {
+      const c = vc.parse(text, B); assert.deepStrictEqual([c && c.kind, c && c.action], ['context', 'names_tidy'], text);
+    }
+    for (const [text, q, to] of [['Laylo hujjatini Kelishuv Laylo 2026 deb nomla', 'laylo', 'Kelishuv Laylo 2026'], ["laylo hujjatining nomini Musiqa kelishuvi deb o'zgartir", 'laylo', 'Musiqa kelishuvi'], ['Переименуй документ Лайло в Договор с Лайло', 'лайло', 'Договор с Лайло']]) {
+      const c = vc.parse(text, B); assert.deepStrictEqual([c && c.action, c && c.q, c && c.to], ['rename_doc', q, to], text);
+    }
+    for (const text of ['shu hujjatni Alfa deb nomla', "hujjat nomini qanday o'zgartiraman"]) assert.strictEqual(vc.parse(text, B), null, text);
+    const r = await vc.run(vc.issue(vc.parse('Laylo hujjatini Alfa deb nomla', B), 7), { adminId: 7, search: async () => ({ items: [{ kind: 'chat', id: 'c', title: 'Laylo' }, { kind: 'doc', id: 'd', title: 'laylo.docx' }] }) });
+    assert.deepStrictEqual([r.rename, r.item.id], ['Alfa', 'd'], 'found and handed to the page; nothing is written here');
+    for (const [was, name] of [['HDCE_CEAgreement - signed (2).pdf', 'HDCE CE Agreement - signed.pdf'], ['ijara.shartnomasi.docx', 'Ijara shartnomasi.docx'], ['shartnoma.docx.pdf', 'Shartnoma.pdf'], ['договор_аренды - копия (3).docx', 'Договор аренды.docx'],
+      ['Shartnoma 26.12.2026.pdf', 'Shartnoma 26.12.2026.pdf'], ['Alfa MChJ nizomi.docx', 'Alfa MChJ nizomi.docx'], ['OʻRQ-1184 sharhi.docx', 'OʻRQ-1184 sharhi.docx'], ['Kelishuv - Laylo (musiqa).docx', 'Kelishuv - Laylo (musiqa).docx'], ['(2).pdf', '(2).pdf']]) assert.strictEqual(N.tidy(was), name, was);
+    const names = N.plan([{ id: 1, name: 'a_b.pdf' }, { id: 2, name: 'A b.pdf' }, { id: 3, name: 'a_b (2).pdf' }]).map(x => x.name);
+    assert.strictEqual(new Set([...names, 'A b.pdf']).size, 3, 'no two documents with one name');
+    assert.deepStrictEqual([N.named('alfa  shartnoma', 'x.docx'), N.named('Alfa.docx', 'x.docx'), N.named('Alfa', 'Alfa eski')], ['Alfa shartnoma.docx', 'Alfa.docx', 'Alfa']);
+  });
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })();

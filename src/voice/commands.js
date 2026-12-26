@@ -217,6 +217,26 @@ UI.push(
   { action: 'search', label: { uz: 'Qidiruv', ru: 'Поиск' }, re: [new RegExp(`^qidir(?:uv|ish)(?:ni|ga)?${OPEN}$`, 'u'), /^(?:открой\s+)?поиск$/u] },
 );
 
+/** The documents' names (2026-12-26, owner): proposals to look over, nothing is renamed by speaking (public/app/names.js). */
+UI.push({ action: 'names_tidy', label: { uz: 'Hujjat nomlarini tartiblash', ru: 'Упорядочить названия документов' },
+  re: [/^(?:(?:mening|barcha|hamma)\s+)?(?:hujjat|fayl)(?:lar)?(?:im|imiz)?(?:ni|ning)?(?:\s+nom(?:lar)?(?:i|im|ini|ni|imni)?)?\s+(?:tartibga\s+(?:keltir|sol)(?:ing|ib\s+ber(?:ing)?)?|tartibla(?:ng)?|tozala(?:ng)?|to'g'irla(?:ng)?|to'g'rila(?:ng)?)$/u,
+    /^nomlarni\s+tartib(?:ga\s+keltir|la)$/u, /^(?:приведи\s+в\s+порядок|упорядочи|исправь)\s+(?:названия|имена)(?:\s+(?:документов|файлов))?$/u, /^приведи\s+(?:названия|имена)\s+(?:документов\s+|файлов\s+)?в\s+порядок$/u] });
+
+/** "Laylo hujjatini Kelishuv 2026 deb nomla": the document by its name, the new one with the person's own letters. */
+const RENAME = [/^(.{2,80}?)\s+(?:hujjat|fayl)i?(?:ni|ning|ini|ining)?(?:\s+nom(?:i|ini|ni))?\s+(.{2,120}?)\s+(?:deb\s+(?:nomla(?:ng)?|ata(?:ng)?|o'zgartir(?:ing)?|yoz(?:ing)?|qo'y(?:ing)?)|ga\s+o'zgartir(?:ing)?)$/iu,
+  /^(.{2,80}?)\s+(?:nomini|nomi)\s+(.{2,120}?)\s+deb\s+(?:o'zgartir(?:ing)?|nomla(?:ng)?|qo'y(?:ing)?)$/iu,
+  /^(?:переименуй|назови)\s+(?:документ|файл)\s+(.{2,80}?)\s+(?:в|как)\s+(.{2,120})$/iu];
+function renameCommand(raw, L) {
+  const said = require('../../public/js/uz-alphabet').toOld(String(raw)).replace(/[ʻʼ‘’`´]/gu, "'").replace(/[«»"“”„]/gu, '').replace(/\s+/gu, ' ').trim().replace(/[.!?]+$/u, '');
+  for (const re of RENAME) {
+    const m = re.exec(said);
+    if (!m || NOT_A_NAME.test(m[1].toLocaleLowerCase('uz'))) continue;
+    const label = L === 'ru' ? 'Переименовать' : 'Nomini o‘zgartirish';
+    return { kind: 'open', action: 'rename_doc', q: norm(m[1]), to: m[2].trim(), kinds: ['doc', 'editor'], route: '/hujjatlarim', href: null, label: `${label}: «${m[2].trim()}»`, name: m[2].trim(), lang: L };
+  }
+  return null;
+}
+
 /** 3.4: never by voice - the card offers the page where it is done by hand. */
 const BLOCKED = [
   { action: 'delete_account', route: '/hisob', re: [/^(?:akkaunt(?:im)?|hisob(?:im)?)(?:ni)?\s+(?:o'chir|o'chiring|o'chirib\s+tashla)$/u, /^удали(?:ть)?\s+(?:мой\s+)?аккаунт$/u] },
@@ -283,7 +303,7 @@ function parseLatin(text, { place = 'chat', voice = false } = {}) {
   }
   const m = matterCommands.parseCommand(raw);
   if (m) return { kind: 'matter', action: m.action, args: m, label: matterLabel(m, L), name: m.title || m.matter || '', lang: L };
-  const plan = place !== 'telegram' ? agendaCommand(raw, L) : null;
+  const plan = place !== 'telegram' ? renameCommand(raw, L) || agendaCommand(raw, L) : null;
   if (plan) return plan;
   const said = place !== 'telegram' ? loosePage(t, { bare: place === 'button' }) : null;
   if (said) {
@@ -409,7 +429,7 @@ async function run(token, { adminId, store = null, db = null, search = null, las
   // kept as codes for 10 minutes more: "Orqaga" and "Savol sifatida yuborish" after a run are counted too
   done.set(String(token), { adminId: p.adminId, held: { kind: p.cmd.kind, action: p.cmd.action, lang: p.cmd.lang, place: p.place, via: p.via }, at: now });
   const { cmd } = p;
-  if (cmd.kind === 'open' && cmd.q) return { ok: true, kind: 'open', action: cmd.action, route: null, href: null, ...(await findByName(cmd, { adminId, db, search })) };
+  if (cmd.kind === 'open' && cmd.q) return { ok: true, kind: 'open', action: cmd.action, route: null, href: null, ...(cmd.to ? { rename: cmd.to } : {}), ...(await findByName(cmd, { adminId, db, search })) };
   if (cmd.kind === 'open' || cmd.kind === 'blocked') {
     let route = cmd.route;
     if (cmd.action === 'last_chat' && db) {

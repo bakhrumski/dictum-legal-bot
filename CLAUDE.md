@@ -1648,6 +1648,10 @@ Known state of the suites (Sept 2026):
   showing opens at once; adding and moving come back as a filled form, nothing
   is written before [Saqlash]; removing by hand only. A client still sees only
   rows marked for them. `tests/agenda.test.js`, `tests/agenda.db.test.js`.
+  The documents' names (2026-12-26, owner): `public/app/names.js`, the rule for
+  a tidier name in `public/js/tidy-name.js` (no AI, the text is not read): all of
+  them as a list to correct and apply, or one ("... hujjatini ... deb nomla",
+  library or editor). Nothing is renamed by speaking alone; undo after.
   Voice commands a period (2026-12-26, owner: a monthly limit for each user,
   in minutes): `src/voice/command-limit.js`, numbers in `VOICE_COMMANDS` of
   `src/rag/tariff-ledger.js` (Sinov 3 minutes once, Silver 50, Gold 150,
