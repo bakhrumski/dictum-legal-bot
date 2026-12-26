@@ -11,6 +11,7 @@
       eg: 'Misol', lock: 'Silver tarifidan', notInPlan: 'Tarifingizda yo‘q', more: 'Ko‘proq',
       unit: '1 birlik = 10 sahifagacha',
       t: {
+        kun: ['Kun tartibi', 'Sud, uchrashuv, muddat va vazifalar kun va soat bo‘yicha. Ovoz bilan ham qo‘shiladi.', '«Bugun nima ishlarim bor»', 'bepul'],
         ishlar: ['Ishlar', 'Bitta ish bo‘yicha suhbatlar, hujjatlar, yozuvlar va muddatlar bir joyda; mijozga ko‘rsatish mumkin.', 'Ijara nizosi bo‘yicha barcha hujjatlar', 'bepul'],
         advokatlar: ['Advokatlar', 'Litsenziyali advokatni soha va hudud bo‘yicha topish, murojaat qoldirish.', 'Toshkentda mehnat nizolari bo‘yicha advokat', 'qidiruv bepul'],
         tahlil: ['Hujjat tahlili', 'Shartnoma yoki arizani yuklang: oddiy tilda tushuntirish, xavflar yoki yuridik xulosa.', 'Ijara shartnomasidagi xavfli bandlar', 'hujjat hajmiga qarab birlik'],
@@ -29,6 +30,7 @@
       eg: 'Пример', lock: 'С тарифа Silver', notInPlan: 'Нет в вашем тарифе', more: 'Ещё',
       unit: '1 единица = до 10 страниц',
       t: {
+        kun: ['План дня', 'Суды, встречи, сроки и задачи по дням и часам. Можно добавить голосом.', '«Что у меня сегодня»', 'бесплатно'],
         ishlar: ['Дела', 'Диалоги, документы, заметки и сроки по одному делу в одном месте; можно показать клиенту.', 'Все документы по спору об аренде', 'бесплатно'],
         advokatlar: ['Адвокаты', 'Найти лицензированного адвоката по отрасли и региону, оставить обращение.', 'Адвокат по трудовым спорам в Ташкенте', 'поиск бесплатный'],
         tahlil: ['Анализ документа', 'Загрузите договор или заявление: простое объяснение, риски или заключение.', 'Опасные пункты договора аренды', 'единицы по объёму'],
@@ -47,6 +49,7 @@
       eg: 'Example', lock: 'From the Silver plan', notInPlan: 'Not in your plan', more: 'More',
       unit: '1 unit = up to 10 pages',
       t: {
+        kun: ['Day plan', 'Hearings, meetings, deadlines and tasks by day and hour. Can be added by voice.', 'What do I have today', 'free'],
         ishlar: ['Matters', 'Chats, documents, notes and deadlines of one matter in one place; a client can be shown it.', 'Every document of a lease dispute', 'free'],
         advokatlar: ['Attorneys', 'Find a licensed attorney by field and region and leave a request.', 'An employment attorney in Tashkent', 'search is free'],
         tahlil: ['Document review', 'Upload a contract or application: plain explanation, risks or a legal opinion.', 'Risky clauses in a lease', 'units by size'],
@@ -67,7 +70,7 @@
 
   // every tool, its page and icon; a role view puts its own sections first (core.js J.ROLE_VIEWS)
   var TOOLS = [
-    ['ishlar', '#/ishlar', 'folder'], ['advokatlar', '#/advokatlar', 'scale'],
+    ['kun', '#/kun', 'cal'], ['ishlar', '#/ishlar', 'folder'], ['advokatlar', '#/advokatlar', 'scale'],
     ['tahlil', '#/tahlil', 'scan'], ['tayyorlash', '#/tayyorlash', 'pen'], ['dava', '#/agent/dava', 'flag'], ['jadval', '#/jadval', 'copy'],
     ['shartnoma', '#/shartnoma', 'scan'], ['playbook', '#/playbook', 'check'], ['firma', '#/firma', 'layers'], ['konikmalar', '#/konikmalar', 'spark'], ['yozuvlar', '#/yozuvlar', 'mic'],
     ['jamoa', '#/jamoa', 'team'], ['moslashish', '#/moslashish', 'user']

@@ -241,3 +241,13 @@ Sonlarni egasi tasdiqlagan (2026-12-26). O'zgartirish: `VOICE_COMMANDS` (`src/ra
 - **Nom bilan topish:** tugmada «laylo hujjati», «laylo kelishuvini och» ham ishlaydi. Chatda bunday gap savolligicha qoladi.
 - **Qidiruv:** avval aynan, topilmasa «hujjat», «och» va qo'shimchalarsiz, keyin boshqa yozuvda (`public/js/find-words.js`, `src/search/routes.js`). Hujjatlar sahifasidagi qidiruv ham shu qoida bilan.
 - **iPhone:** maydon bosilganda sahifa kattalashib qolmaydi (maydonlar 16px).
+
+## 15. Kun tartibi (2026-12-26, egasi: «bugun nima ishlarim bor»)
+
+- **Sahifa:** `#/kun`: yetti kun, har kunning sud, uchrashuv, muddat va vazifalari soat bo'yicha; muddati o'tganlari; mijozlarning o'qilmagan xabarlari va xodimga navbat. Bosh sahifada bugungi ishlar bir qatorda.
+- **Ko'rsatish:** «bugun nima ishlarim bor», «ertaga sud bormi», «shu hafta uchrashuvlarim», «что у меня завтра». Sahifa darhol ochiladi.
+- **Qo'shish:** «ertaga soat 10 da Karimov ishi bo'yicha sud qo'sh». Nomi, kuni, soati va ishi to'ldirilgan shakl chiqadi, [Saqlash] bosilmaguncha yozilmaydi.
+- **Ko'chirish va belgilash:** «ertangi sudni dushanbaga soat 11 ga ko'chir», «Karimov uchrashuvi bo'ldi». O'xshashi bir nechta bo'lsa, raqam bilan tanlanadi; [Qaytarish] bor.
+- **O'chirish:** faqat qo'lda; ovoz faqat o'sha kunni ochadi.
+- **Soat:** «soat 3 da» ish kuni uchun 15:00; «ertalab», «kechqurun» aniqlashtiradi.
+- **Hali yo'q:** Telegramda eslatma va Telegramdan shu buyruqlar.

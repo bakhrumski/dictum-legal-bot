@@ -271,6 +271,14 @@
       if (d.find && d.items && opts.onPick) { pickOne(t('vcmd.which.one'), d.items.map(function (x) { return x.title; }), function (i) { go({ item: d.items[i] }); }, d.many > d.items.length ? function () { go({ find: d.find }); } : null); return; }
       if (d.kind === 'open' || d.kind === 'blocked') return go(d);
       if (d.kind === 'context') { close(); if (opts.onDone) opts.onDone(d); if (opts.onContext) opts.onContext(d); if (instant && c.action === 'analyze_doc') opened(c.name || c.label); return; }
+      // the day's plan (agenda.js): what was heard comes back as a filled form; [Saqlash] writes it
+      if (d.kind === 'agenda' && J.agendaCard) {
+        card.hidden = false;
+        J.agendaCard(card, d, { host: $('.vc-acts', card), title: function (x) { $('.vc-l', card).textContent = x; }, close: function () { close(); if (opts.onDone) opts.onDone(d); },
+          cancel: function () { told('cancel'); close(); if (opts.onClose) opts.onClose(); }, pick: pickOne, none: function (x) { $('.vc-heard', card).textContent = x; var b = $('[data-v=run]', card); if (b) b.remove(); },
+          bar: { heard: heard, onAgain: opts.again, againText: opts.againText } });
+        return;
+      }
       // a matter command: a write waits for its own confirmation (src/matters/commands.js)
       if (d.confirm && d.confirm.token) {
         card.hidden = false;

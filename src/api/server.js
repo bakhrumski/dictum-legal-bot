@@ -12494,6 +12494,10 @@ async function runMigrations() {
         notify: require('../bot/telegram-portal').createNotifier({ pool, getBot: () => require('../bot/bot').bot }).notify });
     } catch (e) { console.log('[PORTAL] Mount skipped:', e.message); }
 
+    // The day's plan (2026-12-26): hearings, meetings, deadlines and tasks by day; no AI, no unit; AGENDA=off
+    try { require('../agenda/agenda').mountAgendaRoutes(app, { pool, requireAuth, requireSameOrigin: require('../auth/same-origin').requireSameOrigin }); }
+    catch (e) { console.log('[AGENDA] Mount skipped:', e.message); }
+
     // U1 (docs/design/ux-audit-2026-11.md): one search over the names of the person's
     // chats, documents and matters, and the "Davom ettirish" list; no AI, no unit
     try { require('../search/routes').mountSearchRoutes(app, { pool, requireAuth }); }

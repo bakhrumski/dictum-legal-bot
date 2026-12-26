@@ -73,6 +73,8 @@ jobs:
         run: TEST_DATABASE_URL="$DATABASE_URL" PGSSL=disable node tests/tariff-revenue.db.test.js
       - name: Chat with a document - analysis, opinion and Workspace quotas on real Postgres
         run: TEST_DATABASE_URL="$DATABASE_URL" PGSSL=disable node tests/document-jobs.db.test.js
+      - name: The day's plan on real Postgres
+        run: TEST_DATABASE_URL="$DATABASE_URL" PGSSL=disable node tests/agenda.db.test.js
       - name: Search by name on real Postgres
         run: TEST_DATABASE_URL="$DATABASE_URL" PGSSL=disable node tests/search.db.test.js
       - name: Test entitlement (pilot) and its AI budget on real Postgres

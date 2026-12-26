@@ -38,6 +38,10 @@ const RULES = {
   'matter:note': { level: 2, starts: true, undo: 'server' },
   'matter:close': { level: 2, starts: true, undo: 'server' },
   'matter:reopen': { level: 2, starts: true, undo: 'server' },
+  // the day's plan: a filled form to look at, saved by a press; "bajarildi" with [Qaytarish] (src/voice/agenda-commands.js)
+  'agenda:add': { level: 2, starts: true, undo: 'server' },
+  'agenda:move': { level: 2, starts: true, undo: 'server' },
+  'agenda:done': { level: 2, starts: true, undo: 'server' },
   blocked: { level: 4, starts: false, undo: null },
 };
 const UNKNOWN = { level: 4, starts: false, undo: null };

@@ -14,7 +14,7 @@
  */
 
 const PLACES = ['chat', 'matters', 'telegram', 'button'];
-const KINDS = ['open', 'matter', 'context', 'blocked'];
+const KINDS = ['open', 'matter', 'context', 'blocked', 'agenda'];
 const OUTCOMES = ['shown', 'run', 'ask', 'as_question', 'cancel'];
 
 function clean(e) {

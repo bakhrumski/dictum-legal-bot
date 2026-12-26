@@ -82,6 +82,7 @@
 
   /* ---------- the count on the nav item and the home card ---------- */
   J.queueCount = null;
+  J.queueNeeds = function (d) { return needsMe(d); };
   function needsMe(st) {
     if (!st) return 0;
     var n = function (k) { return parseInt(st[k], 10) || 0; };

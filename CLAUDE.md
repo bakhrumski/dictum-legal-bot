@@ -1639,6 +1639,15 @@ Known state of the suites (Sept 2026):
   by name looks for the words as typed, then without "hujjat", "och" and
   endings, then in the other script (`public/js/find-words.js`, shared by the
   server and the pages). iPhone: every field is 16px, or Safari zooms the page.
+  The day's plan (2026-12-26, owner: "bugun nima ishlarim bor" shows the day's
+  hearings with their times, client meetings, whatever is due): page `#/kun`
+  (`public/app/agenda.js`), `src/agenda/agenda.js` (`/api/agenda`, `AGENDA=off`),
+  rows in `matter_deadlines` (migration 058: kind, time, done; a row may have no
+  matter, then `owner_id` is whose it is) plus Workspace tasks assigned to the
+  person. Days are Tashkent's. By voice (`src/voice/agenda-commands.js`, no AI):
+  showing opens at once; adding and moving come back as a filled form, nothing
+  is written before [Saqlash]; removing by hand only. A client still sees only
+  rows marked for them. `tests/agenda.test.js`, `tests/agenda.db.test.js`.
   Voice commands a period (2026-12-26, owner: a monthly limit for each user,
   in minutes): `src/voice/command-limit.js`, numbers in `VOICE_COMMANDS` of
   `src/rag/tariff-ledger.js` (Sinov 3 minutes once, Silver 50, Gold 150,

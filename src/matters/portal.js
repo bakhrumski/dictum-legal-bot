@@ -90,7 +90,7 @@ function createPortal({ db, notify = null }) {
     return r.rows[0];
   }
 
-  const deadlineView = d => ({ id: d.id, title: d.title, dueOn: d.due_on instanceof Date ? d.due_on.toISOString().slice(0, 10) : String(d.due_on).slice(0, 10), clientVisible: d.client_visible });
+  const deadlineView = d => ({ id: d.id, title: d.title, dueOn: d.due_on instanceof Date ? d.due_on.toISOString().slice(0, 10) : String(d.due_on).slice(0, 10), time: d.at_time ? String(d.at_time).slice(0, 5) : null, clientVisible: d.client_visible });
   const itemView = (i, withBody) => ({
     id: i.id, kind: i.kind, title: i.title, pages: i.pages || null, chars: i.chars || null, createdAt: i.created_at,
     ...(withBody ? { text: privacy.open(i.body, itemAad(i.matter_id, i.id)) } : {}),

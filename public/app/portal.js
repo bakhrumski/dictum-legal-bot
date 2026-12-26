@@ -138,7 +138,7 @@
         (P.clients.length ? '<div class="pt-sec pt-reqhost"></div>' : '') +
         (P.clients.length ? '<div class="pt-sec pt-threadhost"></div>' : '') +
         '<div class="pt-sec"><b>' + esc(s('deadlines')) + '</b>' + (P.deadlines.length ? P.deadlines.map(function (d) {
-          return '<div class="pt-row"><span class="num pt-date">' + esc(J.fmtDate(d.dueOn)) + '</span><span class="pt-rt" data-dl="' + esc(d.id) + '"></span>' +
+          return '<div class="pt-row"><span class="num pt-date">' + esc(J.fmtDate(d.dueOn) + (d.time ? ' ' + d.time : '')) + '</span><span class="pt-rt" data-dl="' + esc(d.id) + '"></span>' +
             (w ? '<label class="pt-vis"><input type="checkbox" data-vis="' + esc(d.id) + '"' + (d.clientVisible ? ' checked' : '') + '> ' + esc(s('visible')) + '</label><button class="ib" type="button" data-rmd="' + esc(d.id) + '" title="' + esc(s('del')) + '">' + J.icon('x') + '</button>' : (d.clientVisible ? '<small class="muted">' + esc(s('visible')) + '</small>' : '')) + '</div>';
         }).join('') : '<p class="muted pt-empty">' + esc(s('noDl')) + '</p>') +
         (w ? '<div class="pt-form"><input class="inp pt-dlt" maxlength="160" placeholder="' + esc(s('dlTitle')) + '"><input class="inp pt-dld" type="date"><label class="pt-vis"><input type="checkbox" class="pt-dlv" checked> ' + esc(s('visible')) + '</label><button class="pill sm ghost" type="button" data-a="ptdl">' + esc(s('dlAdd')) + '</button></div>' : '') + '</div>' +
@@ -246,7 +246,7 @@
     body.innerHTML = '<div class="vh"><div><h2 class="pt-title"></h2><p class="muted">' + esc(s('lawyer')) + ': <span class="pt-lawyer"></span></p></div></div>' +
       (P.status === 'closed' && P.closedAt ? '<p class="note-blue" style="font-size:13.5px">' + esc(s('closed', { d: J.fmtDate(addDays(P.closedAt, 30)) })) + '</p>' : '') +
       '<div class="card"><h4>' + esc(s('stage')) + '</h4>' + stageRow(P.stage, true) + '<small class="muted">' + esc(J.fmtDate(P.stageAt)) + '</small></div>' +
-      (P.deadlines.length ? '<div class="card"><h4>' + esc(s('deadlines')) + '</h4>' + P.deadlines.map(function (d) { return '<div class="pt-row"><span class="num pt-date">' + esc(J.fmtDate(d.dueOn)) + '</span><span class="pt-rt" data-dl="' + esc(d.id) + '"></span></div>'; }).join('') + '</div>' : '') +
+      (P.deadlines.length ? '<div class="card"><h4>' + esc(s('deadlines')) + '</h4>' + P.deadlines.map(function (d) { return '<div class="pt-row"><span class="num pt-date">' + esc(J.fmtDate(d.dueOn) + (d.time ? ' ' + d.time : '')) + '</span><span class="pt-rt" data-dl="' + esc(d.id) + '"></span></div>'; }).join('') + '</div>' : '') +
       (notes.length ? '<div class="card"><h4>' + esc(s('fromLawyer')) + '</h4>' + notes.map(function (n) { return '<div class="pt-msg"><p data-n="' + esc(n.id) + '"></p><small class="muted">' + esc(J.fmtDate(n.createdAt)) + '</small></div>'; }).join('') + '</div>' : '') +
       (docs.length ? '<div class="card"><h4>' + esc(s('docs')) + '</h4>' + docs.map(function (d) { return '<button type="button" class="mt-item go pt-docrow" data-doc="' + esc(d.id) + '"><span class="mt-ic">' + J.icon('doc') + '</span><div class="mt-it"><b data-noalpha></b><small>' + esc((d.pages ? d.pages + ' b. · ' : '') + J.fmtDate(d.createdAt)) + '</small></div></button>'; }).join('') + '</div>' : '') +
       '<div class="card pt-creqs" hidden></div>' +

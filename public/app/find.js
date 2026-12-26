@@ -98,7 +98,7 @@
   };
 
   /* ---------- qidiruv oynasi ---------- */
-  var PAGES = [['#/', 'nav.ask'], ['#/ishlar', 'nav.matters'], ['#/hujjatlarim', 'nav.docs'], ['#/tahlil', 'nav.analyze'], ['#/tayyorlash', 'nav.draft'],
+  var PAGES = [['#/', 'nav.ask'], ['#/kun', 'nav.plan'], ['#/ishlar', 'nav.matters'], ['#/hujjatlarim', 'nav.docs'], ['#/tahlil', 'nav.analyze'], ['#/tayyorlash', 'nav.draft'],
     ['#/konikmalar', 'nav.skills'], ['#/firma', 'nav.kb'], ['#/yozuvlar', 'nav.voice'], ['#/jamoa', 'nav.team'], ['#/advokatlar', 'nav.lawyers'],
     ['#/suhbatlar', 'nav.history'], ['#/hisob', 'nav.account'], ['#/asboblar', 'nav.tools'], ['#/jadval', null, 'Ko‘p hujjatni solishtirish'], ['#/jadval', null, 'Jadvalli tahlil'], ['#/playbook', null, 'Firma qoidalari bilan tekshirish'], ['#/playbook', null, 'Playbook'], ['#/moslashish', null, 'Moslashish'], ['#/agent/dava', null, 'Da’vo arizasi']];
   // staff only, as in the side panel (app.js drawNav)

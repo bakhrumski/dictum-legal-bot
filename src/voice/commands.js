@@ -101,6 +101,7 @@ const PAGES = [
   { action: 'home', app: true, route: '/', label: { uz: 'Bosh sahifa', ru: 'Главная' },
     re: [new RegExp(`^(?:bosh|asosiy)\\s+sahifa(?:ni|ga)?${OPEN}$`, 'u'), /^(?:открой\s+)?главн(?:ая|ую)(?:\s+страниц[ау])?$/u] },
   // staff: not offered to others (command-routes.js); each page checks the account itself too
+  { action: 'agenda', app: true, route: '/kun', label: { uz: 'Kun tartibi', ru: 'План дня' }, re: [] },
   { action: 'queue', app: true, staff: true, route: '/navbat', label: { uz: 'Murojaatlar navbati', ru: 'Очередь обращений' }, re: [] },
   { action: 'admin', app: true, staff: true, route: '/boshqaruv', label: { uz: 'Boshqaruv', ru: 'Управление' }, re: [] },
 ];
@@ -282,6 +283,8 @@ function parseLatin(text, { place = 'chat', voice = false } = {}) {
   }
   const m = matterCommands.parseCommand(raw);
   if (m) return { kind: 'matter', action: m.action, args: m, label: matterLabel(m, L), name: m.title || m.matter || '', lang: L };
+  const plan = place !== 'telegram' ? agendaCommand(raw, L) : null;
+  if (plan) return plan;
   const said = place !== 'telegram' ? loosePage(t, { bare: place === 'button' }) : null;
   if (said) {
     const p = said.page, name = p.label[L] || p.label.uz;
@@ -306,6 +309,24 @@ function parseLatin(text, { place = 'chat', voice = false } = {}) {
     }
   }
   return null;
+}
+
+/** The day's plan (agenda-commands.js): what there is opens as a page; a change comes back as a filled form. */
+function agendaCommand(raw, L) {
+  const agenda = require('./agenda-commands');
+  const a = agenda.parseAgenda(raw);
+  if (!a) return null;
+  if (a.action === 'show') {
+    const { today, addDays } = require('../agenda/agenda');
+    const t = today(), months = L === 'ru' ? ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'] : ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+    const day = `${+a.date.slice(8)}${L === 'ru' ? ' ' : '-'}${months[a.date.slice(5, 7) - 1]}`;
+    const near = a.date === t ? (L === 'ru' ? 'Сегодня' : 'Bugun') : a.date === addDays(t, 1) ? (L === 'ru' ? 'Завтра' : 'Ertaga') : '';
+    const name = a.days > 1 ? (L === 'ru' ? 'План на неделю' : 'Haftalik ishlar') : (near ? `${near}, ${day}` : day);
+    return { kind: 'open', action: 'agenda', route: `/kun?d=${a.date}${a.days > 1 ? `&n=${a.days}` : ''}${a.only ? `&k=${a.only}` : ''}`, href: null, label: TEXTS[L].open(name), name, lang: L };
+  }
+  // taken off by hand only: the day opens, the row is there
+  if (a.action === 'drop') return { kind: 'blocked', action: 'delete_plan', route: `/kun?d=${a.date}`, href: null, label: TEXTS[L].blocked, lang: L };
+  return { kind: 'agenda', action: a.action, args: a, label: agenda.TXT[L][a.action], name: a.title || a.name || '', lang: L };
 }
 
 /**
@@ -410,6 +431,7 @@ async function run(token, { adminId, store = null, db = null, search = null, las
     if (!item) return { ok: true, kind: 'context', action: 'attach_matter', needsPick: true };
     return { ok: true, kind: 'context', action: 'attach_matter', matterId: r.matter.id, matterTitle: r.matter.title };
   }
+  if (cmd.kind === 'agenda') return { ok: true, kind: 'agenda', ...(await require('./agenda-commands').runAgenda(cmd.args, { adminId, db, store, lang: cmd.lang })) };
   if (cmd.kind === 'matter') {
     if (!store) return { ok: false, status: 503, error: 'matters_unavailable' };
     // several matters under the said name: the page asks which, and runs the same command again for the one picked
