@@ -11,19 +11,19 @@
   var MAX = 30, KEY = 'jai-cmd';
   var TX = {
     uz: { btn: 'Buyruq', title: 'Ovozli buyruq', listen: 'Tinglayapman', what: 'Nima qilay?', done: 'Tayyor', cancel: 'Bekor', again: 'Yana aytish', more: 'Yana buyruq', close: 'Yopish',
-      noLive: 'Jonli matn ulanmadi:', busy: 'Tushunyapman…', run: 'Bajarilyapti…', eg: 'Masalan: «hujjatlarimni och», «yangi ish och: Ijara qarzi»', egMatter: 'Masalan: «shu ishga yozuv qo‘sh: avans keldi», «hujjatlarimni och»',
+      noLive: 'Jonli matn ulanmadi:', left: '{n} ta ovozli buyruq qoldi', over: 'Ovozli buyruqlar limiti tugadi', overOnce: 'Sinovdagi {n} ta ovozli buyruq ishlatildi. Yozma buyruq cheklanmagan.', overTill: '{n} ta buyruq ishlatildi, {d} da yangilanadi. Yozma buyruq cheklanmagan.', plans: 'Tariflar', busy: 'Tushunyapman…', run: 'Bajarilyapti…', eg: 'Masalan: «hujjatlarimni och», «yangi ish och: Ijara qarzi»', egMatter: 'Masalan: «shu ishga yozuv qo‘sh: avans keldi», «hujjatlarimni och»',
       miss: 'Bunday buyruq topilmadi', missNote: 'Hech narsa bajarilmadi. Matnni tuzating yoki savol qilib yuboring.', quiet: 'Ovoz eshitilmadi', denied: 'Mikrofonga ruxsat berilmagan', type: 'Buyruqni yozsangiz ham bo‘ladi.',
       here: 'Bu buyruq shu sahifada ishlamaydi', hereNote: 'Avval kerakli suhbat yoki hujjatni oching.', go: 'Bajarish', ask: 'Savol sifatida yuborish', field: 'Buyruq matni', pick: 'Raqamini bosing yoki mikrofonni bosib «ikkinchisi» deng.' },
     ru: { btn: 'Команда', title: 'Голосовая команда', listen: 'Слушаю', what: 'Что сделать?', done: 'Готово', cancel: 'Отмена', again: 'Сказать ещё раз', more: 'Ещё команда', close: 'Закрыть',
-      noLive: 'Живой текст не подключился:', busy: 'Разбираю…', run: 'Выполняю…', eg: 'Например: «открой мои документы», «новое дело: Долг по аренде»', egMatter: 'Например: «добавь заметку: аванс пришёл», «открой мои дела»',
+      noLive: 'Живой текст не подключился:', left: 'Осталось голосовых команд: {n}', over: 'Лимит голосовых команд исчерпан', overOnce: 'Голосовые команды пробного доступа использованы ({n}). Письменные команды без ограничений.', overTill: 'Использовано команд: {n}, обновится {d}. Письменные команды без ограничений.', plans: 'Тарифы', busy: 'Разбираю…', run: 'Выполняю…', eg: 'Например: «открой мои документы», «новое дело: Долг по аренде»', egMatter: 'Например: «добавь заметку: аванс пришёл», «открой мои дела»',
       miss: 'Такой команды нет', missNote: 'Ничего не выполнено. Исправьте текст или отправьте как вопрос.', quiet: 'Голос не слышен', denied: 'Нет доступа к микрофону', type: 'Команду можно и написать.',
       here: 'Эта команда здесь не работает', hereNote: 'Сначала откройте нужный чат или документ.', go: 'Выполнить', ask: 'Отправить как вопрос', field: 'Текст команды', pick: 'Нажмите номер или нажмите микрофон и скажите «второй».' },
     en: { btn: 'Command', title: 'Voice command', listen: 'Listening', what: 'What should I do?', done: 'Done', cancel: 'Cancel', again: 'Say it again', more: 'Another command', close: 'Close',
-      noLive: 'Live text did not connect:', busy: 'Working it out…', run: 'Doing it…', eg: 'Say it in Uzbek or Russian: «hujjatlarimni och»', egMatter: 'Say it in Uzbek or Russian: «shu ishga yozuv qo‘sh: avans keldi»',
+      noLive: 'Live text did not connect:', left: 'Voice commands left: {n}', over: 'No voice commands left', overOnce: 'The {n} voice commands of the trial are used. Typed commands have no limit.', overTill: '{n} commands used, renewed on {d}. Typed commands have no limit.', plans: 'Plans', busy: 'Working it out…', run: 'Doing it…', eg: 'Say it in Uzbek or Russian: «hujjatlarimni och»', egMatter: 'Say it in Uzbek or Russian: «shu ishga yozuv qo‘sh: avans keldi»',
       miss: 'No such command', missNote: 'Nothing was done. Correct the text or send it as a question.', quiet: 'No voice was heard', denied: 'The microphone is not allowed', type: 'You can also type the command.',
       here: 'This command does not work here', hereNote: 'Open the chat or the document first.', go: 'Run', ask: 'Send as a question', field: 'Command', pick: 'Press a number, or press the microphone and say which one.' }
   };
-  function s(k) { return (TX[J.lang] || TX.uz)[k]; }
+  function s(k, v) { var x = (TX[J.lang] || TX.uz)[k]; return v ? x.replace(/\{(\w)\}/g, function (m, n) { return v[n]; }) : x; }
 
   /* ---------- gap tugaganini sezish ----------
      level: J.micMeter's 0..1, ten times a second. The floor follows the room's noise: down at once, up slowly.
@@ -70,7 +70,7 @@
   };
 
   /* ---------- tugma ---------- */
-  var on = false, live = false;
+  var on = false, live = false, quota = null; // quota: voice commands of the period { limit, used, left, once, endsAt }, null - no limit
   try { on = localStorage.getItem(KEY) === '1'; } catch (e) { /* no storage: asked each time */ }
   /** Whether the button is drawn: the last answer of the server, so the bottom row does not change after it is shown. */
   J.commandOn = function () { return on && !!G.MediaRecorder; };
@@ -88,18 +88,21 @@
     var scope = $('.top #scope');
     if (J.commandOn() && scope) scope.parentNode.insertBefore(J.commandButton('cmd-top'), scope);
   }
-  J.drawCommand = function () {
-    drawTop();
-    J.api('/api/voice/command/button', { allow401: true }).then(function (r) {
+  J.drawCommand = function () { drawTop(); return ask(); };
+  function ask() {
+    return J.api('/api/voice/command/button', { allow401: true }).then(function (r) {
       if (!r.ok && r.status !== 401) return;
       var now = !!(r.ok && r.data && r.data.button);
+      quota = now && r.data.voice || null;
       live = now && !!r.data.live && !!G.WebSocket && !!G.AudioWorkletNode;
       if (now === on) return;
       on = now;
       try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { /* as above */ }
       drawTop(); if (J.drawBottomNav) J.drawBottomNav();
     });
-  };
+  }
+  // a plan was chosen: the new number
+  J.on('tariff', function () { if (on) ask(); });
 
   /* ---------- jonli matn ----------
      { audio(stream), text, plain, off, end(fast, cb), close() }. cb gets the same answer as /api/voice/dictate, or null:
@@ -186,6 +189,14 @@
   function stop() { var w = win; if (w && w.rec && w.rec.state === 'recording') w.rec.stop(); }
 
   async function listen() {
+    if (quota && quota.left < 1) {
+      // asked again: a new period, or a plan bought in another tab
+      show('type', s('title'), '<div class="cw-w"><span class="spin"></span></div>').asking = true;
+      await ask();
+      if (!win) return;
+      win.asking = false;
+      if (quota && quota.left < 1) { over(); return; }
+    }
     var choice = win && win.choice, w = open();
     w.asking = true; w.choice = choice || null;
     if (J.closeVoiceBar) J.closeVoiceBar();
@@ -199,7 +210,7 @@
     if (!stream) { hush(w); typed(s('denied'), '', s('type')); return; }
     var matter = /^#\/ishlar\/[^/?]+/.test(location.hash || '');
     show('listen', s('listen'), '<div class="cw-m"></div><p class="cw-q">' + esc(s('what')) + '</p><div class="vc-acts"><button type="button" class="pill sm" data-w="ok">' + esc(s('done')) + '</button>' +
-      '<button type="button" class="pill sm ghost" data-w="no">' + esc(s('cancel')) + '</button></div><p class="cw-f muted">' + esc(choice ? s('pick') : s(matter ? 'egMatter' : 'eg')) + '</p>');
+      '<button type="button" class="pill sm ghost" data-w="no">' + esc(s('cancel')) + '</button></div><p class="cw-f muted">' + esc(choice ? s('pick') : low() ? s('left', { n: quota.left }) : s(matter ? 'egMatter' : 'eg')) + '</p>');
     var chunks = [], rec = new MediaRecorder(stream), ended = J.speechEnd(), t0 = Date.now(), silent = false, fast = false, line = $('.cw-q', w.body);
     // the words as they are heard, in the place of the question; the room for two lines is kept, so nothing moves
     function word(t) { if (line && line.isConnected && t) { line.textContent = t; line.classList.add('said'); line.scrollTop = line.scrollHeight; } }
@@ -248,6 +259,7 @@
     fd.append('place', 'button');
     var r = await J.api('/api/voice/dictate', { method: 'POST', body: fd });
     if (w.gone) return;
+    if (!r.ok && r.data && r.data.error === 'voice_limit') { quota = r.data.voice; over(); return; }
     if (!r.ok) { typed(s('title'), '', J.errMsg(r.data) + ' ' + s('type')); return; }
     if (why) J.toast(s('noLive') + ' ' + why, 9000);
     understand(String(r.data.text || '').trim(), true, r.data);
@@ -255,6 +267,7 @@
 
   /** The words of a command: a pick from the open list, a command of this page, or nothing (and nothing is done). */
   async function understand(text, voice, said) {
+    if (said && said.voice) quota = said.voice;
     var w = win; if (!w) return;
     if (w.choice) {
       var n = -1;
@@ -286,11 +299,16 @@
     });
   }
 
+  /** Few are left: said in the place of the example. */
+  function low() { return !!quota && quota.left <= Math.max(3, Math.floor(quota.limit / 10)); }
+  /** None left: a command can still be typed (no speech engine is called), or a plan chosen. */
+  function over() { typed(s('over'), '', quota.once || !quota.endsAt ? s('overOnce', { n: quota.limit }) : s('overTill', { n: quota.limit, d: J.fmtDate(quota.endsAt) }), true); }
+
   /** The heard words in a field: corrected and run, sent as a question, or said again. */
-  function typed(title, value, note) {
+  function typed(title, value, note, full) {
     // words that are no command are most likely a question: that button comes first then
     function pill(id, text, main, ic) { return '<button type="button" class="pill sm' + (main ? '' : ' ghost') + '" data-w="' + id + '">' + (ic || '') + esc(text) + '</button>'; }
-    var runB = pill('run', s('go'), !value), again = pill('again', s('again'), false, J.icon('mic')), askB = pill('ask', s('ask'), !!value);
+    var runB = pill('run', s('go'), !value), again = full ? pill('plans', s('plans'), false) : pill('again', s('again'), false, J.icon('mic')), askB = pill('ask', s('ask'), !!value);
     var w = show('type', title, '<input class="inp" maxlength="300" aria-label="' + esc(s('field')) + '" placeholder="' + esc(s('field')) + '"><p class="cw-f muted"></p>' +
       '<div class="vc-acts">' + (value ? askB + again + runB : runB + again + askB) + '</div>');
     var inp = $('.inp', w.body), run = $('[data-w=run]', w.body), ask = $('[data-w=ask]', w.body);
@@ -301,7 +319,8 @@
     function go() { if (!run.disabled) { value = inp.value.trim(); understand(value, false); } }
     run.onclick = go;
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); go(); } });
-    $('[data-w=again]', w.body).onclick = press;
+    if (full) $('[data-w=plans]', w.body).onclick = function () { close(); J.openPlans({}); };
+    else $('[data-w=again]', w.body).onclick = press;
     ask.onclick = function () {
       var q = inp.value.trim(), box = J.openComposer && document.body.contains(J.openComposer.el) ? J.openComposer : null;
       close();

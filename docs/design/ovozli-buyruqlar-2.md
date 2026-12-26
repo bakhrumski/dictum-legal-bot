@@ -215,3 +215,20 @@ Savollar (asl matn):
 - **Narx:** gemini-transcribe-live-1 rasmiy narxda daqiqasiga taxminan $0.0064, ikki til bilan $0.013.
 - **Kimga:** «Buyruq» tugmasini ko'rganlarga (`VOICE_BUTTON`); `VOICE_LIVE=off` o'chiradi.
 - **Tekshirilmagan:** haqiqiy o'zbekcha nutq sifati; faqat saytda ko'rinadi.
+
+## 13. Ovozli buyruqlar limiti (2026-12-26, egasi: «bitta user uchun oylik ovozli buyruqlar limitini o'rnatish kerak»)
+
+Sonlar taklif, egasi tasdiqlaydi. O'zgartirish: `VOICE_COMMANDS` (`src/rag/tariff-ledger.js`) yoki kodsiz `VOICE_LIMIT_SINOV / _SILVER / _GOLD / _PLATINUM`.
+
+| Tarif | Limit | Odatdagi xarajat | Eng ko'pi |
+| --- | --- | --- | --- |
+| Sinov (bir marta) | 20 | $0.02 | $0.04 |
+| Silver, 30 kun | 300 | $0.33 | $0.66 |
+| Gold, 30 kun | 900 | $1 | $2 |
+| Platinum, 30 kun | 1500 | $1.65 | $3.30 |
+
+- **Bitta buyruq:** 10 soniyagacha ovoz (jimlik ham kiradi, chunki to'lov soniyaga). Uzunroq gap 2-4 ta hisoblanadi. Eng ko'p xarajat shu bilan cheklangan.
+- **Kiradi:** «Buyruq» tugmasi: jonli matn yoki uning yozuvi, bir marta. **Kirmaydi:** yozma buyruq, maydonga diktovka, botdagi ovozli xabar.
+- **Qaytadi:** hech narsa eshitilmasa yoki tanish ishlamasa.
+- **Ko'rinishi:** o'ndan biri qolganda oynada «8 ta ovozli buyruq qoldi»; tugaganda yozma buyruq va [Tariflar]; Hisob sahifasida qator.
+- **Xodim va master** hisoblanmaydi, boshqa limitlardagi kabi.

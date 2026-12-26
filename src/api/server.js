@@ -840,6 +840,7 @@ const VOICE_DICTATE_MAX_SEC = 120;
 // each account's own speech glossary (src/voice/user-glossary.js, migration 021)
 const userGlossary = require('../voice/user-glossary').mountGlossaryRoutes(app, { db: pool, requireAuth, requireSameOrigin: require('../auth/same-origin').requireSameOrigin });
 let voiceCommands = null; // set where the command routes are mounted
+const voiceLimit = require('../voice/command-limit').createCommandLimit(); // voice commands a period, one number a plan
 function dictationOn() {
   try { return String(process.env.VOICE_DICTATION || 'on').toLowerCase() !== 'off' && require('../ai/stt').sttEnabled(); } catch (_) { return false; }
 }
@@ -859,11 +860,17 @@ app.post('/api/voice/dictate', require('../auth/same-origin').requireSameOrigin,
     // the "Buyruq" button: read as Uzbek and as Russian at once, and answered with the command itself
     if (req.body.place === 'button' && voiceCommands) {
       const t0 = Date.now();
-      const heard = await require('../voice/command-speech').hearCommand(req.file.buffer, { contentType: audioMime(req.file), durationSec: Math.max(1, Math.round(measured)), filename: req.file.originalname || 'command.webm' });
+      const taken = await voiceLimit.takeRecording(req.session.adminId, measured);
+      if (!taken.ok) return res.status(429).json(require('../voice/command-limit').refusal(taken.state, lang));
+      // not heard, or the engine failed: the command is given back
+      const heard = await require('../voice/command-speech').hearCommand(req.file.buffer, { contentType: audioMime(req.file), durationSec: Math.max(1, Math.round(measured)), filename: req.file.originalname || 'command.webm' })
+        .catch(async (e) => { await voiceLimit.giveBack(taken, 'stt_failed'); throw e; });
       console.log(`[VOICE] command: ${measured.toFixed(1)}s of speech read in ${Date.now() - t0} ms (${heard.lang || 'nothing heard'})`);
-      if (!heard.text) return res.status(422).json({ error: 'no_speech', message: said.say('no_speech', lang) });
-      const command = heard.text.length <= 300 ? await voiceCommands.describe(heard.text, req.session.adminId, { place: 'button', voice: true }) : null;
-      return res.json({ text: heard.text.slice(0, 4000), texts: heard.texts.map(x => x.slice(0, 300)), provider: heard.provider, command });
+      if (!heard.text) { await voiceLimit.giveBack(taken); return res.status(422).json({ error: 'no_speech', message: said.say('no_speech', lang) }); }
+      const [command, voice] = await Promise.all([
+        heard.text.length <= 300 ? voiceCommands.describe(heard.text, req.session.adminId, { place: 'button', voice: true }) : null,
+        voiceLimit.settle(taken, (taken.extra || 1) * require('../rag/tariff-ledger').VOICE_COMMANDS.unitSec)]);
+      return res.json({ text: heard.text.slice(0, 4000), texts: heard.texts.map(x => x.slice(0, 300)), provider: heard.provider, command, voice });
     }
     const r = await require('../ai/stt').transcribeDetailed(req.file.buffer, {
       contentType: audioMime(req.file), language: lang, mixed: lang === 'ru', diarize: false, durationSec: Math.max(1, Math.round(measured)), filename: req.file.originalname || 'dictation.webm',
@@ -11216,6 +11223,11 @@ app.get('/api/tariff/me', requireAuth, async (req, res) => {
       delete balance.trialQuotas.ocr;
     }
     if (quota && quota.services && quota.services.ocr) { quota.services = { ...quota.services }; delete quota.services.ocr; }
+    // voice commands: shown only to an account that has the button
+    if (balance && balance.services && voiceCommands && dictationOn() && await voiceCommands.hasButton(req.session.adminId)) {
+      const v = await voiceLimit.state(req.session.adminId);
+      if (v) balance.services = { ...balance.services, voice: { limit: v.limit, used: Math.min(v.used, v.limit), remaining: v.left } };
+    }
     res.json({ ...userPlan, quota, balance, usage, scanLimits });
   } catch (err) {
     console.error('[TARIFF ME] Error:', err);
@@ -11238,7 +11250,7 @@ app.get('/api/tariff/usage-report', requireMasterAdmin, async (req, res) => {
           COUNT(u.id) FILTER (WHERE u.ts >= NOW() - INTERVAL '30 days')::int AS monthly,
           COUNT(u.id)::int                                                    AS total
          FROM admins a
-         LEFT JOIN tariff_usage u ON u.admin_id = a.id
+         LEFT JOIN tariff_usage u ON u.admin_id = a.id AND u.service IS DISTINCT FROM 'voice'
         WHERE a.role = 'user'
         GROUP BY a.id, a.full_name, a.username, a.role, a.tariff_plan, a.tariff_expires_at
         ORDER BY monthly DESC, a.full_name`,
@@ -12489,7 +12501,7 @@ async function runMigrations() {
     // command becomes a card; nothing runs until its token is run. No AI, no unit.
     try {
       voiceCommands = require('../voice/command-routes').mountVoiceCommandRoutes(app, {
-        requireAuth, requireSameOrigin: require('../auth/same-origin').requireSameOrigin, requireMasterAdmin, pool, matterStore, dictationOn,
+        requireAuth, requireSameOrigin: require('../auth/same-origin').requireSameOrigin, requireMasterAdmin, pool, matterStore, dictationOn, limit: voiceLimit,
       });
     } catch (e) { console.log('[VOICE-CMD] Mount skipped:', e.message); }
 
@@ -12760,7 +12772,7 @@ lifecycle.waitForDatabase(pool)
     try {
       if (voiceCommands) voiceLive = require('../voice/live-speech').attachVoiceLive(server, {
         sessionMiddleware, allowedOrigin: (req) => require('../auth/same-origin').isSameOrigin(req),
-        mayUse: async (adminId) => dictationOn() && voiceCommands.hasButton(adminId), describe: voiceCommands.describe,
+        mayUse: async (adminId) => dictationOn() && voiceCommands.hasButton(adminId), describe: voiceCommands.describe, limit: voiceLimit,
       });
     } catch (e) { console.log('[VOICE-LIVE] not attached:', e.message); }
     lifecycle.installGracefulShutdown({

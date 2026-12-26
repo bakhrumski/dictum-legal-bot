@@ -308,7 +308,7 @@ async function linkDemo(db, { masterId, agentId, userId, ledger }) {
   return g.ok ? { ok: true, period: g.period, duplicate: g.duplicate } : { ok: false, status: 409, error: g.reason };
 }
 
-const USED = `(SELECT COALESCE(SUM(u.credits), 0)::int FROM tariff_usage u WHERE u.admin_id = c.id AND u.status = 'committed')`;
+const USED = `(SELECT COALESCE(SUM(u.credits), 0)::int FROM tariff_usage u WHERE u.admin_id = c.id AND u.status = 'committed' AND u.service IS DISTINCT FROM 'voice')`;
 const PAID = `EXISTS (SELECT 1 FROM tariff_periods p WHERE p.admin_id = c.id AND p.source NOT IN ('trial', 'test') AND p.price_uzs IS NOT NULL)`;
 
 /** The agent's own clients: name, registered, pilot status, units used - no question or answer text. */
@@ -347,7 +347,7 @@ async function agentsOverview(db) {
             (SELECT count(*)::int FROM admins c WHERE c.referred_by_agent_id = g.id) AS registered,
             (SELECT count(*)::int FROM pilot_requests q WHERE q.agent_id = g.id AND q.status = 'approved') AS piloted,
             (SELECT count(*)::int FROM admins c WHERE c.referred_by_agent_id = g.id AND ${PAID}) AS paid,
-            (SELECT COALESCE(SUM(u.credits), 0)::int FROM tariff_usage u JOIN admins d ON d.id = u.admin_id WHERE d.demo_for_agent_id = g.id AND u.status = 'committed') AS demo_units
+            (SELECT COALESCE(SUM(u.credits), 0)::int FROM tariff_usage u JOIN admins d ON d.id = u.admin_id WHERE d.demo_for_agent_id = g.id AND u.status = 'committed' AND u.service IS DISTINCT FROM 'voice') AS demo_units
        FROM admins g WHERE g.role = ANY($1) AND g.sales_agent_code IS NOT NULL ORDER BY g.full_name`, [STAFF]);
   return r.rows;
 }

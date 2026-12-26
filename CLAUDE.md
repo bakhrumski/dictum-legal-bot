@@ -1631,6 +1631,18 @@ Known state of the suites (Sept 2026):
   the rest of the silence. The recording is made beside it and is sent as before
   when the live text gives nothing (`off`, a cut socket, 2.6 s); a master sees
   why. `VOICE_LIVE=off` leaves the recording alone. `tests/voice-live.test.js`.
+  Voice commands a period (2026-12-26, owner: a monthly limit for each user):
+  `src/voice/command-limit.js`, numbers in `VOICE_COMMANDS` of
+  `src/rag/tariff-ledger.js` (Sinov 20 once, Silver 300, Gold 900, Platinum
+  1500 in 30 days; `VOICE_LIMIT_SILVER` etc. change them at once,
+  `VOICE_LIMIT=off` stops counting). One command is up to 10 s of sound, longer
+  is several. Counted: the "Buyruq" button, live text or its recording, once;
+  not a typed command, dictation or the bot's voice notes; staff are not
+  metered. Rows of `tariff_usage`, service `voice`, left out of every count of
+  questions (keep it so in a new query). `/api/voice/command/button` and each
+  answer carry `voice` (left, limit, endsAt); the window says when a tenth is
+  left and takes a typed command when none is. `tests/voice-limit.test.js`,
+  `tests/tariff-race.db.test.js`.
 - `src/editor/` (2026-10-30, D1 of `docs/design/hujjat-muharriri.md`; owner:
   every plan, sharing by link with any platform user later in D3, AI
   spelling from the AI limit plus our own rule checker in D5): a document

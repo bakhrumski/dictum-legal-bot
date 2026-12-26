@@ -633,7 +633,7 @@
   J.viewAccount = function () {
     J.setTitle(t('nav.account'));
     var b = J.balance(), u = J.S.user || {};
-    var svcs = ['chat', 'analysis', 'opinion', 'draft'];
+    var svcs = ['chat', 'analysis', 'opinion', 'draft', 'voice'];
     var v = J.mount('<div class="wrap narrow"><div class="vh"><div><h2>' + esc(t('ac.title')) + '</h2></div>' + (J.isStaff() ? '' : '<button class="pill" data-a="plans">' + esc(t('ac.change')) + '</button>') + '</div>' +
       '<div class="card" style="display:flex;gap:14px;align-items:center;margin-bottom:14px"><span class="av" style="width:44px;height:44px;font-size:15px"></span><div><b style="font-weight:500;font-size:16px" class="nm"></b><div class="muted" style="font-size:13px">@' + esc(u.username || '') + '</div></div></div>' +
       '<div class="kv" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><small>' + esc(t('ac.plan')) + '</small><b>' + esc(J.isStaff() ? t('usage.unlimited') : (b.kind === 'none' ? t('usage.none') : J.planLabel())) + '</b></div><div><small>' + esc(t('ac.period')) + '</small><b style="font-size:16px">' + esc(b.endsAt ? J.fmtDate(b.startsAt) + ' — ' + J.fmtDate(b.endsAt) : (b.kind === 'trial' ? t('pl.once') : '—')) + '</b></div></div>' +

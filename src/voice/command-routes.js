@@ -3,7 +3,7 @@
 /**
  * Voice commands level 2 over HTTP (V1, docs/design/ovozli-buyruqlar-2.md §4):
  *
- *   GET  /api/voice/command/button -> { button, live }: whether this account sees "Buyruq" on every page (VOICE_BUTTON)
+ *   GET  /api/voice/command/button -> { button, live, voice }: whether this account sees "Buyruq" on every page (VOICE_BUTTON)
  *   POST /api/voice/command/parse { text, place: 'chat'|'matters'|'button', voice, lang }
  *        -> { command: null } | { command: { kind, action, label, name, route?, href?, token, level, undo, instant } }
  *           instant: the page runs it at once (src/voice/actions.js, VOICE_INSTANT)
@@ -29,7 +29,7 @@ const commands = require('./commands');
 const events = require('./command-events');
 const actions = require('./actions');
 
-function mountVoiceCommandRoutes(app, { requireAuth, requireSameOrigin, requireMasterAdmin = null, pool, matterStore = null, dictationOn = () => true }) {
+function mountVoiceCommandRoutes(app, { requireAuth, requireSameOrigin, requireMasterAdmin = null, pool, matterStore = null, dictationOn = () => true, limit = null }) {
   const off = () => String(process.env.VOICE_COMMANDS || '').toLowerCase() === 'off';
   const me = req => req.session.adminId;
   const startsAtOnce = actions.createInstantGate({ pool });
@@ -60,7 +60,8 @@ function mountVoiceCommandRoutes(app, { requireAuth, requireSameOrigin, requireM
   app.get('/api/voice/command/button', requireAuth, guard(async (req, res) => {
     const button = !!dictationOn() && await hasButton(me(req));
     // live: the text appears while the person speaks (src/voice/live-speech.js)
-    res.json({ button, live: button && require('./live-speech').liveOn() });
+    // voice: the commands left in this period (command-limit.js); null - not metered
+    res.json({ button, live: button && require('./live-speech').liveOn(), voice: button && limit ? await limit.state(me(req)) : null });
   }));
 
   app.post('/api/voice/command/parse', requireSameOrigin, requireAuth, guard(async (req, res) => {

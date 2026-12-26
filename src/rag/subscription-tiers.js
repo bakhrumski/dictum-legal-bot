@@ -199,6 +199,7 @@ const ENDPOINT_WEIGHT_SQL = `
     WHEN endpoint LIKE '/api/draft/legal-opinion%'    THEN 0
     WHEN endpoint LIKE '/api/opinion-request%'        THEN 0
     WHEN endpoint LIKE '/api/analyze/ocr%'            THEN 0
+    WHEN endpoint LIKE '/api/voice/%'                 THEN 0
     WHEN endpoint LIKE '/api/draft/explain-document%' THEN 3
     WHEN endpoint = '/api/analyze'                    THEN 3
     ELSE 1
@@ -541,7 +542,7 @@ async function getUsageStats(adminId) {
         COUNT(*) FILTER (WHERE ts >= NOW() - INTERVAL '7 days')::int  AS weekly,
         COUNT(*) FILTER (WHERE ts >= NOW() - INTERVAL '30 days')::int AS monthly
        FROM tariff_usage
-      WHERE admin_id = $1`,
+      WHERE admin_id = $1 AND service IS DISTINCT FROM 'voice'`,
     [adminId, midnight]
   );
   const row = r.rows[0] || {};
