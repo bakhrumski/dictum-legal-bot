@@ -11,18 +11,25 @@
   var MAX = 30, KEY = 'jai-cmd';
   var TX = {
     uz: { btn: 'Buyruq', title: 'Ovozli buyruq', listen: 'Tinglayapman', what: 'Nima qilay?', done: 'Tayyor', cancel: 'Bekor', again: 'Yana aytish', more: 'Yana buyruq', close: 'Yopish',
-      noLive: 'Jonli matn ulanmadi:', left: '{n} ta ovozli buyruq qoldi', over: 'Ovozli buyruqlar limiti tugadi', overOnce: 'Sinovdagi {n} ta ovozli buyruq ishlatildi. Yozma buyruq cheklanmagan.', overTill: '{n} ta buyruq ishlatildi, {d} da yangilanadi. Yozma buyruq cheklanmagan.', plans: 'Tariflar', busy: 'Tushunyapman…', run: 'Bajarilyapti…', eg: 'Masalan: «hujjatlarimni och», «yangi ish och: Ijara qarzi»', egMatter: 'Masalan: «shu ishga yozuv qo‘sh: avans keldi», «hujjatlarimni och»',
+      noLive: 'Jonli matn ulanmadi:', left: 'Ovozli buyruqlar: {n} qoldi', over: 'Ovozli buyruqlar limiti tugadi', overOnce: 'Sinovdagi {n} ovozli buyruq ishlatildi. Yozma buyruq cheklanmagan.', overTill: '{n} ishlatildi, {d} da yangilanadi. Yozma buyruq cheklanmagan.', plans: 'Tariflar', busy: 'Tushunyapman…', run: 'Bajarilyapti…', eg: 'Masalan: «hujjatlarimni och», «yangi ish och: Ijara qarzi»', egMatter: 'Masalan: «shu ishga yozuv qo‘sh: avans keldi», «hujjatlarimni och»',
       miss: 'Bunday buyruq topilmadi', missNote: 'Hech narsa bajarilmadi. Matnni tuzating yoki savol qilib yuboring.', quiet: 'Ovoz eshitilmadi', denied: 'Mikrofonga ruxsat berilmagan', type: 'Buyruqni yozsangiz ham bo‘ladi.',
       here: 'Bu buyruq shu sahifada ishlamaydi', hereNote: 'Avval kerakli suhbat yoki hujjatni oching.', go: 'Bajarish', ask: 'Savol sifatida yuborish', field: 'Buyruq matni', pick: 'Raqamini bosing yoki mikrofonni bosib «ikkinchisi» deng.' },
     ru: { btn: 'Команда', title: 'Голосовая команда', listen: 'Слушаю', what: 'Что сделать?', done: 'Готово', cancel: 'Отмена', again: 'Сказать ещё раз', more: 'Ещё команда', close: 'Закрыть',
-      noLive: 'Живой текст не подключился:', left: 'Осталось голосовых команд: {n}', over: 'Лимит голосовых команд исчерпан', overOnce: 'Голосовые команды пробного доступа использованы ({n}). Письменные команды без ограничений.', overTill: 'Использовано команд: {n}, обновится {d}. Письменные команды без ограничений.', plans: 'Тарифы', busy: 'Разбираю…', run: 'Выполняю…', eg: 'Например: «открой мои документы», «новое дело: Долг по аренде»', egMatter: 'Например: «добавь заметку: аванс пришёл», «открой мои дела»',
+      noLive: 'Живой текст не подключился:', left: 'Голосовые команды: осталось {n}', over: 'Лимит голосовых команд исчерпан', overOnce: 'Использовано {n} голосовых команд пробного доступа. Письменные команды без ограничений.', overTill: 'Использовано {n}, обновится {d}. Письменные команды без ограничений.', plans: 'Тарифы', busy: 'Разбираю…', run: 'Выполняю…', eg: 'Например: «открой мои документы», «новое дело: Долг по аренде»', egMatter: 'Например: «добавь заметку: аванс пришёл», «открой мои дела»',
       miss: 'Такой команды нет', missNote: 'Ничего не выполнено. Исправьте текст или отправьте как вопрос.', quiet: 'Голос не слышен', denied: 'Нет доступа к микрофону', type: 'Команду можно и написать.',
       here: 'Эта команда здесь не работает', hereNote: 'Сначала откройте нужный чат или документ.', go: 'Выполнить', ask: 'Отправить как вопрос', field: 'Текст команды', pick: 'Нажмите номер или нажмите микрофон и скажите «второй».' },
     en: { btn: 'Command', title: 'Voice command', listen: 'Listening', what: 'What should I do?', done: 'Done', cancel: 'Cancel', again: 'Say it again', more: 'Another command', close: 'Close',
-      noLive: 'Live text did not connect:', left: 'Voice commands left: {n}', over: 'No voice commands left', overOnce: 'The {n} voice commands of the trial are used. Typed commands have no limit.', overTill: '{n} commands used, renewed on {d}. Typed commands have no limit.', plans: 'Plans', busy: 'Working it out…', run: 'Doing it…', eg: 'Say it in Uzbek or Russian: «hujjatlarimni och»', egMatter: 'Say it in Uzbek or Russian: «shu ishga yozuv qo‘sh: avans keldi»',
+      noLive: 'Live text did not connect:', left: 'Voice commands: {n} left', over: 'No voice commands left', overOnce: 'The {n} of voice commands in the trial are used. Typed commands have no limit.', overTill: '{n} used, renewed on {d}. Typed commands have no limit.', plans: 'Plans', busy: 'Working it out…', run: 'Doing it…', eg: 'Say it in Uzbek or Russian: «hujjatlarimni och»', egMatter: 'Say it in Uzbek or Russian: «shu ishga yozuv qo‘sh: avans keldi»',
       miss: 'No such command', missNote: 'Nothing was done. Correct the text or send it as a question.', quiet: 'No voice was heard', denied: 'The microphone is not allowed', type: 'You can also type the command.',
       here: 'This command does not work here', hereNote: 'Open the chat or the document first.', go: 'Run', ask: 'Send as a question', field: 'Command', pick: 'Press a number, or press the microphone and say which one.' }
   };
+  /** Seconds in words: "50 daqiqa", "4 daqiqa 32 soniya", "18 soniya". */
+  J.voiceTime = function (sec) {
+    var w = { uz: ['daqiqa', 'soniya'], ru: ['мин', 'сек'], en: ['min', 'sec'] }[J.lang] || ['daqiqa', 'soniya'];
+    var n = Math.max(0, Math.round(sec)), m = Math.floor(n / 60), r = n % 60;
+    return (m ? m + ' ' + w[0] : '') + (m && r ? ' ' : '') + (r || !m ? r + ' ' + w[1] : '');
+  };
+  J.voiceClock = function (sec) { var n = Math.max(0, Math.round(sec)); return Math.floor(n / 60) + ':' + (n % 60 < 10 ? '0' : '') + n % 60; };
   function s(k, v) { var x = (TX[J.lang] || TX.uz)[k]; return v ? x.replace(/\{(\w)\}/g, function (m, n) { return v[n]; }) : x; }
 
   /* ---------- gap tugaganini sezish ----------
@@ -70,7 +77,7 @@
   };
 
   /* ---------- tugma ---------- */
-  var on = false, live = false, quota = null; // quota: voice commands of the period { limit, used, left, once, endsAt }, null - no limit
+  var on = false, live = false, quota = null; // quota: seconds of voice commands in the period { limit, used, left, once, endsAt }, null - no limit
   try { on = localStorage.getItem(KEY) === '1'; } catch (e) { /* no storage: asked each time */ }
   /** Whether the button is drawn: the last answer of the server, so the bottom row does not change after it is shown. */
   J.commandOn = function () { return on && !!G.MediaRecorder; };
@@ -210,7 +217,7 @@
     if (!stream) { hush(w); typed(s('denied'), '', s('type')); return; }
     var matter = /^#\/ishlar\/[^/?]+/.test(location.hash || '');
     show('listen', s('listen'), '<div class="cw-m"></div><p class="cw-q">' + esc(s('what')) + '</p><div class="vc-acts"><button type="button" class="pill sm" data-w="ok">' + esc(s('done')) + '</button>' +
-      '<button type="button" class="pill sm ghost" data-w="no">' + esc(s('cancel')) + '</button></div><p class="cw-f muted">' + esc(choice ? s('pick') : low() ? s('left', { n: quota.left }) : s(matter ? 'egMatter' : 'eg')) + '</p>');
+      '<button type="button" class="pill sm ghost" data-w="no">' + esc(s('cancel')) + '</button></div><p class="cw-f muted">' + esc(choice ? s('pick') : low() ? s('left', { n: J.voiceTime(quota.left) }) : s(matter ? 'egMatter' : 'eg')) + '</p>');
     var chunks = [], rec = new MediaRecorder(stream), ended = J.speechEnd(), t0 = Date.now(), silent = false, fast = false, line = $('.cw-q', w.body);
     // the words as they are heard, in the place of the question; the room for two lines is kept, so nothing moves
     function word(t) { if (line && line.isConnected && t) { line.textContent = t; line.classList.add('said'); line.scrollTop = line.scrollHeight; } }
@@ -300,9 +307,9 @@
   }
 
   /** Few are left: said in the place of the example. */
-  function low() { return !!quota && quota.left <= Math.max(3, Math.floor(quota.limit / 10)); }
+  function low() { return !!quota && quota.left <= Math.max(30, quota.limit / 10); }
   /** None left: a command can still be typed (no speech engine is called), or a plan chosen. */
-  function over() { typed(s('over'), '', quota.once || !quota.endsAt ? s('overOnce', { n: quota.limit }) : s('overTill', { n: quota.limit, d: J.fmtDate(quota.endsAt) }), true); }
+  function over() { var all = J.voiceTime(quota.limit); typed(s('over'), '', quota.once || !quota.endsAt ? s('overOnce', { n: all }) : s('overTill', { n: all, d: J.fmtDate(quota.endsAt) }), true); }
 
   /** The heard words in a field: corrected and run, sent as a question, or said again. */
   function typed(title, value, note, full) {

@@ -20,7 +20,7 @@
  *
  * Nothing runs here: the page gets the command with its token, exactly as
  * before. Who: a signed-in account that sees the button (VOICE_BUTTON), this
- * site's Origin, commands left in the period (command-limit.js: one is taken before the sound goes on), one session an account, MAX_SESSIONS in all, 35 seconds.
+ * site's Origin, minutes left in the period (command-limit.js: they are held before the sound goes on), one session an account, MAX_SESSIONS in all, 35 seconds.
  * VOICE_LIVE=off leaves the recording alone.
  */
 
@@ -156,7 +156,7 @@ function attachVoiceLive(server, { sessionMiddleware, allowedOrigin, mayUse, des
         const usage = require('../ai/usage-ledger');
         const scope = { requestId: require('crypto').randomUUID(), service: 'web', kind: 'WS /api/voice/live', userId: adminId };
         const taken = limit ? await limit.take(adminId, { endpoint: '/api/voice/live', requestId: scope.requestId }) : null;
-        // no commands left: the page has its own words for it (the button's answer says how many are left)
+        // no minutes left: the page has its own words for it (the button's answer says how many are left)
         if (taken && !taken.ok) return refuse(socket, 429, 'Too Many Requests');
         if (socket.destroyed) { if (limit) await limit.giveBack(taken, 'client_closed'); return; }
         wss.handleUpgrade(req, socket, head, ws => usage.runWithRequest(scope, (store) => {

@@ -66,26 +66,25 @@ function fakeRes() {
     assert.strictEqual(used, 5);
   });
 
-  await test('voice commands: 30 at once on the Sinov (20) - 20 pass; heard ones stay, silent ones come back; a longer one is several; chat is untouched', async () => {
+  await test('voice commands: 30 at once on the Sinov (3 minutes) - 180 seconds are held and no more; heard ones stay with their length, silent ones come back; chat is untouched', async () => {
     const limit = require('../src/voice/command-limit').createCommandLimit();
     const id = await makeUser('sinov');
     const all = await Promise.all(Array.from({ length: 30 }, () => limit.take(id, { endpoint: '/api/voice/live' })));
     const ok = all.filter(x => x.ok);
-    assert.strictEqual(ok.length, 20);
-    for (const t of ok.slice(0, 15)) await limit.giveBack(t);
-    assert.strictEqual((await limit.state(id)).used, 5);
-    const after = await limit.settle(ok[15], 24);
-    assert.strictEqual(after.limit, 20);
-    assert.deepStrictEqual([(await limit.state(id)).used, (await limit.state(id)).once], [7, true], 'three for 24 seconds');
+    assert.deepStrictEqual([ok.length, ok.reduce((n, x) => n + x.held, 0)], [6, 180], 'five of 35 seconds and the last five');
+    for (const t of ok.slice(0, 5)) await limit.giveBack(t);
+    await limit.settle(ok[5], 3.2);
+    const s = await limit.state(id);
+    assert.deepStrictEqual([s.used, s.left, s.limit, s.once], [4, 176, 180, true]);
     assert.strictEqual((await tiers.checkQuota(id)).used, 0, 'a voice command is not a question');
     assert.strictEqual((await tiers.getUsageStats(id)).daily, 0);
   });
 
-  await test('voice commands: a running paid period, sold before there was a limit, has its plan\'s number', async () => {
+  await test('voice commands: a running paid period, sold before there was a limit, has its plan\'s minutes', async () => {
     const limit = require('../src/voice/command-limit').createCommandLimit();
     const id = await makeUser('silver');
     const s = await limit.state(id);
-    assert.deepStrictEqual([s.plan, s.limit, s.left, s.once], ['silver', 300, 300, false]);
+    assert.deepStrictEqual([s.plan, s.limit, s.left, s.once], ['silver', 3000, 3000, false]);
     assert.ok(s.endsAt);
   });
 

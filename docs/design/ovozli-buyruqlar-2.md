@@ -216,19 +216,20 @@ Savollar (asl matn):
 - **Kimga:** «Buyruq» tugmasini ko'rganlarga (`VOICE_BUTTON`); `VOICE_LIVE=off` o'chiradi.
 - **Tekshirilmagan:** haqiqiy o'zbekcha nutq sifati; faqat saytda ko'rinadi.
 
-## 13. Ovozli buyruqlar limiti (2026-12-26, egasi: «bitta user uchun oylik ovozli buyruqlar limitini o'rnatish kerak»)
+## 13. Ovozli buyruqlar limiti (2026-12-26, egasi: «bitta user uchun oylik ovozli buyruqlar limitini o'rnatish kerak», «daqiqalarda izohlasak yaxshiroq»)
 
-Sonlar taklif, egasi tasdiqlaydi. O'zgartirish: `VOICE_COMMANDS` (`src/rag/tariff-ledger.js`) yoki kodsiz `VOICE_LIMIT_SINOV / _SILVER / _GOLD / _PLATINUM`.
+Sonlar taklif, egasi tasdiqlaydi. O'zgartirish: `VOICE_COMMANDS` (`src/rag/tariff-ledger.js`) yoki kodsiz `VOICE_LIMIT_SINOV / _SILVER / _GOLD / _PLATINUM` (daqiqada).
 
-| Tarif | Limit | Odatdagi xarajat | Eng ko'pi |
-| --- | --- | --- | --- |
-| Sinov (bir marta) | 20 | $0.02 | $0.04 |
-| Silver, 30 kun | 300 | $0.33 | $0.66 |
-| Gold, 30 kun | 900 | $1 | $2 |
-| Platinum, 30 kun | 1500 | $1.65 | $3.30 |
+| Tarif | Limit | To'liq ishlatilsa |
+| --- | --- | --- |
+| Sinov (bir marta) | 3 daqiqa | $0.04 |
+| Silver, 30 kun | 50 daqiqa | $0.64 |
+| Gold, 30 kun | 150 daqiqa | $1.92 |
+| Platinum, 30 kun | 250 daqiqa | $3.20 |
 
-- **Bitta buyruq:** 10 soniyagacha ovoz (jimlik ham kiradi, chunki to'lov soniyaga). Uzunroq gap 2-4 ta hisoblanadi. Eng ko'p xarajat shu bilan cheklangan.
+- **Hisob:** tanishga yuborilgan ovoz soniyalari, pauzalar bilan (to'lov ham shunga). 4 soniyalik buyruq 4 soniya oladi.
 - **Kiradi:** «Buyruq» tugmasi: jonli matn yoki uning yozuvi, bir marta. **Kirmaydi:** yozma buyruq, maydonga diktovka, botdagi ovozli xabar.
 - **Qaytadi:** hech narsa eshitilmasa yoki tanish ishlamasa.
-- **Ko'rinishi:** o'ndan biri qolganda oynada «8 ta ovozli buyruq qoldi»; tugaganda yozma buyruq va [Tariflar]; Hisob sahifasida qator.
+- **Ko'rinishi:** o'ndan biri qolganda oynada «Ovozli buyruqlar: 4 daqiqa 32 soniya qoldi»; tugaganda yozma buyruq va [Tariflar]; Hisob sahifasida «45:28 / 50 daqiqa»; tariflar oynasida «50 daqiqa ovozli buyruq» (tugma bor akkauntda).
+- **Boshlangan buyruq** oxirigacha bajariladi, keyingisi rad etiladi.
 - **Xodim va master** hisoblanmaydi, boshqa limitlardagi kabi.

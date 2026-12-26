@@ -163,7 +163,7 @@
     // a type the account already has wins over this browser's last chip
     if (r.data && r.data.clientType && J.TYPE_PERSONA[r.data.clientType] && J.PERSONA_TYPE[J.S.persona] !== r.data.clientType) J.setPersona(J.TYPE_PERSONA[r.data.clientType]);
     var t = await J.api('/api/tariff/me'); J.S.tariff = t.ok ? t.data : null;
-    var p = await J.api('/api/tariff/plans', { allow401: true }); if (p.ok) { J.S.plans = p.data.plans || null; J.S.paymentsEnabled = !!p.data.paymentsEnabled; }
+    var p = await J.api('/api/tariff/plans', { allow401: true }); if (p.ok) { J.S.plans = p.data.plans || null; J.S.paymentsEnabled = !!p.data.paymentsEnabled; J.S.voiceSeconds = p.data.voiceSeconds || null; }
     // own skills from the server (K1a); not awaited - the page does not wait for them
     if (J.skills && J.skills.load) J.skills.load().catch(function () {});
     // the firm library of the account's Workspaces (K1b); not awaited either

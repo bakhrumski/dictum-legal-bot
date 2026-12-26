@@ -60,7 +60,7 @@ function mountVoiceCommandRoutes(app, { requireAuth, requireSameOrigin, requireM
   app.get('/api/voice/command/button', requireAuth, guard(async (req, res) => {
     const button = !!dictationOn() && await hasButton(me(req));
     // live: the text appears while the person speaks (src/voice/live-speech.js)
-    // voice: the commands left in this period (command-limit.js); null - not metered
+    // voice: the seconds left in this period (command-limit.js); null - not metered
     res.json({ button, live: button && require('./live-speech').liveOn(), voice: button && limit ? await limit.state(me(req)) : null });
   }));
 

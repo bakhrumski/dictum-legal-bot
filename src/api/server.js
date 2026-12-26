@@ -840,7 +840,7 @@ const VOICE_DICTATE_MAX_SEC = 120;
 // each account's own speech glossary (src/voice/user-glossary.js, migration 021)
 const userGlossary = require('../voice/user-glossary').mountGlossaryRoutes(app, { db: pool, requireAuth, requireSameOrigin: require('../auth/same-origin').requireSameOrigin });
 let voiceCommands = null; // set where the command routes are mounted
-const voiceLimit = require('../voice/command-limit').createCommandLimit(); // voice commands a period, one number a plan
+const voiceLimit = require('../voice/command-limit').createCommandLimit(); // minutes of voice commands a period, one number a plan
 function dictationOn() {
   try { return String(process.env.VOICE_DICTATION || 'on').toLowerCase() !== 'off' && require('../ai/stt').sttEnabled(); } catch (_) { return false; }
 }
@@ -869,7 +869,7 @@ app.post('/api/voice/dictate', require('../auth/same-origin').requireSameOrigin,
       if (!heard.text) { await voiceLimit.giveBack(taken); return res.status(422).json({ error: 'no_speech', message: said.say('no_speech', lang) }); }
       const [command, voice] = await Promise.all([
         heard.text.length <= 300 ? voiceCommands.describe(heard.text, req.session.adminId, { place: 'button', voice: true }) : null,
-        voiceLimit.settle(taken, (taken.extra || 1) * require('../rag/tariff-ledger').VOICE_COMMANDS.unitSec)]);
+        voiceLimit.settle(taken, taken.rest)]);
       return res.json({ text: heard.text.slice(0, 4000), texts: heard.texts.map(x => x.slice(0, 300)), provider: heard.provider, command, voice });
     }
     const r = await require('../ai/stt').transcribeDetailed(req.file.buffer, {
@@ -11201,7 +11201,9 @@ app.get('/api/tariff/plans', (req, res) => {
   // paymentsEnabled travels with the catalogue so the UI reads its disabled
   // state from the same source that enforces it, instead of a second flag
   // that can be flipped in one place and forgotten in the other.
-  res.json({ plans: tariffModule.PLANS, paymentsEnabled: PAYMENTS_ENABLED });
+  // voiceSeconds: shown by the page only where the "Buyruq" button is
+  const { limitOf } = require('../voice/command-limit');
+  res.json({ plans: tariffModule.PLANS, paymentsEnabled: PAYMENTS_ENABLED, voiceSeconds: Object.fromEntries(Object.keys(tariffModule.PLANS).map(p => [p, limitOf(p)])) });
 });
 
 // GET /api/tariff/me — current user's plan + what is left of each service
@@ -11226,7 +11228,7 @@ app.get('/api/tariff/me', requireAuth, async (req, res) => {
     // voice commands: shown only to an account that has the button
     if (balance && balance.services && voiceCommands && dictationOn() && await voiceCommands.hasButton(req.session.adminId)) {
       const v = await voiceLimit.state(req.session.adminId);
-      if (v) balance.services = { ...balance.services, voice: { limit: v.limit, used: Math.min(v.used, v.limit), remaining: v.left } };
+      if (v) balance.services = { ...balance.services, voice: { limit: v.limit, used: Math.min(v.used, v.limit), remaining: v.left, unit: 'sec' } };
     }
     res.json({ ...userPlan, quota, balance, usage, scanLimits });
   } catch (err) {
