@@ -377,6 +377,7 @@ function transactionalPool(handler) {
       '20261219_055_model_compare_runs.sql',
       '20261222_056_security_audit_runs.sql',
       '20261225_057_voice_command_button.sql',
+      '20261226_058_agenda.sql',
     ]);
     assert.strictEqual(stripOuterTransaction('BEGIN;\nSELECT 1;\nCOMMIT;'), 'SELECT 1;');
   });

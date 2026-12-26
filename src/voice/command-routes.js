@@ -83,7 +83,7 @@ function mountVoiceCommandRoutes(app, { requireAuth, requireSameOrigin, requireM
     const out = await commands.run(b.token, { adminId: me(req), store, db: pool, lastMatterId: b.lastMatterId || null, matterId: b.matterId || null, context: ctx });
     if (!out.ok) return res.status(out.status || 400).json({ error: out.error, message: out.message || null });
     // run, or run and it asked something back (a name, a matter to pick, a confirmation)
-    if (held) events.note(pool, { ...held, outcome: out.needsTitle || out.needsPick || out.confirm || out.again ? 'ask' : 'run' });
+    if (held) events.note(pool, { ...held, outcome: out.needsTitle || out.needsPick || out.confirm || out.again || out.kind === 'agenda' ? 'ask' : 'run' });
     const { ok, ...rest } = out;
     res.json(rest);
   }));

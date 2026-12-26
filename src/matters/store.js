@@ -328,6 +328,8 @@ function createMatterStore({ db, resolveEntitlement = null }) {
 async function deleteAccountMatters(db, adminId) {
   await db.query('DELETE FROM matter_items WHERE added_by = $1', [adminId]);
   await db.query('DELETE FROM matters WHERE owner_id = $1', [adminId]);
+  // the person's own rows of the day's plan (migration 058), also where the account row itself stays
+  await db.query('DELETE FROM matter_deadlines WHERE matter_id IS NULL AND owner_id = $1', [adminId]).catch(() => {});
 }
 
 module.exports = { createMatterStore, deleteAccountMatters, accessOf, MatterError, KINDS, MAX_OPEN, MAX_OPEN_TRIAL, MAX_ITEMS, SCAN_AFTER_CLOSE_DAYS };
