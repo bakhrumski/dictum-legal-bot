@@ -100,7 +100,55 @@ const PAGES = [
     re: [new RegExp(`^yurist(?:im)?dagi\\s+ishlarim(?:ni|ga)?${OPEN}$`, 'u'), /^(?:открой\s+)?мои\s+дела\s+у\s+юриста$/u] },
   { action: 'home', app: true, route: '/', label: { uz: 'Bosh sahifa', ru: 'Главная' },
     re: [new RegExp(`^(?:bosh|asosiy)\\s+sahifa(?:ni|ga)?${OPEN}$`, 'u'), /^(?:открой\s+)?главн(?:ая|ую)(?:\s+страниц[ау])?$/u] },
+  // staff: not offered to others (command-routes.js); each page checks the account itself too
+  { action: 'queue', app: true, staff: true, route: '/navbat', label: { uz: 'Murojaatlar navbati', ru: 'Очередь обращений' }, re: [] },
+  { action: 'admin', app: true, staff: true, route: '/boshqaruv', label: { uz: 'Boshqaruv', ru: 'Управление' }, re: [] },
 ];
+
+/**
+ * A page asked for in other words (2026-12-26, owner: "navbatlar ro'yxatini och" -
+ * "Такой команды нет"): polite and filling words, "ro'yxati", "sahifasi" and the
+ * endings are taken off, and what is left must be a page's name in full. With
+ * "och" / "открой" everywhere in the app; the bare name ("navbat") only for the
+ * "Buyruq" button, where nothing but a command is said.
+ */
+const E = '(?:lar)?(?:im|imiz|i|si)?(?:ni|ga|dan)?';
+const LOOSE = [
+  ['queue', `(?:navbat(?:dagi)?|navbat(?:dagi)?\\s+murojaat|murojaat|murojaatlar\\s+navbat)${E}`, 'очеред[ьи]|(?:очеред[ьи]\\s+)?обращени[яйе]|обращения\\s+в\\s+очереди'],
+  ['documents', `(?:hujjat|fayl)(?:lar${E}|ni)`, 'документ(?:ы|ов|ам)|файл(?:ы|ов)'],
+  ['matters', `ishlar${E}`, 'дела|дел|делам'],
+  ['chats', `(?:suhbat|chat)(?:lar)?${E}`, 'чат(?:ы|ов|ам)|переписк[ау]'],
+  ['recordings', `(?:ovozli\\s+)?yozuvlar${E}`, 'запис(?:и|ей|ям)'],
+  ['results', `natija${E}`, 'результат(?:ы|ов|ам)'],
+  ['limit', `(?:hisob|akkaunt|profil)${E}`, 'аккаунт|профиль|(?:личный\\s+)?кабинет|лимит'],
+  ['plans', `tarif${E}`, 'тариф(?:ы|ов|ам)'],
+  ['team', `(?:jamoa|workspace)${E}`, 'команд[ау]'],
+  ['attorneys', `(?:advokat|yurist)lar${E}`, '(?:адвокат|юрист)(?:ы|ов|ам)'],
+  ['tools', `(?:asbob|vosita)${E}`, 'инструмент(?:ы|ов|ам)'],
+  ['skills', `(?:tayyor\\s+buyruq|ko'nikma)${E}`, 'готовы[ех]\\s+команд[ы]?'],
+  ['adaptive', `sozlama${E}`, 'настройк[иа]|настроек'],
+  ['tabular', `(?:jadval|hujjatlarni\\s+solishtirish)${E}`, 'таблиц[аыу]|сравнени[ея]\\s+документов'],
+  ['analysis', `(?:hujjat\\s+)?tahlil${E}`, 'анализ(?:\\s+документ(?:а|ов))?'],
+  ['draft', `(?:hujjat\\s+)?tayyorlash(?:ni|ga)?`, 'подготовк[ау](?:\\s+документ(?:а|ов))?'],
+  ['firm_kb', `(?:firma\\s+)?baza${E}`, 'баз[ау]'],
+  ['home', '(?:bosh|asosiy)(?:ga)?', 'главн(?:ая|ую)'],
+  ['admin', `(?:boshqaruv(?:\\s+panel)?|admin(?:\\s+panel)?|admin)${E}`, 'управлени[ея]|админк[ау]|админ-?панель'],
+].map(([action, uz, ru]) => ({ action, re: new RegExp(`^(?:${uz}|${ru})$`, 'u') }));
+const VERB_UZ = /\s+(?:och|oching|ochib\s+ber(?:ing)?|ko'rsat|ko'rsating|ko'rsatib\s+ber(?:ing)?|o't|o'ting|o'tkaz|kir|kiring|qayt|qayting)$/u;
+const VERB_RU = /^(?:открой(?:те)?|открыть|покажи(?:те)?|показать|перейди(?:те)?|перейти|зайди|вернись)\s+(?:(?:в|на|к|ко)\s+)?/u;
+const POLITE = /^(?:(?:iltimos|menga|endi|hozir|qani|пожалуйста|мне)[\s,]+)+|[\s,]+(?:iltimos|пожалуйста)$/gu;
+/** { page, bare } - the page of PAGES a said text names, or null. */
+function loosePage(t, { bare = false } = {}) {
+  const asked = t.replace(POLITE, '').trim();
+  const said = asked.replace(VERB_UZ, '').replace(VERB_RU, '');
+  const verb = said !== asked;
+  if (!verb && !bare) return null;
+  const name = said.replace(/^(?:(?:mening|barcha|hamma|butun|мои|мой|мою|все|всех|моих)\s+)+/u, '')
+    .replace(/^(?:список|раздел|страниц[ау])\s+/u, '')
+    .replace(/\s+(?:ro'yxat|sahifa|bo'lim|oyna)(?:i|si)?(?:ni|ga)?$/u, '').trim();
+  const hit = LOOSE.find(x => x.re.test(name));
+  return hit ? { page: PAGES.find(p => p.action === hit.action), bare: !verb } : null;
+}
 
 /**
  * Voice agent PR 1: find by name (src/search/routes.js: names only, no AI).
@@ -119,6 +167,9 @@ const FINDS = [
   { action: 'find', kinds: null, fallback: '/', label: { uz: 'Qidirish', ru: 'Поиск' },
     re: [/^(.{2,80}?)\s+deb\s+(?:qidir|qidiring|izla|izlang)$/u, /^(?:qidir|izla)\s*[:,]\s*(.{2,80})$/u, /^(?:найди|поиск)\s*[:,]\s*(.{2,80})$/u] },
 ];
+/** The "Buyruq" button only: "laylo kelishuvini och", "laylo hujjati" - whatever it is, by its name. */
+const FIND_ANY = [new RegExp(`^(.{2,60}?)(?:(?:s?i)?ni)?\\s+(?:${OPEN_IT.slice(3, -1)}|topib\\s+ber(?:ing)?|qidir|qidiring|izla|izlang)$`, 'u'),
+  /^(.{2,60}?)\s+(?:hujjat|fayl|suhbat|chat)i(?:ni)?$/u, /^(?:открой|открыть|найди|найти|покажи)\s+(.{2,60})$/u];
 // "shu hujjatni muharrirda och", "javobni ...": what is on the screen, not a name
 const NOT_A_NAME = /^(?:shu|bu|ushbu|hozirgi|oxirgi|yangi|natija|javob|hujjat|shartnoma|этот|это|последний|новый)(?:\s|$)/u;
 
@@ -231,6 +282,11 @@ function parseLatin(text, { place = 'chat', voice = false } = {}) {
   }
   const m = matterCommands.parseCommand(raw);
   if (m) return { kind: 'matter', action: m.action, args: m, label: matterLabel(m, L), name: m.title || m.matter || '', lang: L };
+  const said = place !== 'telegram' ? loosePage(t, { bare: place === 'button' }) : null;
+  if (said) {
+    const p = said.page, name = p.label[L] || p.label.uz;
+    return { kind: 'open', action: p.action, route: p.route || null, href: p.href || null, label: TEXTS[L].open(name), name, staff: !!p.staff, bare: said.bare, lang: L };
+  }
   if (place !== 'telegram') {
     for (const f of FINDS) {
       for (const re of f.re) {
@@ -239,6 +295,14 @@ function parseLatin(text, { place = 'chat', voice = false } = {}) {
         if (!q || q.length < 2 || NOT_A_NAME.test(q)) continue;
         return { kind: 'open', action: f.action, q, kinds: f.kinds, route: f.fallback, href: null, label: `${f.label[L] || f.label.uz}: «${q}»`, name: q, lang: L };
       }
+    }
+  }
+  if (place === 'button' && t.split(' ').length <= 7) {
+    const f = FINDS.find(x => x.action === 'find');
+    for (const re of FIND_ANY) {
+      const q = (re.exec(t.replace(POLITE, '').trim()) || [])[1];
+      if (!q || q.trim().length < 2 || NOT_A_NAME.test(q)) continue;
+      return { kind: 'open', action: 'find', q: q.trim(), kinds: null, route: f.fallback, href: null, label: `${f.label[L] || f.label.uz}: «${q.trim()}»`, name: q.trim(), lang: L };
     }
   }
   return null;

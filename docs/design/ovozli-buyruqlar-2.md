@@ -233,3 +233,11 @@ Sonlarni egasi tasdiqlagan (2026-12-26). O'zgartirish: `VOICE_COMMANDS` (`src/ra
 - **Ko'rinishi:** o'ndan biri qolganda oynada «Ovozli buyruqlar: 4 daqiqa 32 soniya qoldi»; tugaganda yozma buyruq va [Tariflar]; Hisob sahifasida «45:28 / 50 daqiqa»; tariflar oynasida «50 daqiqa ovozli buyruq» (tugma bor akkauntda).
 - **Boshlangan buyruq** oxirigacha bajariladi, keyingisi rad etiladi.
 - **Xodim va master** hisoblanmaydi, boshqa limitlardagi kabi.
+
+## 14. Boshqacha aytilgan sahifa va nom (2026-12-26, egasining telefondagi sinovi)
+
+- **Sahifa:** «navbatlar ro'yxatini och», «hujjatlarni ko'rsat», «открой список дел» ham taniladi: «ro'yxati», «sahifasi», «menga» va qo'shimchalar tashlanadi, qolgani sahifa nomiga to'liq mos kelishi shart (`LOOSE`, `src/voice/commands.js`). Navbat va Boshqaruv faqat xodimga.
+- **Faqat nom:** «navbat», «hujjatlar» faqat «Buyruq» tugmasida va gap tugagach.
+- **Nom bilan topish:** tugmada «laylo hujjati», «laylo kelishuvini och» ham ishlaydi. Chatda bunday gap savolligicha qoladi.
+- **Qidiruv:** avval aynan, topilmasa «hujjat», «och» va qo'shimchalarsiz, keyin boshqa yozuvda (`public/js/find-words.js`, `src/search/routes.js`). Hujjatlar sahifasidagi qidiruv ham shu qoida bilan.
+- **iPhone:** maydon bosilganda sahifa kattalashib qolmaydi (maydonlar 16px).

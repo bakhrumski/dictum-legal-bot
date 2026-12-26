@@ -11,6 +11,7 @@
  * are in, own agent runs. SEARCH=off stops both routes (404).
  */
 const A = require('../../public/js/uz-alphabet');
+const F = require('../../public/js/find-words');
 
 const enabled = () => String(process.env.SEARCH || '').toLowerCase() !== 'off';
 const PER_KIND = 6;
@@ -22,8 +23,21 @@ const RECENT_MAX = 30;
 const FOLD_PAIRS = [['ö', 'o'], ['Ö', 'o'], ['ğ', 'g'], ['Ğ', 'g'], ['ş', 'sh'], ['Ş', 'sh'], ['ç', 'ch'], ['Ç', 'ch']];
 const foldSql = col => 'lower(' + FOLD_PAIRS.reduce((acc, [a, b]) => `replace(${acc}, '${a}', '${b}')`, `translate(${col}, 'ʻ‘''\`ʼ’', '')`) + ')';
 /** The query's words, folded (every one must be in the name, any order). */
-function words(q) { return A.fold(String(q || '').slice(0, 120)).split(/\s+/u).filter(Boolean).slice(0, 6); }
-function patterns(q) { const w = words(q); return w.length ? w.map(x => '%' + x.replace(/[\\%_]/g, m => '\\' + m) + '%') : null; }
+const like = w => w.map(x => '%' + x.replace(/[\\%_]/g, m => '\\' + m) + '%');
+function patterns(q) { const w = F.exact(q); return w.length ? like(w) : null; }
+/** What is looked for, one after another until something is found: the words as typed; then without "hujjat", "och" and
+    endings ("laylo hujjati" -> "laylo"); then the same in the other script ("Лайло" said on a Russian page). */
+function tries(q) {
+  const exact = F.exact(q);
+  if (!exact.length) return [];
+  const loose = F.loose(q);
+  const out = loose ? [exact, loose] : [exact];
+  const { cyrToLat, latToCyr } = require('../drafting/doc-layout');
+  const best = (loose || exact).join(' ');
+  const other = F.exact(/[\u0400-\u04FF]/u.test(best) ? cyrToLat(best) : latToCyr(best));
+  if (other.length && other.join(' ') !== best) out.push(other);
+  return out;
+}
 const whereAll = (col, from) => (n) => Array.from({ length: n }, (_, i) => `${foldSql(col)} LIKE $${from + i}`).join(' AND ');
 
 /** Each source is one query; a missing table (an older database) just drops that kind. */
@@ -66,11 +80,14 @@ function createSearch({ db }) {
   const byTime = (a, b) => new Date(b.at) - new Date(a.at);
 
   async function search(me, q) {
-    const pats = patterns(q);
-    if (!pats) return { items: [] };
-    pats.words = words(q);
-    const lists = await Promise.all(Object.values(sources).map(fn => fn(me, pats)));
-    return { items: [].concat(...lists).sort(byTime) };
+    for (const w of tries(q)) {
+      const pats = like(w);
+      pats.words = w;
+      const lists = await Promise.all(Object.values(sources).map(fn => fn(me, pats)));
+      const items = [].concat(...lists);
+      if (items.length) return { items: items.sort(byTime) };
+    }
+    return { items: [] };
   }
   /** n: how many (8 by default, at most RECENT_MAX) - the home page asks for more when it keeps only its field's chats */
   async function recent(me, n) {
@@ -93,4 +110,4 @@ function mountSearchRoutes(app, { pool, requireAuth }) {
   return s;
 }
 
-module.exports = { createSearch, mountSearchRoutes, patterns: q => patterns(q) };
+module.exports = { createSearch, mountSearchRoutes, patterns: q => patterns(q), tries };

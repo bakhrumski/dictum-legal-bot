@@ -1631,6 +1631,14 @@ Known state of the suites (Sept 2026):
   the rest of the silence. The recording is made beside it and is sent as before
   when the live text gives nothing (`off`, a cut socket, 2.6 s); a master sees
   why. `VOICE_LIVE=off` leaves the recording alone. `tests/voice-live.test.js`.
+  Other words for a page and a thing's name (2026-12-26, the owner's phone test):
+  `LOOSE` in `src/voice/commands.js` takes off "ro'yxati", "menga", endings and
+  the verb, and what is left must be a page's name in full ("navbatlar
+  ro'yxatini och"); a bare name and "laylo hujjati" / "laylo kelishuvini och"
+  only for the button. The queue and Boshqaruv: staff only (`describe`). Search
+  by name looks for the words as typed, then without "hujjat", "och" and
+  endings, then in the other script (`public/js/find-words.js`, shared by the
+  server and the pages). iPhone: every field is 16px, or Safari zooms the page.
   Voice commands a period (2026-12-26, owner: a monthly limit for each user,
   in minutes): `src/voice/command-limit.js`, numbers in `VOICE_COMMANDS` of
   `src/rag/tariff-ledger.js` (Sinov 3 minutes once, Silver 50, Gold 150,

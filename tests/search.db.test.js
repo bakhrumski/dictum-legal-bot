@@ -62,6 +62,14 @@ async function test(name, fn) {
     assert.strictEqual(patterns('a b c d e f g h').length, 6);
   });
 
+  await test('nothing under the words as typed: without "hujjat", "och" and endings, then in the other script (2026-12-26)', () => {
+    const { tries } = require('../src/search/routes');
+    assert.deepStrictEqual(tries('laylo hujjati').slice(0, 2), [['laylo', 'hujjati'], ['laylo']]);
+    assert.deepStrictEqual(tries('Лайло').pop(), ['laylo']);
+    assert.ok(tries('ijara').length <= 2 && tries('a hujjati b').length <= 3, 'at most three looks');
+    assert.deepStrictEqual(tries('  '), []);
+  });
+
   if (!process.env.TEST_DATABASE_URL) {
     console.log('  (database part skipped: TEST_DATABASE_URL not set)');
     console.log(`\n${passed} passed, ${failed} failed`);
@@ -118,6 +126,11 @@ async function test(name, fn) {
       assert.deepStrictEqual((await s.search(me, 'ijara bekor yo‘q')).items, []);
       assert.deepStrictEqual((await s.search(me, 'Öqituvçi')).items.map(x => x.id), [d1]);
       assert.deepStrictEqual((await s.search(me, "o'qituvchi")).items.map(x => x.id), [d1]);
+    });
+    await test('said words find the thing: "laylo hujjati", and in Cyrillic', async () => {
+      const d = await doc(me, 'Kelishuv - Laylo (musiqa).docx', ago(200));
+      for (const q of ['laylo hujjati', 'kelishuv laylo hujjati', 'laylo kelishuvini och', 'Лайло']) assert.deepStrictEqual((await s.search(me, q)).items.map(x => x.id), [d], q);
+      assert.deepStrictEqual((await s.search(other, 'laylo hujjati')).items, []);
     });
     await test('recent: the last 8 of every kind together, a plan nobody approved left out', async () => {
       for (let i = 0; i < 6; i++) await chat(me, 'Mavzu sinovi ' + i, ago(60 + i));

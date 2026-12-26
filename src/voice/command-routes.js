@@ -43,10 +43,15 @@ function mountVoiceCommandRoutes(app, { requireAuth, requireSameOrigin, requireM
     }
   };
 
+  /** The human queue and Boshqaruv are for staff: for anyone else they are not a command. */
+  async function isStaff(adminId) {
+    try { const r = await pool.query('SELECT role FROM admins WHERE id = $1', [adminId]); return !!(r.rows[0] && r.rows[0].role && r.rows[0].role !== 'user'); } catch (e) { return false; }
+  }
+
   /** What the page gets for a text: the command with its token, or null. Also used by /api/voice/dictate for the button. */
   async function describe(text, adminId, { place, voice }) {
     const cmd = commands.parse(text, { place, voice });
-    if (!cmd) return null;
+    if (!cmd || (cmd.staff && !await isStaff(adminId))) return null;
     const via = voice ? 'voice' : 'text';
     const token = commands.issue(cmd, adminId, Date.now(), { place, via });
     events.note(pool, { place, kind: cmd.kind, action: cmd.action, outcome: 'shown', via, lang: cmd.lang });
