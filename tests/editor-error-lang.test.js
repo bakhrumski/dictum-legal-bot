@@ -83,7 +83,7 @@ function run(lang, status, body) {
 
   await test('wired: the page says its language, the server mounts it on the editor and the draft card; the draft route keeps its inner error to the log', () => {
     assert.ok(/headers: \{ 'X-Lang': J\.lang === 'ru' \? 'ru' : 'uz' \}/u.test(read('public/app/core.js')));
-    assert.ok(/core\.js\?v=18/u.test(read('public/app/index.html')));
+    assert.ok(/core\.js\?v=19/u.test(read('public/app/index.html')));
     assert.ok(read('src/api/server.js').includes("app.use(['/api/editor', '/api/draft/ai-generate'], require('../editor/error-lang').middleware);"));
     const d = read('src/drafting/routes.js');
     assert.ok(!/res\.status\(500\)\.json\(\{ error: e\.message \}\)/u.test(d.slice(d.indexOf("app.post('/api/draft/ai-generate'"), d.indexOf("app.post('/api/draft/ai-generate'") + 5000)));

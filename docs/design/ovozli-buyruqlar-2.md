@@ -218,7 +218,7 @@ Savollar (asl matn):
 
 ## 13. Ovozli buyruqlar limiti (2026-12-26, egasi: «bitta user uchun oylik ovozli buyruqlar limitini o'rnatish kerak», «daqiqalarda izohlasak yaxshiroq»)
 
-Sonlar taklif, egasi tasdiqlaydi. O'zgartirish: `VOICE_COMMANDS` (`src/rag/tariff-ledger.js`) yoki kodsiz `VOICE_LIMIT_SINOV / _SILVER / _GOLD / _PLATINUM` (daqiqada).
+Sonlarni egasi tasdiqlagan (2026-12-26). O'zgartirish: `VOICE_COMMANDS` (`src/rag/tariff-ledger.js`) yoki kodsiz `VOICE_LIMIT_SINOV / _SILVER / _GOLD / _PLATINUM` (daqiqada).
 
 | Tarif | Limit | To'liq ishlatilsa |
 | --- | --- | --- |
