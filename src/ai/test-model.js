@@ -28,15 +28,36 @@ const TEST_MODELS = Object.freeze([
   { id: 'deepseek/deepseek-v4-pro', label: 'DeepSeek V4 Pro' },
   { id: 'openai/gpt-6-luna', label: 'GPT-6 Luna' },
   { id: 'openai/gpt-6-sol', label: 'GPT-6 Sol' },
+  // 2026-12-19, owner: try Terra (and the newer Sol) before any switch
+  { id: 'openai/gpt-6.1-terra', label: 'GPT-6.1 Terra' },
+  { id: 'openai/gpt-6.2-sol', label: 'GPT-6.2 Sol' },
 ]);
 const ALLOWED = new Set(TEST_MODELS.map(m => m.id));
 
 const als = new AsyncLocalStorage();
 
-/** The test model of the running request, or null. */
+/** The test model of the running request, or null (a plan model is not a test model). */
 function current() {
   const s = als.getStore();
+  return s && s.kind !== 'plan' ? s.model : null;
+}
+
+/** The model the whole running request asks for: a master's test model or the plan's model (plan-model.js), or null. */
+function requestModel() {
+  const s = als.getStore();
   return s ? s.model : null;
+}
+
+/** Whether the running request's model comes from the user's plan (src/ai/plan-model.js). */
+function fromPlan() {
+  const s = als.getStore();
+  return !!(s && s.kind === 'plan');
+}
+
+/** Runs next with a plan's model for the whole request (src/ai/plan-model.js); a test model already set wins. */
+function runWithPlanModel(model, next) {
+  if (als.getStore()) return next();
+  return als.run({ model, kind: 'plan' }, next);
 }
 
 /**
@@ -47,8 +68,10 @@ function current() {
  * every test model writes its answer on the same digest.
  */
 function apply(options = {}) {
-  const model = current();
+  const s = als.getStore();
+  const model = s ? s.model : null;
   if (!model || (options.detail && options.detail.phase === 'digest')) return options;
+  if (s.kind === 'plan') return { ...options, model, planModel: model };
   return { ...options, model, testModel: model };
 }
 
@@ -70,9 +93,9 @@ function createMiddleware({ verifyMaster, onApplied = () => {} }) {
     if (!ok) return next();
     res.setHeader('X-JAI-Test-Model', model);
     res.setHeader('Cache-Control', 'no-store');
-    try { onApplied(model, req); } catch (_) { /* annotation must not block the request */ }
+    try { onApplied(model, req, res); } catch (_) { /* annotation must not block the request */ }
     return als.run({ model }, next);
   };
 }
 
-module.exports = { HEADER, TEST_MODELS, current, apply, createMiddleware, _als: als };
+module.exports = { HEADER, TEST_MODELS, current, requestModel, fromPlan, runWithPlanModel, apply, createMiddleware, _als: als };

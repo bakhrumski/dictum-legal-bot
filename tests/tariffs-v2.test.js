@@ -82,10 +82,10 @@ const tick = () => new Promise(r => setImmediate(r));
     }
   });
 
-  await test('Workspace: create only on Platinum, join from Silver; Sinov neither', () => {
+  await test('Workspace: every paid plan creates and joins (2026-10-28); Sinov neither', () => {
     const w = k => ledger.PLAN_CATALOG[k].workspace;
     assert.deepStrictEqual(['sinov', 'silver', 'gold', 'platinum'].map(k => [w(k).create, w(k).join]),
-      [[false, false], [false, true], [false, true], [true, true]]);
+      [[false, false], [true, true], [true, true], [true, true]]);
   });
 
   console.log('tariffs v2 — units');
@@ -122,6 +122,23 @@ const tick = () => new Promise(r => setImmediate(r));
     const [payload, sig] = t.split('.');
     const forged = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(payload, 'base64url')), p: 1 })).toString('base64url');
     assert.strictEqual(ledger.readDocTicket(`${forged}.${sig}`, text), null, 'a lowered page count is rejected');
+  });
+
+  await test('with no key set, a ticket signed with a key written in the code is refused (audit item 24)', () => {
+    const saved = ['DOC_TICKET_SECRET', 'SESSION_SECRET', 'JWT_SECRET'].map(k => [k, process.env[k]]);
+    for (const [k] of saved) delete process.env[k];
+    try {
+      const text = 'Shartnoma matni '.repeat(50);
+      const crypto = require('crypto');
+      const payload = Buffer.from(JSON.stringify({ h: crypto.createHash('sha256').update(text.trim()).digest('hex'), p: 1, s: 0, t: Date.now() })).toString('base64url');
+      const sig = crypto.createHmac('sha256', 'juristai-dev-doc-ticket').update(payload).digest('base64url').slice(0, 32);
+      assert.strictEqual(ledger.readDocTicket(`${payload}.${sig}`, text), null, 'the old built-in key signs nothing');
+      const t = ledger.signDocTicket({ text, pages: 3 });
+      assert.strictEqual(ledger.readDocTicket(t, text).pages, 3, 'tickets still work inside one process');
+      assert.ok(!/juristai-dev-doc-ticket/u.test(fs.readFileSync(require.resolve('../src/rag/tariff-ledger'), 'utf8')));
+    } finally {
+      for (const [k, v] of saved) if (v !== undefined) process.env[k] = v;
+    }
   });
 
   console.log('tariffs v2 — planning economics (budgets, not measured cost)');
@@ -344,8 +361,8 @@ const tick = () => new Promise(r => setImmediate(r));
     const texts = require('../src/bot/tariff-texts');
     const lines = texts.planLines().join('\n');
     assert.match(lines, /Sinov — bepul, bir martalik: 5 huquqiy savol \+ 1 hujjat tahlili \+ 1 yuridik xulosa \(yangilanmaydi\)/u);
-    assert.match(lines, /Silver — 199 000 so'm \/ 30 kun: 150 savol, 8 tahlil, 8 xulosa, 10 hujjat/u);
-    assert.match(lines, /Gold — 599 000 so'm \/ 30 kun: 450 savol, 24 tahlil, 24 xulosa, 30 hujjat/u);
+    assert.match(lines, /Silver — 199 000 so'm \/ 30 kun: 150 savol, 8 tahlil, 8 xulosa, 10 hujjat, Workspace yaratish/u);
+    assert.match(lines, /Gold — 599 000 so'm \/ 30 kun: 450 savol, 24 tahlil, 24 xulosa, 30 hujjat, Workspace yaratish/u);
     assert.match(lines, /Platinum — 999 000 so'm \/ 30 kun: 750 savol, 40 tahlil, 40 xulosa, 50 hujjat, Workspace yaratish/u);
   });
 

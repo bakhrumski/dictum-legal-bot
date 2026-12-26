@@ -95,6 +95,8 @@ const fakePool = {
       dbState.clarifyCount = Number(params[2]) || 0;
       return { rows: [] };
     }
+    // the linked account (src/bot/telegram-roles.js getLinkedAccount)
+    if (/FROM admins/i.test(sql) && /telegram_chat_id = \$1/i.test(sql)) return { rows: dbState.linked ? [dbState.linked] : [] };
     return { rows: [] };
   },
 };
@@ -340,6 +342,37 @@ function stubMemory(clarifyCount = 0) {
     assert.match(context, /kompensatsiya: kontekstdagi 333-modda normasini javobda bayon qiling/u);
   });
 
+  await test('account actions are done by the bot itself, with no AI call and no quota; a legal question with the same words is not one (2026-10-20)', async () => {
+    const d = deps();
+    agent.initTelegramAgent(d);
+    let r = await agent.handleUserMessage({ chatId: 1, text: "Tariflarni ko'rsat" });
+    assert.strictEqual(r.action, 'tool_plans');
+    assert.ok(/Silver/u.test(r.reply) && /tariff\.html/u.test(r.reply), r.reply);
+    r = await agent.handleUserMessage({ chatId: 1, text: 'Nima qila olasan?' });
+    assert.strictEqual(r.action, 'tool_commands');
+    r = await agent.handleUserMessage({ chatId: 1, text: 'ilovani och' });
+    assert.strictEqual(r.action, 'tool_open_app');
+    assert.ok(/\/app\//u.test(r.reply));
+    assert.deepStrictEqual([d.calls.answer, d.calls.intent, d.calls.quota], [0, 0, 0], 'no answer, no intent model, no quota');
+    for (const q of ['Elektr tarifi oshdi, nima qilaman?', 'Bank kredit limitini kamaytirdi, qonuniymi?', 'Parolni unutdim']) {
+      const det = agent.classifyDeterministicIntent(q);
+      assert.ok(!det || det.intent !== 'hisob_amal', q);
+    }
+  });
+
+  await test('the intent model may name an account action; an unknown action is answered as a question', async () => {
+    let d = deps({ intent: { intent: 'hisob_amal', action: 'open_app', missing: [] } });
+    agent.initTelegramAgent(d);
+    let r = await agent.handleUserMessage({ chatId: 1, text: 'Menga JuristAI sahifasiga kirish manzilini yuborib yuboring iltimos' });
+    assert.strictEqual(r.action, 'tool_open_app');
+    assert.strictEqual(d.calls.answer, 0);
+    d = deps({ intent: { intent: 'hisob_amal', action: 'grant_plan', missing: [] } });
+    agent.initTelegramAgent(d);
+    const i = await agent.classifyIntent('Shuni menga tekin qilib bering', []);
+    assert.strictEqual(i.intent, 'huquqiy_savol', 'no such tool: never improvised');
+    assert.strictEqual(i.action, null);
+  });
+
   await test('account questions are routed to the registration bot', async () => {
     const d = deps();
     agent.initTelegramAgent(d);
@@ -382,7 +415,7 @@ function stubMemory(clarifyCount = 0) {
     assert.strictEqual(r.action, 'document_intake_started');
     assert.strictEqual(r.escalate, false);
     assert.strictEqual(r.meta.conversationState, 'document_type');
-    assert.ok(/pullik xizmat/.test(r.reply));
+    assert.ok(/AI loyiha/.test(r.reply) && /to'lov yo'q/.test(r.reply), 'both ways, the lawyer one free until agreed');
     assert.ok(!/\d[\d\s,.]*\s*(so['’]?m|UZS)/i.test(r.reply), 'agent must not invent a price');
     assert.strictEqual(d.calls.intent, 0, 'document keyword routing must not use AI');
   });
@@ -405,17 +438,32 @@ function stubMemory(clarifyCount = 0) {
     const d = deps();
     agent.initTelegramAgent(d);
     dbState.state = 'document_details';
-    dbState.context = { serviceSlug: 'claim', documentTypeLabel: "Da'vo arizasi", category: 'Odil sudlov' };
+    dbState.context = { serviceSlug: 'claim', documentTypeLabel: "Da'vo arizasi", category: 'Odil sudlov', intakeAt: Date.now() };
     const r = await agent.handleUserMessage({
       chatId: 1,
       text: "Qarz oluvchi olti oydan beri 20 million so'm qarzni qaytarmayapti, tilxat bor.",
     });
     assert.strictEqual(r.action, 'paid_service');
+    assert.ok(/yuristga yuborildi/.test(r.reply) && /to'lov yo'q/.test(r.reply) && !/ruxsat berganidan keyin/.test(r.reply), 'does not contradict the AI draft offered next');
     assert.strictEqual(r.escalate, true);
     assert.strictEqual(r.meta.serviceSlug, 'claim');
     assert.strictEqual(r.meta.category, 'Odil sudlov');
     assert.strictEqual(r.meta.requiresLawyerApproval, true);
     assert.strictEqual(d.calls.intent, 0, 'button-selected document intake must not use AI classification');
+    stubMemory();
+  });
+
+  await test('a document order waits 30 minutes: a later message is a new one, not the order details (2026-10-22)', async () => {
+    stubMemory();
+    const d = deps();
+    agent.initTelegramAgent(d);
+    dbState.state = 'document_details';
+    dbState.context = { serviceSlug: 'claim', documentTypeLabel: "Da'vo arizasi", intakeAt: Date.now() - 31 * 60000 };
+    const r = await agent.handleUserMessage({ chatId: 1, text: 'Pudratchi ishni bajarmadi, avansni qaytarmayapti' });
+    assert.notStrictEqual(r.action, 'paid_service');
+    assert.strictEqual(d.calls.intent, 1, 'classified like any new message');
+    assert.ok(agent.docIntakeExpired({}), 'an order without its start time (from before this change) is not waited for');
+    assert.ok(!agent.docIntakeExpired({ intakeAt: Date.now() - 29 * 60000 }));
     stubMemory();
   });
 
@@ -698,7 +746,7 @@ function stubMemory(clarifyCount = 0) {
     agent.initTelegramAgent(d);
     const r = await agent.handleUserMessage({ chatId: 1, text: "Ish beruvchi meni ishdan bo'shatdi." });
     assert.doesNotMatch(r.reply, /Manbalar/);
-    assert.match(r.reply, /\[\*\*Mehnat kodeksi, 100-modda, tegishli qism\*\*\]\(https:\/\/lex\.uz/u);
+    assert.match(r.reply, /\[\*\*Mehnat kodeksi, 100-modda\*\*\]\(https:\/\/lex\.uz/u);
     assert.doesNotMatch(r.reply, /Ma'muriy sud ishlarini yuritish kodeksi/);
     assert.doesNotMatch(r.reply, /Fuqarolik kodeksi/);
   });
@@ -738,8 +786,8 @@ function stubMemory(clarifyCount = 0) {
     });
     agent.initTelegramAgent(d);
     const r = await agent.handleUserMessage({ chatId: 1, text: "Yo'l harakati jarimasiga qanday shikoyat qilaman?" });
-    assert.match(r.reply, /\[\*\*Ma'muriy javobgarlik to'g'risidagi kodeks, 128-modda, tegishli qism\*\*\]/u);
-    assert.match(r.reply, /\[\*\*Ma'muriy sud ishlarini yuritish kodeksi, 126-modda, tegishli qism\*\*\]/u);
+    assert.match(r.reply, /\[\*\*Ma'muriy javobgarlik to'g'risidagi kodeks, 128-modda\*\*\]/u);
+    assert.match(r.reply, /\[\*\*Ma'muriy sud ishlarini yuritish kodeksi, 126-modda\*\*\]/u);
   });
 
   await test('Telegram links every distinct article applied in Tahlil', async () => {
@@ -760,8 +808,8 @@ function stubMemory(clarifyCount = 0) {
     });
     agent.initTelegramAgent(d);
     const r = await agent.handleUserMessage({ chatId: 1, text: 'Shartnomani qanday o\'zgartirish mumkin?' });
-    assert.match(r.reply, /Fuqarolik kodeksi, 382-modda, tegishli qism/u);
-    assert.match(r.reply, /Fuqarolik kodeksi, 384-modda, tegishli qism/u);
+    assert.match(r.reply, /Fuqarolik kodeksi, 382-modda/u);
+    assert.match(r.reply, /Fuqarolik kodeksi, 384-modda/u);
     assert.doesNotMatch(r.reply, /Iqtisodiy protsessual kodeksi/u);
   });
 
@@ -786,6 +834,61 @@ function stubMemory(clarifyCount = 0) {
     assert.ok(!/00:00|kuniga|Bugungi/u.test(r.reply), 'no daily reset is promised');
     assert.strictEqual(d.calls.answer, 0, 'quota must block answer generation');
     assert.strictEqual(d.calls.korpus, 0, 'quota must block paid/verified answer work');
+  });
+
+  // B1 (src/rag/free-daily.js): the free daily question, before the Sinov
+  const FREE = (over = {}) => ({ allowed: true, reservationId: '00000000-0000-4000-8000-0000000000f1', source: 'tariff', kind: 'free_daily', dailyFree: true,
+    plan: null, used: 1, limit: 1, remaining: 0, paidCredits: 0, oneTime: false, more: { trial: 3, oneTime: 0 }, ...over });
+
+  await test('today\'s free question: the answer says it was the free one and what a second question today draws on', async () => {
+    const d = deps({ quota: FREE() });
+    agent.initTelegramAgent(d);
+    const r = await agent.handleUserMessage({ chatId: 1, text: 'Ish beruvchi meni ishdan bo\'shatdi, buyruq bermadi. Nima qilishim kerak?' });
+    assert.strictEqual(r.action, 'answered');
+    assert.match(r.reply, /🎁 Bugungi bepul savolingiz ishlatildi \(kuniga 1 ta\)\. Ertaga yana beriladi\. Bugun yana so'rasangiz, Sinovdagi 3 ta savoldan ishlatiladi\./u);
+    assert.ok(!/Sinov: yana|matn ko'rinishida/u.test(r.reply), 'not the Sinov line, and no voice note for a typed question');
+    assert.deepStrictEqual([r.meta.dailyFree, r.meta.packOffer, r.meta.trialSpent, r.meta.entitlementSource], [true, false, false, 'tariff']);
+    assert.strictEqual(r.meta.reservationId, FREE().reservationId, 'committed by the same job key after delivery');
+  });
+
+  await test('today\'s free question with nothing else left: the question pack is offered; a spoken question is told the answer is text', async () => {
+    const d = deps({ quota: FREE({ more: { trial: 0, oneTime: 0 } }) });
+    agent.initTelegramAgent(d);
+    const r = await agent.handleUserMessage({ chatId: 1, text: 'Ish beruvchi meni ishdan bo\'shatdi, buyruq bermadi. Nima qilishim kerak?', voice: true });
+    assert.strictEqual(r.action, 'answered');
+    assert.match(r.reply, /Bugun yana kerak bo'lsa: 5 ta savol paketi \(pastdagi tugma\) yoki tarif: \S+tariff\.html Bepul savolga javob matn ko'rinishida keladi\./u);
+    assert.deepStrictEqual([r.meta.dailyFree, r.meta.packOffer], [true, true]);
+    // bought questions come before the pack offer
+    const d2 = deps({ quota: FREE({ more: { trial: 0, oneTime: 4 } }) });
+    agent.initTelegramAgent(d2);
+    const r2 = await agent.handleUserMessage({ chatId: 1, text: 'Ish beruvchi meni ishdan bo\'shatdi, buyruq bermadi. Nima qilishim kerak?' });
+    assert.match(r2.reply, /sotib olingan paketdan \(4 ta\) ishlatiladi/u);
+    assert.strictEqual(r2.meta.packOffer, false);
+  });
+
+  await test('nothing left today: the refusal opens with why there is no free question (used today, not a channel member, a monthly cap)', async () => {
+    const ask = async (freeDaily) => {
+      const d = deps({ quota: { allowed: false, kind: 'trial', plan: 'sinov', used: 5, remaining: 0, limit: 5, paidCredits: 0, freeDaily } });
+      agent.initTelegramAgent(d);
+      const r = await agent.handleUserMessage({ chatId: 1, text: 'Mehnat ta\'tili necha kun?' });
+      assert.strictEqual(r.action, 'quota_exceeded');
+      assert.strictEqual(d.calls.answer, 0);
+      return r;
+    };
+    const used = await ask({ reason: 'used_today', channel: '@kanal' });
+    assert.match(used.reply, /^🎁 Bugungi bepul savolingiz ishlatilgan; ertaga yana 1 ta beriladi\.\n\nSinov tarifidagi bepul huquqiy savollaringiz tugadi/u);
+    assert.deepStrictEqual(used.meta.freeDaily, { reason: 'used_today' });
+    const out = await ask({ reason: 'not_member', channel: '@kanal' });
+    assert.match(out.reply, /^🎁 Har kuni 1 ta bepul savol olish uchun kanalimizga obuna bo'ling: @kanal\./u);
+    assert.deepStrictEqual(out.meta.freeDaily, { reason: 'not_member' });
+    const cap = await ask({ reason: 'user_cap', channel: '@kanal', resetAt: '2026-12-31T19:00:00.000Z' });
+    assert.match(cap.reply, /^🎁 Bu oygi bepul savollar chegarasiga yetdingiz; 01\.01\.2027 dan yana beriladi\./u);
+    // switched off, or a reason that is not the person's concern: the message is the old one
+    const off = await ask({ reason: 'off' });
+    assert.match(off.reply, /^Sinov tarifidagi bepul huquqiy savollaringiz tugadi/u);
+    const plain = await ask(undefined);
+    assert.match(plain.reply, /^Sinov tarifidagi bepul huquqiy savollaringiz tugadi/u);
+    assert.strictEqual(plain.meta.freeDaily, null);
   });
 
   await test('a paid plan that is used up says when the period ends; it does not renew by itself', async () => {
@@ -1238,7 +1341,8 @@ function stubMemory(clarifyCount = 0) {
     assert.strictEqual(action.state, 'document_details');
     assert.strictEqual(action.context.serviceSlug, 'claim');
     assert.strictEqual(action.context.category, 'Odil sudlov');
-    assert.ok(/pullik xizmat/i.test(action.message));
+    assert.ok(/AI loyiha/i.test(action.message) && /to'lov yo'q/i.test(action.message));
+    assert.deepStrictEqual(action.replyMarkup.inline_keyboard[0][0], { text: '❌ Bekor qilish', callback_data: 'docin_cancel' }, 'a way out to ask a question instead');
   });
 
   await test('/start reset clears a stale attorney-choice state', async () => {
@@ -1277,6 +1381,57 @@ function stubMemory(clarifyCount = 0) {
     assert.ok(/categoryFromAgentMeta\(agentMeta\)/.test(botSource), 'guided intake category must reach the Master Admin queue without another classifier');
     assert.ok(/'identity', 'answer_pending', 'quota_exceeded', 'quota_unavailable'/.test(botSource), 'non-legal guardrail replies must not create queue rows');
   });
+
+  // ── Agent tasks in the bot (2026-10-28, PR-F, src/bot/agent-runs.js) ──
+  {
+    const plannerRoutes = require('../src/agents/planner-routes');
+    const original = plannerRoutes.plannerService;
+    const calls = [];
+    plannerRoutes.plannerService = () => ({
+      plan: async (o) => { calls.push(['plan', o]); return { runId: 'run-1', plan: { goal: 'g', nodes: [{ label: 'Qonunchilikni qidirish (lex.uz)', args: { query: 'avans' } }] }, price: { chat: 1 }, matterTitle: null }; },
+      answer: async (runId, adminId, text) => { calls.push(['answer', runId, adminId, text]); return { status: 'queued' }; },
+      cancel: async (runId, adminId) => { calls.push(['cancel', runId, adminId]); return { status: 'cancelled' }; },
+    });
+    try {
+      await test('"agent: …" with no linked account: told how to link, nothing planned', async () => {
+        stubMemory(); dbState.linked = null; calls.length = 0;
+        const d = deps(); agent.initTelegramAgent(d);
+        const r = await agent.handleUserMessage({ chatId: 77, text: 'agent: Pudratchi avansni qaytarmayapti, nima qilay?', identity: { telegramUserId: 77, adminId: null } });
+        assert.strictEqual(r.action, 'agent_unavailable');
+        assert.match(r.reply, /akkauntini ulang/u);
+        assert.strictEqual(calls.length, 0);
+        assert.deepStrictEqual([d.calls.intent, d.calls.answer], [0, 0], 'no AI call');
+      });
+      await test('"agent: …" from a linked account: a plan for that account in this chat, with the buttons, no AI call in the bot', async () => {
+        stubMemory(); dbState.linked = { id: 5, role: 'user' }; calls.length = 0;
+        const d = deps(); agent.initTelegramAgent(d);
+        const r = await agent.handleUserMessage({ chatId: 77, text: 'agent: Pudratchi avansni qaytarmayapti, nima qilay?', identity: { telegramUserId: 77, adminId: 5 } });
+        assert.deepStrictEqual([r.action, r.meta.runId], ['tool_agent_plan', 'run-1']);
+        assert.match(r.reply, /🤖 Agent rejasi:[\s\S]*Narx: limitdan 1 ta savol/u);
+        assert.deepStrictEqual(calls[0], ['plan', { adminId: 5, task: 'Pudratchi avansni qaytarmayapti, nima qilay?', matterId: null, channel: 'telegram', telegram: { chatId: 77 } }]);
+        assert.deepStrictEqual([d.calls.intent, d.calls.answer], [0, 0]);
+      });
+      await test('the run asked a question: the next message is the answer (state cleared); "bekor" stops it', async () => {
+        stubMemory(); dbState.linked = { id: 5, role: 'user' }; calls.length = 0;
+        dbState.state = 'agent_answer'; dbState.context = { runId: 'run-1' };
+        const d = deps(); agent.initTelegramAgent(d);
+        const r = await agent.handleUserMessage({ chatId: 77, text: "2026-yil mart, 12 mln so'm", identity: { telegramUserId: 77, adminId: 5 } });
+        assert.strictEqual(r.action, 'agent_answered');
+        assert.deepStrictEqual(calls[0], ['answer', 'run-1', 5, "2026-yil mart, 12 mln so'm"]);
+        assert.strictEqual(dbState.state, 'idle');
+        assert.deepStrictEqual([d.calls.intent, d.calls.answer], [0, 0], 'the answer is not taken for a legal question');
+        dbState.state = 'agent_answer'; dbState.context = { runId: 'run-1' }; calls.length = 0;
+        const no = await agent.handleUserMessage({ chatId: 77, text: "Yo'q", identity: { telegramUserId: 77, adminId: 5 } });
+        assert.deepStrictEqual([no.action, calls[0]], ['agent_answered', ['answer', 'run-1', 5, "Yo'q"]], '"yo\'q" is an answer to the agent, not a cancel');
+        dbState.state = 'agent_answer'; dbState.context = { runId: 'run-1' }; calls.length = 0;
+        const c = await agent.handleUserMessage({ chatId: 77, text: 'bekor', identity: { telegramUserId: 77, adminId: 5 } });
+        assert.deepStrictEqual([c.action, calls[0]], ['agent_cancelled', ['cancel', 'run-1', 5]]);
+      });
+    } finally {
+      plannerRoutes.plannerService = original;
+      dbState.linked = null;
+    }
+  }
 
   console.log(`\n${passed} passed, ${failed} failed\n`);
   process.exit(failed ? 1 : 0);

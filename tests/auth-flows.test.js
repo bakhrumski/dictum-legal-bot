@@ -35,6 +35,31 @@ async function test(name, fn) {
     assert.ok(/s\.used = true;\s*store\.delete\(String\(token\)\)/.test(tc));
   });
 
+  await test('S13: /api/recover/init tells nobody whether an account exists and sends no Telegram message (the recover_ link it sent never worked)', () => {
+    const route = between("app.post('/api/recover/init'", "\n});");
+    assert.ok(/res\.status\(410\)/.test(route), route);
+    assert.ok(!/pool\.query|sendMessage|verificationTokens|not_found/.test(route), 'no lookup, no message, no token');
+    assert.ok(!/fetch\(['"]\/api\/recover\/init/.test(fs.readFileSync(path.join(__dirname, '..', 'public', 'login.html'), 'utf8')), 'the login page does not call it');
+  });
+
+  await test('#23: self-registration and Google sign-in start a new session id, as /api/login does', () => {
+    const reg = between("app.post('/api/register/common'", "// ========== TARIFF SELECTION");
+    assert.ok(/require\('\.\.\/auth\/login-routes'\)\.startSession\(req, admin\)/.test(reg), 'register/common uses startSession');
+    assert.ok(!/req\.session\.isAuthenticated = true/.test(reg), 'no hand-set session in register/common');
+    const cb = between("const expected = req.session && req.session.googleOAuth", "// ========== ACCOUNT RECOVERY");
+    assert.ok(/startSession\(req, user\)/.test(cb), 'Google callback uses startSession');
+    assert.ok(!/req\.session\.isAuthenticated = true/.test(cb), 'no hand-set session in the Google callback');
+    const lr = fs.readFileSync(path.join(__dirname, '..', 'src', 'auth', 'login-routes.js'), 'utf8');
+    assert.ok(/async function startSession[\s\S]*?await regenerate\(req\)/.test(lr));
+  });
+
+  await test('#23: a failed registration or plan read shows no internal error text', () => {
+    const reg = between("app.post('/api/register/common'", "// ========== TARIFF SELECTION");
+    assert.ok(!/error\.message\s*\}/.test(reg) && !/\+ error\.message/.test(reg), 'register/common 500 has no error.message');
+    const me = between("app.get('/api/tariff/me'", "// GET /api/tariff/usage-report");
+    assert.ok(!/error: err\.message/.test(me), 'tariff/me 500 has no err.message');
+  });
+
   await test('S4: Google OAuth state is random, stored in the session, single use and compared in constant time', () => {
     const start = between("app.get('/auth/google', ", "\n});");
     assert.ok(/crypto\.randomBytes\(24\)\.toString\('hex'\)/.test(start));
@@ -82,8 +107,10 @@ async function test(name, fn) {
     assert.ok(/process\.env\.GOOGLE_AUTH_ENABLED === 'true'/.test(server));
     for (const route of ["app.get('/auth/google', ", "app.get('/auth/google/callback'"]) {
       const body = between(route, "\n});");
-      assert.ok(/if \(!googleAuthEnabled\(\)\) return res\.redirect\('\/login\.html\?error=google_disabled'\)/.test(body.slice(0, 400)), route);
+      // The login page is /login.html, or /app/kirish.html when APP_HOME=/app/.
+      assert.ok(/if \(!googleAuthEnabled\(\)\) return res\.redirect\((?:'\/login\.html\?error=google_disabled'|LOGIN_PAGE \+ '\?error=google_disabled')\)/.test(body.slice(0, 400)), route);
     }
+    assert.ok(/const LOGIN_PAGE = APP_HOME\.startsWith\('\/app'\) \? '\/app\/kirish\.html' : '\/login\.html';/.test(server), 'LOGIN_PAGE falls back to /login.html');
     const login = fs.readFileSync(path.join(__dirname, '..', 'public', 'login.html'), 'utf8');
     const googleButtons = login.match(/<[^>]*\/auth\/google\?mode=[^>]*>/g) || [];
     assert.ok(googleButtons.length >= 2 && googleButtons.every(b => /data-auth="google" hidden/.test(b)), 'every Google button starts hidden');
