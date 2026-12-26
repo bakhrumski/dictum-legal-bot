@@ -1522,6 +1522,18 @@ html[lang=ru] .ed-doc hr[data-page-break]::after{content:"Разрыв стра�
 .q-home+.q-home,.ag-home+.q-home{margin-top:-16px}
 @media (max-width:600px){.ag-home{flex-wrap:nowrap}.ag-strip{gap:1px}.ag-ar{flex-basis:22px}.ag-strip{flex-wrap:wrap;row-gap:6px}.ag-all{order:2;flex:1 0 100%;border-color:var(--line);padding:9px 0}}
 
+/* Hujjat nomlari (names.js, 2026-12-26) */
+.nm-modal h2{margin-bottom:12px}
+.nm-l{max-height:56vh;overflow:auto;margin:0 -4px;padding:0 4px}
+.nm-r{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.nm-r:last-child{border-bottom:0}
+.nm-r>div{flex:1;min-width:0}
+.nm-r small{display:block;margin-bottom:5px;overflow-wrap:anywhere}
+.nm-r input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:var(--cta)}
+.nm-r .inp:disabled{opacity:.45}
+.nm-a{display:flex;gap:8px;margin-top:14px}
+.lib-lead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+
 /* iPhone zooms the page in when a field with text under 16px is focused, and leaves it so: the sides are cut off
    (the owner's pictures, 2026-12-26). Only there, every field is 16px; pinching the page still works. */
 @supports (-webkit-touch-callout:none){

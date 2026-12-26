@@ -251,3 +251,9 @@ Sonlarni egasi tasdiqlagan (2026-12-26). O'zgartirish: `VOICE_COMMANDS` (`src/ra
 - **O'chirish:** faqat qo'lda; ovoz faqat o'sha kunni ochadi.
 - **Soat:** «soat 3 da» ish kuni uchun 15:00; «ertalab», «kechqurun» aniqlashtiradi.
 - **Hali yo'q:** Telegramda eslatma va Telegramdan shu buyruqlar.
+
+## 16. Hujjat nomlari (2026-12-26, egasi: «Hujjatlarni nomlarini tartibga keltirish»)
+
+- **Hammasi:** «hujjatlar nomini tartibga keltir» yoki Hujjatlar sahifasidagi [Nomlarni tartiblash]. Eski va taklif qilingan nomlar ro'yxati chiqadi: tuzatish yoki belgisini olish mumkin, [Qo'llash] bosilmaguncha hech narsa o'zgarmaydi, keyin [Qaytarish] bor.
+- **Bittasi:** «Laylo hujjatini Kelishuv 2026 deb nomla»: hujjat nomi bo'yicha topiladi (yuklangan va muharrirdagi), yangi nom to'ldirilgan oyna chiqadi.
+- **Taklif qoidasi** (`public/js/tidy-name.js`, AI yo'q, matn o'qilmaydi): `_` va `+` bo'sh joyga, «(2)», «копия», «copy», ikkinchi kengaytma olib tashlanadi, yopishgan so'zlar ajratiladi, bosh harf katta. Sana, qisqartma va kengaytma o'zgarmaydi, ikki hujjat bir xil nom olmaydi.

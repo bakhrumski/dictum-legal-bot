@@ -198,6 +198,7 @@
   /** Where an "open" command leads: a page, one thing found by its name, or the search window with the words. */
   J.voiceGo = function (d) {
     if (d.href) { location.href = d.href; return; }
+    if (d.item && d.rename && J.renameDoc) { J.renameDoc(d.item, d.rename); return; }
     if (d.item && J.openItem) { J.openItem(d.item); return; }
     if (d.find && J.openFind) { J.openFind(d.find); return; }
     if (d.route) J.go('#' + d.route);
@@ -227,7 +228,7 @@
     function go(d) {
       close(); if (opts.onDone) opts.onDone(d);
       J.voiceGo(d);
-      if (instant && !d.href && !d.find) opened((d.item && d.item.title) || d.title || c.name || c.label);
+      if (instant && !d.href && !d.find && !d.rename) opened((d.item && d.item.title) || d.title || c.name || c.label);
     }
     /** the row under the page after a command that ran at once; "Orqaga" goes to where it was said */
     function opened(what, undo) {
@@ -268,7 +269,7 @@
       if (!r.ok) { J.toast(r.status === 410 ? t('vcmd.gone') : J.errMsg(r.data), 5000); close(); if (opts.onClose) opts.onClose(); return; }
       var d = r.data;
       // several documents or chats under the said words: the window lists them by number instead of the search window
-      if (d.find && d.items && opts.onPick) { pickOne(t('vcmd.which.one'), d.items.map(function (x) { return x.title; }), function (i) { go({ item: d.items[i] }); }, d.many > d.items.length ? function () { go({ find: d.find }); } : null); return; }
+      if (d.find && d.items && opts.onPick) { pickOne(t('vcmd.which.one'), d.items.map(function (x) { return x.title; }), function (i) { go({ item: d.items[i], rename: d.rename }); }, d.many > d.items.length ? function () { go({ find: d.find }); } : null); return; }
       if (d.kind === 'open' || d.kind === 'blocked') return go(d);
       if (d.kind === 'context') { close(); if (opts.onDone) opts.onDone(d); if (opts.onContext) opts.onContext(d); if (instant && c.action === 'analyze_doc') opened(c.name || c.label); return; }
       // the day's plan (agenda.js): what was heard comes back as a filled form; [Saqlash] writes it

@@ -61,6 +61,8 @@
 
   /* U1 (docs/design/ux-audit-2026-11.md): one "Hujjatlar" page, three tabs - uploaded, in the editor, results */
   var TABS = ['yuklangan', 'muharrir', 'natijalar'];
+  var reload = null;
+  J.on('documents', function () { if (reload) reload(); });
   J.viewDocs = function (tab) {
     tab = TABS.indexOf(tab) > -1 ? tab : 'yuklangan';
     J.setTitle(s('title'));
@@ -110,14 +112,7 @@
         });
         $$('[data-kb]', pane).forEach(function (b) { b.onclick = async function () { b.disabled = true; await J.kbAdd({ kind: 'library', id: b.dataset.kb }); b.disabled = false; }; });
         $$('[data-rn]', pane).forEach(function (b) {
-          b.onclick = async function () {
-            var d = all.filter(function (x) { return x.id === b.dataset.rn; })[0];
-            var name = G.prompt(s('rename'), d.name || '');
-            if (name == null || !name.trim()) return;
-            var r = await J.api('/api/documents/' + encodeURIComponent(d.id), { method: 'PATCH', body: { name: name.trim() } });
-            if (!r.ok) { J.toast(J.errMsg(r.data)); return; }
-            d.name = name.trim(); draw();
-          };
+          b.onclick = function () { J.renameDoc(all.filter(function (x) { return x.id === b.dataset.rn; })[0]); };
         });
         $$('[data-del]', pane).forEach(function (b) {
           b.onclick = async function () {
@@ -133,14 +128,20 @@
       if (J.bindDocDrop) J.bindDocDrop($('.lib-up', pane), function () { if (gen === shown) show('yuklangan'); });
       // opened from search (find.js): the document's name is the filter
       if (J.libQuery) { $('[data-f=q]', pane).value = J.libQuery; J.libQuery = ''; }
-      J.api('/api/documents').then(function (r) {
+      // names changed by the pencil or "Nomlarni tartiblash" (names.js): the list is read again where it stands
+      reload = function () { if (gen === shown && document.body.contains(pane)) read(); };
+      read();
+      function read() { J.api('/api/documents').then(function (r) {
         if (gen !== shown) return;
         if (!r.ok) { $('.lib-l', pane).innerHTML = '<div class="empty-state">' + esc(J.errMsg(r.data)) + '</div>'; return; }
         all = r.data.documents || [];
         // say "encrypted" only when the server says the texts are sealed
-        $('.lib-lead', pane).textContent = s('lead') + (r.data.sealed ? ' ' + s('sealed') : '') + ' ' + s('count', { n: all.length, m: r.data.max });
+        var lead = $('.lib-lead', pane), tidy = $('.lib-tidy', lead);
+        lead.innerHTML = '<span></span>' + (J.tidyNames && (tidy || G.JAITidyName.plan(all).length) ? '<button type="button" class="pill sm ghost lib-tidy">' + esc(J.namesText('btn')) + '</button>' : '');
+        $('span', lead).textContent = s('lead') + (r.data.sealed ? ' ' + s('sealed') : '') + ' ' + s('count', { n: all.length, m: r.data.max });
+        if ($('.lib-tidy', lead)) $('.lib-tidy', lead).onclick = J.tidyNames;
         draw();
-      });
+      }); }
     }
     $$('.lib-tabs [data-tab]', v).forEach(function (b) {
       // the tab is in the address, so "back" and a shared link land on it; replaceState keeps one history entry per page
