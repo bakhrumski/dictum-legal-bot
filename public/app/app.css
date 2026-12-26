@@ -1520,7 +1520,7 @@ html[lang=ru] .ed-doc hr[data-page-break]::after{content:"Разрыв стра�
 .ag-home .q-home-t b{display:block;font-weight:500}
 .ag-home .q-home-t small{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
 .q-home+.q-home,.ag-home+.q-home{margin-top:-16px}
-@media (max-width:600px){.ag-home{flex-wrap:nowrap}.ag-strip{gap:1px}.ag-ar{flex-basis:22px}.ag-all{font-size:12px}}
+@media (max-width:600px){.ag-home{flex-wrap:nowrap}.ag-strip{gap:1px}.ag-ar{flex-basis:22px}.ag-strip{flex-wrap:wrap;row-gap:6px}.ag-all{order:2;flex:1 0 100%;border-color:var(--line);padding:9px 0}}
 
 /* Hujjat nomlari (names.js, 2026-12-26) */
 .nm-modal h2{margin-bottom:12px}
