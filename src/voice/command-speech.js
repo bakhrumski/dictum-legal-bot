@@ -18,8 +18,9 @@
 const commands = require('./commands');
 
 const CYRILLIC = /[\u0400-\u04FF]/u;
-/** A command that carries no said name or text: both readings would do the same. */
-const plain = c => !!c && (c.kind === 'blocked' || (c.kind === 'open' && !c.q) || (c.kind === 'context' && !c.matter) || (c.kind === 'matter' && c.action === 'list'));
+/** A command that carries no said name or text: both readings would do the same. A page's bare name ("ishlar") may be the
+    beginning of something longer: it waits for the end. */
+const plain = c => !!c && (c.kind === 'blocked' || (c.kind === 'open' && !c.q && !c.bare) || (c.kind === 'context' && !c.matter) || (c.kind === 'matter' && c.action === 'list'));
 
 /** Of the readings that heard something ({ lang, text, cmd }): the one to go by. */
 function better(got) {

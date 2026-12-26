@@ -101,11 +101,13 @@
   var PAGES = [['#/', 'nav.ask'], ['#/ishlar', 'nav.matters'], ['#/hujjatlarim', 'nav.docs'], ['#/tahlil', 'nav.analyze'], ['#/tayyorlash', 'nav.draft'],
     ['#/konikmalar', 'nav.skills'], ['#/firma', 'nav.kb'], ['#/yozuvlar', 'nav.voice'], ['#/jamoa', 'nav.team'], ['#/advokatlar', 'nav.lawyers'],
     ['#/suhbatlar', 'nav.history'], ['#/hisob', 'nav.account'], ['#/asboblar', 'nav.tools'], ['#/jadval', null, 'Ko‘p hujjatni solishtirish'], ['#/jadval', null, 'Jadvalli tahlil'], ['#/playbook', null, 'Firma qoidalari bilan tekshirish'], ['#/playbook', null, 'Playbook'], ['#/moslashish', null, 'Moslashish'], ['#/agent/dava', null, 'Da’vo arizasi']];
+  // staff only, as in the side panel (app.js drawNav)
+  var STAFF = [['#/navbat', 'nav.queue', null, 'isStaff'], ['#/boshqaruv', 'nav.admin', null, 'isMaster']];
   function fold(x) { return G.JAIAlphabet && G.JAIAlphabet.fold ? G.JAIAlphabet.fold(x) : String(x || '').toLowerCase(); }
   function pagesFor(q) {
     var words = fold(q).split(/\s+/).filter(Boolean);
     if (!words.length) return [];
-    return PAGES.map(function (p) { return { kind: 'page', href: p[0], title: p[1] ? t(p[1]) : p[2] }; })
+    return PAGES.concat(STAFF.filter(function (p) { return J[p[3]] && J[p[3]](); })).map(function (p) { return { kind: 'page', href: p[0], title: p[1] ? t(p[1]) : p[2] }; })
       .filter(function (p) { var n = fold(p.title); return p.title && words.every(function (w) { return n.indexOf(w) > -1; }); }).slice(0, 4);
   }
 

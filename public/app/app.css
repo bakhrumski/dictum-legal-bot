@@ -1298,7 +1298,8 @@ body:has(.chatv) .vc-bar{bottom:196px}
 .fd-t small{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:900px){.ovl:has(.modal.find){padding:12px 12px 0}.fd-foot{display:none}.fd-res{max-height:70vh}}
 /* Hujjatlar on a phone: the name gets the whole line, the buttons go under it */
-@media (max-width:600px){.lib-it{flex-wrap:wrap;row-gap:8px}.lib-it>span:nth-child(2){flex:1 1 calc(100% - 40px)!important}.lib-it>.pill:first-of-type{margin-left:28px}}
+/* the five actions stay on one line of a phone: the last one no longer falls under the icon (2026-12-26) */
+@media (max-width:600px){.lib-it{flex-wrap:wrap;gap:8px 5px}.lib-it>span:nth-child(2){flex:1 1 calc(100% - 40px)!important}.lib-it>.pill{padding-left:11px;padding-right:11px}.lib-it>.pill:has(>.i:only-child){padding-left:8px;padding-right:8px}}
 
 /* U5a muharrir (editor.js, editor-find.js): the place a card points to and find hits - light blue only (owner's rule) */
 .ed-doc .ed-spot{background:#DCE8FD;border-radius:2px;box-shadow:0 0 0 2px #DCE8FD}
@@ -1467,3 +1468,8 @@ html[lang=ru] .ed-doc hr[data-page-break]::after{content:"Разрыв стра�
 /* The editor's "Panel" button shows that the right panel is open (the owner, 2026-12-24) */
 .ed-top .pill.ghost[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--cta);color:var(--cta-dark)}
 :root[data-theme="dark"] .ed-top .pill.ghost[aria-pressed="true"]{color:#C9D6FF}
+/* iPhone zooms the page in when a field with text under 16px is focused, and leaves it so: the sides are cut off
+   (the owner's pictures, 2026-12-26). Only there, every field is 16px; pinching the page still works. */
+@supports (-webkit-touch-callout:none){
+  input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select{font-size:16px!important}
+}

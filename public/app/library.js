@@ -8,21 +8,21 @@
     uz: { emptyBtn: 'Hujjat yuklash va tekshirish', runsBtn: 'Bir nechta hujjatni solishtirish', title: 'Hujjatlar', tabs: { yuklangan: 'Yuklanganlar', muharrir: 'Tahrirdagilar', natijalar: 'Natijalar' }, runsLead: 'Natijalar 90 kun saqlanadi, ishga qo‘shilgani ish ochiq turguncha.', runsNone: 'Hali natija yo‘q.', st: { done: 'tayyor', failed: 'xato', cancelled: 'bekor qilingan', budget: 'limit tugadi', needs_input: 'savolingizni kutmoqda', queued: 'navbatda', running: 'bajarilmoqda' }, lead: 'Yuklagan hujjatlaringiz.',
       sealed: 'Matnlar bazada shifrlangan holda saqlanadi.', notSealed: '', none: 'Hali hujjat yo‘q. Chatga yoki «Hujjat tahlili»ga fayl yuklang — u shu yerda qoladi.',
       pick: 'Hujjatlarimdan tanlash', choose: 'Tanlash', cancel: 'Bekor qilish', rename: 'Nomini o‘zgartirish', del: 'O‘chirish', delQ: 'Hujjat butunlay o‘chiriladi (matni ham). Davom etasizmi?',
-      kinds: { text: 'Matnli', pdf: 'Skan PDF', image: 'Rasm' }, pages: '{n} bet', used: 'oxirgi ishlatilgan', added: 'qo‘shilgan', count: '{n} / {m} ta hujjat', search: 'Qidirish', max: 'Ko‘pi bilan {n} ta', edit: 'Muharrirda' },
+      kinds: { text: 'Matnli', pdf: 'Skan PDF', image: 'Rasm' }, pages: '{n} bet', chars: '{n} belgi', used: 'oxirgi ishlatilgan', added: 'qo‘shilgan', count: '{n} / {m} ta hujjat', search: 'Qidirish', max: 'Ko‘pi bilan {n} ta', edit: 'Muharrirda' },
     ru: { emptyBtn: 'Загрузить и проверить документ', runsBtn: 'Сравнить несколько документов', title: 'Документы', tabs: { yuklangan: 'Загруженные', muharrir: 'В редакторе', natijalar: 'Результаты' }, runsLead: 'Результаты хранятся 90 дней, добавленные в дело — пока дело открыто.', runsNone: 'Результатов пока нет.', st: { done: 'готово', failed: 'ошибка', cancelled: 'отменено', budget: 'лимит исчерпан', needs_input: 'ждёт ответа', queued: 'в очереди', running: 'выполняется' }, lead: 'Загруженные документы.',
       sealed: 'Тексты хранятся в базе в зашифрованном виде.', notSealed: '', none: 'Документов пока нет. Загрузите файл в чат или в «Анализ документа» — он останется здесь.',
       pick: 'Выбрать из моих документов', choose: 'Выбрать', cancel: 'Отмена', rename: 'Переименовать', del: 'Удалить', delQ: 'Документ будет удалён полностью (вместе с текстом). Продолжить?',
-      kinds: { text: 'Текстовый', pdf: 'Скан PDF', image: 'Изображение' }, pages: '{n} стр.', used: 'последнее использование', added: 'добавлен', count: '{n} / {m} документов', search: 'Поиск', max: 'Не более {n}', edit: 'В редакторе' },
+      kinds: { text: 'Текстовый', pdf: 'Скан PDF', image: 'Изображение' }, pages: '{n} стр.', chars: '{n} симв.', used: 'последнее использование', added: 'добавлен', count: '{n} / {m} документов', search: 'Поиск', max: 'Не более {n}', edit: 'В редакторе' },
     en: { emptyBtn: 'Upload and check a document', runsBtn: 'Compare several documents', title: 'Documents', tabs: { yuklangan: 'Uploaded', muharrir: 'In the editor', natijalar: 'Results' }, runsLead: 'Results are kept for 90 days, or while the case is open if added to one.', runsNone: 'No results yet.', st: { done: 'done', failed: 'failed', cancelled: 'cancelled', budget: 'limit reached', needs_input: 'waiting for your answer', queued: 'queued', running: 'running' }, lead: 'Your uploaded documents.',
       sealed: 'Texts are stored encrypted.', notSealed: '', none: 'No documents yet. Upload a file in the chat or in Document review — it stays here.',
       pick: 'Pick from my documents', choose: 'Choose', cancel: 'Cancel', rename: 'Rename', del: 'Delete', delQ: 'The document is deleted for good (its text too). Continue?',
-      kinds: { text: 'Text', pdf: 'Scanned PDF', image: 'Image' }, pages: '{n} p.', used: 'last used', added: 'added', count: '{n} / {m} documents', search: 'Search', max: 'At most {n}', edit: 'In the editor' }
+      kinds: { text: 'Text', pdf: 'Scanned PDF', image: 'Image' }, pages: '{n} p.', chars: '{n} chars', used: 'last used', added: 'added', count: '{n} / {m} documents', search: 'Search', max: 'At most {n}', edit: 'In the editor' }
   };
   function s(k, v) { var d = S[J.lang] || S.uz, x = d[k] !== undefined ? d[k] : S.uz[k]; if (typeof x === 'string' && v) Object.keys(v).forEach(function (n) { x = x.replace('{' + n + '}', v[n]); }); return x; }
   if (G.JAI_I18N) ['uz', 'ru', 'en'].forEach(function (l) { var d = G.JAI_I18N[l] = G.JAI_I18N[l] || {}; if (d['nav.docs'] === undefined) d['nav.docs'] = l === 'ru' ? 'Мои документы' : (l === 'en' ? 'My documents' : 'Hujjatlarim'); });
 
   function meta(d) {
-    return [(s('kinds') || {})[d.kind] || d.kind, d.pages ? s('pages', { n: d.pages }) : '', J.fmtNum ? J.fmtNum(d.chars) + ' bel.' : '',
+    return [(s('kinds') || {})[d.kind] || d.kind, d.pages ? s('pages', { n: d.pages }) : '', J.fmtNum ? s('chars', { n: J.fmtNum(d.chars) }) : '',
       (d.last_used_at ? s('used') + ' ' + J.fmtDate(d.last_used_at) : s('added') + ' ' + J.fmtDate(d.created_at))].filter(Boolean).join(' · ');
   }
   /** As a composer / analysis file: the service reads it by id on the server. */
@@ -38,8 +38,7 @@
         '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="pill ghost" type="button" data-a="no">' + esc(s('cancel')) + '</button><button class="pill" type="button" data-a="ok" disabled>' + esc(s('choose')) + '</button></div>' });
       var all = [], chosen = {};
       function draw() {
-        var q = ($('[data-f=q]', m.body).value || '').toLowerCase();
-        var list = all.filter(function (d) { return !q || String(d.name || '').toLowerCase().indexOf(q) > -1; });
+        var list = G.JAIFindWords.pick($('[data-f=q]', m.body).value || '', all, function (d) { return d.name || ''; });
         $('.lib-pl', m.body).innerHTML = list.length ? list.map(function (d) {
           return '<label class="lib-row" style="display:flex;gap:10px;align-items:flex-start;padding:10px 4px;border-bottom:1px solid var(--line, rgba(0,0,0,.08));cursor:pointer">' +
             '<input type="checkbox" data-id="' + esc(d.id) + '"' + (chosen[d.id] ? ' checked' : '') + ' style="margin-top:3px"><span style="min-width:0"><b class="lib-n" data-noalpha style="font-weight:500;display:block;overflow-wrap:anywhere"></b><small class="muted">' + esc(meta(d)) + '</small></span></label>';
@@ -89,8 +88,8 @@
       pane.innerHTML = '<div class="lib-up"><p class="lib-lead muted" style="margin:0 0 14px"></p><div class="search" style="margin-bottom:14px">' + J.icon('search') + '<input class="inp" data-f="q" placeholder="' + esc(s('search')) + '"></div><div class="lib-l"><div class="skel"></div></div></div>';
       var all = [];
       function draw() {
-        var q = ($('[data-f=q]', pane).value || '').toLowerCase();
-        var list = all.filter(function (d) { return !q || String(d.name || '').toLowerCase().indexOf(q) > -1; });
+        // any word order, either alphabet, "laylo hujjati" too: the same rule as the search window (public/js/find-words.js)
+        var list = G.JAIFindWords.pick($('[data-f=q]', pane).value || '', all, function (d) { return d.name || ''; });
         $('.lib-l', pane).innerHTML = list.length ? list.map(function (d) {
           return '<div class="mt-item lib-it" data-id="' + esc(d.id) + '"><span>' + J.icon(d.kind === 'text' ? 'doc' : 'scan') + '</span><span style="flex:1;min-width:0"><b class="lib-n" data-noalpha style="display:block;overflow-wrap:anywhere"></b><small class="muted">' + esc(meta(d)) + '</small></span>' +
             // U3: everything this document can go to, with its price, in one card (docact.js)

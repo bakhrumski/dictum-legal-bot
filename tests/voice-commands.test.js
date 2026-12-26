@@ -69,7 +69,7 @@ const V = { place: 'chat', voice: true };
   });
 
   await test('legal questions are not commands: no string of the tests and no evaluation question is taken for one', () => {
-    const own = new Set([path.basename(__filename), 'voice-button.test.js', 'voice-live.test.js', 'voice-limit.test.js', 'matter-commands.test.js', 'matters.db.test.js', 'voice-glossary.db.test.js', 'uz-alphabet.test.js']);
+    const own = new Set([path.basename(__filename), 'search.db.test.js', 'voice-button.test.js', 'voice-live.test.js', 'voice-limit.test.js', 'matter-commands.test.js', 'matters.db.test.js', 'voice-glossary.db.test.js', 'uz-alphabet.test.js']);
     const seen = new Set();
     for (const f of fs.readdirSync(__dirname)) {
       if (!f.endsWith('.js') || own.has(f)) continue;
@@ -81,7 +81,9 @@ const V = { place: 'chat', voice: true };
       "Akkauntimni o'chirsam ma'lumotlarim qoladimi?", 'Tariflar qachon oshadi', 'Мой лимит закончился, что делать?']) seen.add(q);
     // strings that ARE commands on purpose elsewhere: the bot's account action "limitim qancha?" (account-tools
     // tests), and page names used as labels - saying a page's name opens it, which is the point
-    const meant = new Set(['Limitim qancha?', 'qidiruv ', 'limit ', 'Hujjat tahlili', 'Jadvalli tahlil', 'Tayyor buyruqlar']);
+    const meant = new Set(['Limitim qancha?', 'qidiruv ', 'limit ', 'Hujjat tahlili', 'Jadvalli tahlil', 'Tayyor buyruqlar',
+      // for the button only: a page's bare name, "open ..." and "... hujjati" (2026-12-26)
+      'Tahlil. ', 'Tayyor buyruq', 'ilovani och', 'Boshqa ish hujjati']);
     const hits = [...seen].filter(q => !meant.has(q) && (vc.parse(q, { place: 'matters' }) || vc.parse(q, { place: 'telegram' }) || vc.parse(q, { place: 'chat', voice: true }) || vc.parse(q, { place: 'button', voice: true })));
     assert.ok(seen.size > 1000, `strings scanned: ${seen.size}`);
     assert.deepStrictEqual(hits, []);
@@ -284,6 +286,48 @@ const V = { place: 'chat', voice: true };
     assert.match(page, /if \(instant\) \{ card\.hidden = true; runIt\(null\); \}/u);
     assert.match(page, /function loses\(\) \{ return !!\(st\.files\.length \|\| st\.busy/u);
     assert.match(page, /if \(loses\(\)[^\n]*c\.instant = false/u, 'leaving the page must lose nothing');
+  });
+
+  await test('a page asked for in other words opens; a bare name only for the button; the staff pages are marked (2026-12-26)', () => {
+    const B = { place: 'button', voice: true };
+    const pages = [["navbatlar ro'yxatini och", 'queue'], ["Navbatlar roʻyxatini oching.", 'queue'], ['murojaatlarni och', 'queue'], ['Навбатлар рўйхатини оч', 'queue'], ['открой список очереди', 'queue'],
+      ['hujjatlarni och', 'documents'], ["menga hujjatlar ro'yxatini ko'rsat", 'documents'], ["ishlar ro'yxatini och", 'matters'], ['suhbatlarni och', 'chats'], ['hisobni och', 'limit'],
+      ['bosh sahifaga qayt', 'home'], ['boshqaruvni och', 'admin'], ['открой документы', 'documents'], ["advokatlarni ko'rsat", 'attorneys']];
+    for (const [text, action] of pages) { const c = vc.parse(text, B); assert.deepStrictEqual([c && c.kind, c && c.action, c && !!c.route, c && !!c.bare], ['open', action, true, false], text); }
+    assert.strictEqual(vc.parse("navbatni och", B).staff, true);
+    assert.strictEqual(vc.parse('hujjatlarni och', V).action, 'documents', 'with "och" in the chat too');
+    // the bare name waits for the end of the speech: "hujjatlar ..." may go on
+    assert.strictEqual(vc.parse('hujjatlar', B).bare, true);
+    const { plain } = require('../src/voice/command-speech');
+    assert.deepStrictEqual([plain(vc.parse('hujjatlar', B)), plain(vc.parse('hujjatlarni och', B))], [false, true]);
+    for (const text of ['hujjatlar', 'navbat', 'laylo hujjati', 'laylo kelishuvini och', "ijara qonunini ko'rsat"]) assert.strictEqual(vc.parse(text, V), null, 'chat: ' + text);
+    assert.strictEqual(vc.parse('navbatni och', { place: 'telegram' }), null);
+    // what was a command stays that command
+    assert.strictEqual(vc.parse("hujjatlarni o'chir", B).kind, 'blocked');
+    assert.strictEqual(vc.parse('pudratchi ishini och', B).action, 'show');
+    assert.strictEqual(vc.parse('yangi ish och', B).action, 'create');
+    assert.strictEqual(vc.parse('orqaga qayt', B).action, 'back');
+  });
+
+  await test('the button finds a thing by its name however it is asked; a question is still not a command (2026-12-26)', async () => {
+    const B = { place: 'button', voice: true };
+    for (const [text, q] of [['Laylo hujjati', 'laylo'], ['kelishuv laylo hujjati', 'kelishuv laylo'], ['laylo kelishuvini och', 'laylo kelishuv'], ['laylo shartnomasini top', 'laylo shartnoma'], ['найди Каримов', 'каримов']]) {
+      const c = vc.parse(text, B); assert.deepStrictEqual([c && c.kind, c && c.q], ['open', q], text);
+    }
+    for (const text of ['yangi papka och', 'shu hujjatni och', 'ijara haqida', 'Ijara haqi kechiksa penya qancha', 'och', 'открой']) assert.strictEqual(vc.parse(text, B), null, text);
+    const F = require('../public/js/find-words');
+    const names = ['Kelishuv - Laylo (musiqa).docx', 'Oldi-sotdi shartnomasi.pdf'];
+    for (const q of ['laylo hujjati', 'kelishuv laylo hujjati', 'laylo kelishuvini och', 'Laylo', 'musiqa laylo']) assert.deepStrictEqual(F.pick(q, names, x => x), [names[0]], q);
+    assert.deepStrictEqual(F.pick('hujjat', names, x => x), [], 'only a filling word: nothing is guessed');
+    assert.deepStrictEqual(F.pick('', names, x => x), names);
+  });
+
+  await test('the staff pages are no command for anyone else', async () => {
+    const routes = require('../src/voice/command-routes'), app = { get() {}, post() {} };
+    const as = role => routes.mountVoiceCommandRoutes(app, { requireAuth() {}, requireSameOrigin() {}, pool: { query: async sql => (/SELECT role/u.test(sql) ? { rows: [{ role }] } : { rows: [] }) } }).describe('navbatni och', 7, { place: 'button', voice: true });
+    assert.strictEqual(await as('user'), null);
+    const c = await as('master');
+    assert.deepStrictEqual([c.action, c.route, c.direct], ['queue', '/navbat', true]);
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);
