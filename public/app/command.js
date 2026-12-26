@@ -1,5 +1,7 @@
 /* "Buyruq" tugmasi (ovozli agent, 2-PR, 2026-12-25, egasi: "Ha, boshla"): har bir sahifada - kompyuterda yuqorida,
    telefonda pastki qatorning o'rtasida. Bir marta bosiladi va gapiriladi: gap tugagach o'zi to'xtaydi (yoki [Tayyor]).
+   Jonli matn (2026-12-25): gapirayotganda so'zlar oynada chiqadi - ovoz /api/voice/live ga bo'laklab ketadi
+   (src/voice/live-speech.js). Yozuv ham parallel boradi: jonli ulanish ishlamasa, avvalgidek yozuv yuboriladi.
    Bajarish chatdagi bilan bir xil: /api/voice/command/parse -> J.voiceCard (chat.js); oddiy amal darhol, yozadigani
    tasdiq bilan, o'chirish / yuborish / to'lov - hech qachon. Tanilmagan gap hech narsa bajarmaydi: matn tuzatiladi yoki
    savol sifatida yuboriladi. Kimga ko'rinishi serverda: VOICE_BUTTON = master (standart) / all / off. */
@@ -9,15 +11,15 @@
   var MAX = 30, KEY = 'jai-cmd';
   var TX = {
     uz: { btn: 'Buyruq', title: 'Ovozli buyruq', listen: 'Tinglayapman', what: 'Nima qilay?', done: 'Tayyor', cancel: 'Bekor', again: 'Yana aytish', more: 'Yana buyruq', close: 'Yopish',
-      busy: 'Tushunyapman…', run: 'Bajarilyapti…', eg: 'Masalan: «hujjatlarimni och», «yangi ish och: Ijara qarzi»', egMatter: 'Masalan: «shu ishga yozuv qo‘sh: avans keldi», «hujjatlarimni och»',
+      noLive: 'Jonli matn ulanmadi:', busy: 'Tushunyapman…', run: 'Bajarilyapti…', eg: 'Masalan: «hujjatlarimni och», «yangi ish och: Ijara qarzi»', egMatter: 'Masalan: «shu ishga yozuv qo‘sh: avans keldi», «hujjatlarimni och»',
       miss: 'Bunday buyruq topilmadi', missNote: 'Hech narsa bajarilmadi. Matnni tuzating yoki savol qilib yuboring.', quiet: 'Ovoz eshitilmadi', denied: 'Mikrofonga ruxsat berilmagan', type: 'Buyruqni yozsangiz ham bo‘ladi.',
       here: 'Bu buyruq shu sahifada ishlamaydi', hereNote: 'Avval kerakli suhbat yoki hujjatni oching.', go: 'Bajarish', ask: 'Savol sifatida yuborish', field: 'Buyruq matni', pick: 'Raqamini bosing yoki mikrofonni bosib «ikkinchisi» deng.' },
     ru: { btn: 'Команда', title: 'Голосовая команда', listen: 'Слушаю', what: 'Что сделать?', done: 'Готово', cancel: 'Отмена', again: 'Сказать ещё раз', more: 'Ещё команда', close: 'Закрыть',
-      busy: 'Разбираю…', run: 'Выполняю…', eg: 'Например: «открой мои документы», «новое дело: Долг по аренде»', egMatter: 'Например: «добавь заметку: аванс пришёл», «открой мои дела»',
+      noLive: 'Живой текст не подключился:', busy: 'Разбираю…', run: 'Выполняю…', eg: 'Например: «открой мои документы», «новое дело: Долг по аренде»', egMatter: 'Например: «добавь заметку: аванс пришёл», «открой мои дела»',
       miss: 'Такой команды нет', missNote: 'Ничего не выполнено. Исправьте текст или отправьте как вопрос.', quiet: 'Голос не слышен', denied: 'Нет доступа к микрофону', type: 'Команду можно и написать.',
       here: 'Эта команда здесь не работает', hereNote: 'Сначала откройте нужный чат или документ.', go: 'Выполнить', ask: 'Отправить как вопрос', field: 'Текст команды', pick: 'Нажмите номер или нажмите микрофон и скажите «второй».' },
     en: { btn: 'Command', title: 'Voice command', listen: 'Listening', what: 'What should I do?', done: 'Done', cancel: 'Cancel', again: 'Say it again', more: 'Another command', close: 'Close',
-      busy: 'Working it out…', run: 'Doing it…', eg: 'Say it in Uzbek or Russian: «hujjatlarimni och»', egMatter: 'Say it in Uzbek or Russian: «shu ishga yozuv qo‘sh: avans keldi»',
+      noLive: 'Live text did not connect:', busy: 'Working it out…', run: 'Doing it…', eg: 'Say it in Uzbek or Russian: «hujjatlarimni och»', egMatter: 'Say it in Uzbek or Russian: «shu ishga yozuv qo‘sh: avans keldi»',
       miss: 'No such command', missNote: 'Nothing was done. Correct the text or send it as a question.', quiet: 'No voice was heard', denied: 'The microphone is not allowed', type: 'You can also type the command.',
       here: 'This command does not work here', hereNote: 'Open the chat or the document first.', go: 'Run', ask: 'Send as a question', field: 'Command', pick: 'Press a number, or press the microphone and say which one.' }
   };
@@ -30,18 +32,21 @@
   J.speechEnd = function (o) {
     var hold = (o && o.hold) || 1400, wait = (o && o.wait) || 10000;
     var floor = 0.03, loud = 0, heard = false, quietAt = 0, startAt = 0, alive = false;
-    return function (level, now) {
+    var f = function (level, now) {
       startAt = startAt || now;
       if (level > 0.002) alive = true;
       if (!alive) return null;
       var speaking = level > Math.max(0.1, floor * 2);
       floor = level < floor ? level : floor + (level - floor) * 0.02;
-      if (speaking) { loud++; if (loud >= 2) heard = true; quietAt = 0; return null; }
+      if (speaking) { loud++; if (loud >= 2) heard = true; quietAt = 0; f.quiet = 0; return null; }
       loud = 0;
       if (!heard) return now - startAt >= wait ? 'quiet' : null;
       quietAt = quietAt || now;
-      return now - quietAt >= hold ? 'stop' : null;
+      f.quiet = now - quietAt; // how long nothing has been said after some words
+      return f.quiet >= hold ? 'stop' : null;
     };
+    f.quiet = 0;
+    return f;
   };
 
   /* ---------- "ikkinchisi" ---------- */
@@ -65,7 +70,7 @@
   };
 
   /* ---------- tugma ---------- */
-  var on = false;
+  var on = false, live = false;
   try { on = localStorage.getItem(KEY) === '1'; } catch (e) { /* no storage: asked each time */ }
   /** Whether the button is drawn: the last answer of the server, so the bottom row does not change after it is shown. */
   J.commandOn = function () { return on && !!G.MediaRecorder; };
@@ -88,12 +93,56 @@
     J.api('/api/voice/command/button', { allow401: true }).then(function (r) {
       if (!r.ok && r.status !== 401) return;
       var now = !!(r.ok && r.data && r.data.button);
+      live = now && !!r.data.live && !!G.WebSocket && !!G.AudioWorkletNode;
       if (now === on) return;
       on = now;
       try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { /* as above */ }
       drawTop(); if (J.drawBottomNav) J.drawBottomNav();
     });
   };
+
+  /* ---------- jonli matn ----------
+     { audio(stream), text, plain, off, end(fast, cb), close() }. cb gets the same answer as /api/voice/dictate, or null:
+     the recording is sent then. What is said before the socket opens waits here. */
+  var RATE_MS = 2600; // longer than the server waits for the settled text
+  function openLive(onText, onOff) {
+    var l = { text: '', plain: false, off: false }, ws, held = [], ctx = null, node = null, cb = null, timer = null;
+    function done(d) { var f = cb; cb = null; clearTimeout(timer); if (f) f(d); }
+    function fail(reason) { if (l.off) return; l.off = true; quiet(); done(null); if (onOff) onOff(reason); }
+    function quiet() { if (node) { node.port.onmessage = null; try { node.disconnect(); } catch (e) { /* closed */ } node = null; } if (ctx) { ctx.close().catch(function () {}); ctx = null; } held = []; }
+    try { ws = new WebSocket((location.protocol === 'http:' ? 'ws://' : 'wss://') + location.host + '/api/voice/live'); ws.binaryType = 'arraybuffer'; } catch (e) { l.off = true; }
+    if (ws) {
+      ws.onopen = function () { held.forEach(function (b) { ws.send(b); }); held = []; };
+      ws.onmessage = function (e) {
+        var m; try { m = JSON.parse(e.data); } catch (x) { return; }
+        if (m.type === 'text') { l.text = m.text; l.plain = !!m.plain; onText(m.text); }
+        else if (m.type === 'result') { l.off = true; quiet(); done(m); }
+        else if (m.type === 'off') fail(m.reason);
+      };
+      ws.onerror = ws.onclose = function () { fail(null); };
+    }
+    l.audio = async function (stream) {
+      if (l.off) return;
+      try {
+        ctx = new (G.AudioContext || G.webkitAudioContext)();
+        var mine = ctx;
+        if (ctx.state === 'suspended' && ctx.resume) ctx.resume().catch(function () {});
+        await ctx.audioWorklet.addModule('/app/pcm-worklet.js?v=1');
+        if (l.off || ctx !== mine) return;
+        node = new AudioWorkletNode(ctx, 'pcm-out', { numberOfInputs: 1, numberOfOutputs: 0 });
+        node.port.onmessage = function (e) { if (ws.readyState === 1) ws.send(e.data); else if (ws.readyState === 0) held.push(e.data); };
+        ctx.createMediaStreamSource(stream).connect(node);
+      } catch (e) { l.close(); fail(null); }
+    };
+    l.end = function (fast, f) {
+      quiet();
+      if (l.off || !ws || ws.readyState !== 1) { f(null); l.close(); return; }
+      cb = f; timer = setTimeout(function () { l.close(); fail(null); }, RATE_MS);
+      ws.send(JSON.stringify({ type: 'end', fast: !!fast }));
+    };
+    l.close = function () { quiet(); if (ws && ws.readyState < 2) ws.close(); };
+    return l;
+  }
 
   /* ---------- oyna ---------- */
   var win = null; // { el, body, rec, choice, from }
@@ -103,11 +152,12 @@
     if (w.meter) { w.meter.stop(); w.meter = null; }
     if (w.stream) { w.stream.getTracks().forEach(function (tr) { tr.stop(); }); w.stream = null; }
   }
+  function hush(w) { if (w.live) { var l = w.live; w.live = null; l.off = true; l.close(); } }
   function close(back) {
     var w = win; if (!w) return;
     win = null; w.gone = true;
     if (w.rec && w.rec.state === 'recording') { w.rec.onstop = function () {}; w.rec.stop(); }
-    w.rec = null; halt(w); w.el.remove(); mark();
+    w.rec = null; halt(w); hush(w); w.el.remove(); mark();
     if (back) { var b = J.$$('.cmd-top,.bn-mic').filter(function (x) { return x.offsetWidth; })[0]; if (b) b.focus(); }
   }
   J.closeCommand = close;
@@ -139,28 +189,43 @@
     var choice = win && win.choice, w = open();
     w.asking = true; w.choice = choice || null;
     if (J.closeVoiceBar) J.closeVoiceBar();
+    hush(w);
+    var why = null, spoken = live ? openLive(function (t) { word(t); }, function (reason) { why = reason; }) : null;
+    w.live = spoken;
     var stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { stream = null; }
     if (w.gone) { if (stream) stream.getTracks().forEach(function (tr) { tr.stop(); }); return; }
     w.asking = false;
-    if (!stream) { typed(s('denied'), '', s('type')); return; }
+    if (!stream) { hush(w); typed(s('denied'), '', s('type')); return; }
     var matter = /^#\/ishlar\/[^/?]+/.test(location.hash || '');
     show('listen', s('listen'), '<div class="cw-m"></div><p class="cw-q">' + esc(s('what')) + '</p><div class="vc-acts"><button type="button" class="pill sm" data-w="ok">' + esc(s('done')) + '</button>' +
       '<button type="button" class="pill sm ghost" data-w="no">' + esc(s('cancel')) + '</button></div><p class="cw-f muted">' + esc(choice ? s('pick') : s(matter ? 'egMatter' : 'eg')) + '</p>');
-    var chunks = [], rec = new MediaRecorder(stream), ended = J.speechEnd(), t0 = Date.now(), silent = false;
+    var chunks = [], rec = new MediaRecorder(stream), ended = J.speechEnd(), t0 = Date.now(), silent = false, fast = false, line = $('.cw-q', w.body);
+    // the words as they are heard, in the place of the question; the room for two lines is kept, so nothing moves
+    function word(t) { if (line && line.isConnected && t) { line.textContent = t; line.classList.add('said'); line.scrollTop = line.scrollHeight; } }
+    if (spoken) { spoken.audio(stream); word(spoken.text); }
     w.stream = stream; w.rec = rec;
     rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
     rec.onstop = function () {
       halt(w); w.rec = null; mark();
       if (w.gone) return;
-      if (silent) { typed(s('quiet'), '', s('type')); return; }
-      send(new Blob(chunks, { type: rec.mimeType || 'audio/webm' }));
+      if (silent && !(spoken && spoken.text)) { hush(w); typed(s('quiet'), '', s('type')); return; }
+      var blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+      if (!spoken || spoken.off) { send(blob, why); return; }
+      busy(spoken.text);
+      spoken.end(fast, function (d) {
+        if (w.gone) return;
+        w.live = null;
+        if (d) understand(String(d.text || '').trim(), true, d); else send(blob, why);
+      });
     };
     rec.start();
     w.meter = J.micMeter(stream, $('.cw-m', w.body));
     w.timer = setInterval(function () {
       var r = w.meter ? ended(w.meter.level(), Date.now()) : null;
       if (r === 'quiet') silent = true;
+      // the words on the screen are a whole command and nothing more is being said: no waiting for the rest of the silence
+      if (!r && spoken && !spoken.off && spoken.text && ended.quiet >= 500 && (choice ? J.pickSpoken(spoken.text, choice.titles) > -1 : spoken.plain)) { fast = true; stop(); return; }
       if (r || Date.now() - t0 >= MAX * 1000) stop();
     }, 100);
     $('[data-w=ok]', w.body).onclick = stop;
@@ -169,8 +234,14 @@
     mark();
   }
 
-  async function send(blob) {
-    var w = show('busy', s('busy'), '<div class="cw-w"><span class="spin"></span></div>'), fd = new FormData();
+  function busy(text) {
+    var w = show('busy', s('busy'), '<div class="cw-w"><span class="spin"></span><span class="cw-said"></span></div>');
+    $('.cw-said', w.body).textContent = text || '';
+    return w;
+  }
+  /** The recording itself. why: what stopped the live text (the server tells it to a master only). */
+  async function send(blob, why) {
+    var w = busy(''), fd = new FormData();
     fd.append('file', blob, 'command.' + (/ogg/.test(blob.type) ? 'ogg' : /mp4|aac/.test(blob.type) ? 'm4a' : 'webm'));
     fd.append('lang', J.lang === 'ru' ? 'ru' : 'uz');
     // the answer already holds the command: one trip to the server, not two
@@ -178,6 +249,7 @@
     var r = await J.api('/api/voice/dictate', { method: 'POST', body: fd });
     if (w.gone) return;
     if (!r.ok) { typed(s('title'), '', J.errMsg(r.data) + ' ' + s('type')); return; }
+    if (why) J.toast(s('noLive') + ' ' + why, 9000);
     understand(String(r.data.text || '').trim(), true, r.data);
   }
 

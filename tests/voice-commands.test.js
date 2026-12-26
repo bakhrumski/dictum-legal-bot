@@ -69,7 +69,7 @@ const V = { place: 'chat', voice: true };
   });
 
   await test('legal questions are not commands: no string of the tests and no evaluation question is taken for one', () => {
-    const own = new Set([path.basename(__filename), 'voice-button.test.js', 'matter-commands.test.js', 'matters.db.test.js', 'voice-glossary.db.test.js', 'uz-alphabet.test.js']);
+    const own = new Set([path.basename(__filename), 'voice-button.test.js', 'voice-live.test.js', 'matter-commands.test.js', 'matters.db.test.js', 'voice-glossary.db.test.js', 'uz-alphabet.test.js']);
     const seen = new Set();
     for (const f of fs.readdirSync(__dirname)) {
       if (!f.endsWith('.js') || own.has(f)) continue;

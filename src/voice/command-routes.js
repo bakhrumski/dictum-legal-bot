@@ -3,7 +3,7 @@
 /**
  * Voice commands level 2 over HTTP (V1, docs/design/ovozli-buyruqlar-2.md §4):
  *
- *   GET  /api/voice/command/button -> { button }: whether this account sees "Buyruq" on every page (VOICE_BUTTON)
+ *   GET  /api/voice/command/button -> { button, live }: whether this account sees "Buyruq" on every page (VOICE_BUTTON)
  *   POST /api/voice/command/parse { text, place: 'chat'|'matters'|'button', voice, lang }
  *        -> { command: null } | { command: { kind, action, label, name, route?, href?, token, level, undo, instant } }
  *           instant: the page runs it at once (src/voice/actions.js, VOICE_INSTANT)
@@ -58,7 +58,9 @@ function mountVoiceCommandRoutes(app, { requireAuth, requireSameOrigin, requireM
   }
 
   app.get('/api/voice/command/button', requireAuth, guard(async (req, res) => {
-    res.json({ button: !!dictationOn() && await hasButton(me(req)) });
+    const button = !!dictationOn() && await hasButton(me(req));
+    // live: the text appears while the person speaks (src/voice/live-speech.js)
+    res.json({ button, live: button && require('./live-speech').liveOn() });
   }));
 
   app.post('/api/voice/command/parse', requireSameOrigin, requireAuth, guard(async (req, res) => {
@@ -104,7 +106,7 @@ function mountVoiceCommandRoutes(app, { requireAuth, requireSameOrigin, requireM
       }
     });
   }
-  return { describe };
+  return { describe, hasButton };
 }
 
 module.exports = { mountVoiceCommandRoutes };

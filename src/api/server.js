@@ -12755,6 +12755,14 @@ lifecycle.waitForDatabase(pool)
         allowedOrigin: (req) => require('../auth/same-origin').isSameOrigin(req),
       });
     } catch (e) { console.log('[EDITOR-LIVE] not attached:', e.message); }
+    // the "Buyruq" button's live text: the microphone's sound on a WebSocket of the same server
+    let voiceLive = null;
+    try {
+      if (voiceCommands) voiceLive = require('../voice/live-speech').attachVoiceLive(server, {
+        sessionMiddleware, allowedOrigin: (req) => require('../auth/same-origin').isSameOrigin(req),
+        mayUse: async (adminId) => dictationOn() && voiceCommands.hasButton(adminId), describe: voiceCommands.describe,
+      });
+    } catch (e) { console.log('[VOICE-LIVE] not attached:', e.message); }
     lifecycle.installGracefulShutdown({
       server,
       pool,
@@ -12764,7 +12772,7 @@ lifecycle.waitForDatabase(pool)
         async () => { if (agentRunWorker) await agentRunWorker.stop(); },
       ],
       // what lives only in memory is saved before the sockets close: the editor's open documents
-      beforeClose: [async () => { if (editorHub) await editorHub.shutdown(); }],
+      beforeClose: [async () => { if (editorHub) await editorHub.shutdown(); }, async () => { if (voiceLive) voiceLive.shutdown(); }],
     });
   })
   .catch((error) => {

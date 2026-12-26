@@ -167,7 +167,7 @@ function fakeRes() {
   await test('wiring: the chat stream is tracked, told SERVER_RESTART with its units released; the editor saves first', () => {
     assert.ok(/require\('\.\/lifecycle'\)\.trackStream\(res, \(\) => \{[\s\S]{0,200}tariffModule\.refundUsage\(res, 'server_restart'\)[\s\S]{0,200}code: 'SERVER_RESTART'[\s\S]{0,160}refund\.quotaRefunded \? ' — limit qaytarildi\.'/.test(server));
     assert.ok(server.includes("require('./lifecycle').trackStream(res, null, { wait: false });"), 'the staff event feed');
-    assert.ok(/beforeClose: \[async \(\) => \{ if \(editorHub\) await editorHub\.shutdown\(\); \}\]/.test(server));
+    assert.ok(/beforeClose: \[async \(\) => \{ if \(editorHub\) await editorHub\.shutdown\(\); \}, async \(\) => \{ if \(voiceLive\) voiceLive\.shutdown\(\); \}\]/.test(server));
     const live = fs.readFileSync(path.join(__dirname, '..', 'src', 'editor', 'live.js'), 'utf8');
     assert.ok(/async shutdown\(\) \{[\s\S]{0,200}await Promise\.all\(list\.map\(r => save\(r\)\)\);[\s\S]{0,200}ws\.close\(1012, 'restart'\)/.test(live));
   });

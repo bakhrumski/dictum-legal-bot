@@ -205,3 +205,13 @@ Savollar (asl matn):
 - **Tezlik:** javobning o'zida buyruq keladi, ma'lum sahifa serverni kutmay ochiladi, gap tugashi 1,4 soniya. Server jurnalida o'qish vaqti yoziladi.
 - **Yangi buyruqlar:** orqaga, sahifani yangilash, til (o'zbek, rus, ingliz), pastga, yuqoriga, qidiruv.
 - **Til tugmasi:** telefonda yon panelning o'zida; hisob menyusi endi panel ustida ochiladi.
+
+## 12. Jonli matn (2026-12-25, egasi: «Ha, chiqar va boshla»)
+
+- **Ko'rinishi:** gapirayotganda so'zlar «Nima qilay?» o'rnida chiqadi. Ikki qatorlik joy oldindan ajratilgan, oyna siljimaydi.
+- **Yo'li:** brauzer → o'z serverimiz (`/api/voice/live`) → Gemini Live, bir vaqtda o'zbekcha va ruscha. Kalit brauzerga chiqmaydi.
+- **Tezlik:** ma'lum sahifa kabi oddiy buyruq yarim soniya jimlikdan keyin bajariladi. Ism yoki yozuv bor buyruq gap tugashini kutadi, uning tasdig'i avvalgidek.
+- **Zaxira:** yozuv parallel yuradi. Jonli ulanish ishlamasa, avvalgi yo'l bilan yuboriladi; sababini faqat master ko'radi.
+- **Narx:** gemini-transcribe-live-1 rasmiy narxda daqiqasiga taxminan $0.0064, ikki til bilan $0.013.
+- **Kimga:** «Buyruq» tugmasini ko'rganlarga (`VOICE_BUTTON`); `VOICE_LIVE=off` o'chiradi.
+- **Tekshirilmagan:** haqiqiy o'zbekcha nutq sifati; faqat saytda ko'rinadi.
