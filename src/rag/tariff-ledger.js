@@ -86,6 +86,18 @@ const PAID_PLAN_ORDER = Object.freeze(['silver', 'gold', 'platinum']);
 // (an assumption, never $0). Env may change the dollar figures, not perDay.
 const FREE_DAILY = Object.freeze({ perDay: 1, userUsdMonth: 1, totalUsdMonth: 200, unknownCallUsd: 0.001 });
 
+// Voice commands of the "Buyruq" button: minutes of sound a period
+// (src/voice/command-limit.js; the owner, 2026-12-26: in minutes, not in a
+// number of commands). Kept apart from the quotas: it is a way to give a
+// command, not a service that is sold, and a change applies to everybody at
+// once. `minuteUsd`: Google's list price with the two readings
+// (gemini-transcribe-live-1, $0.0064 a minute each).
+// Env, in minutes: VOICE_LIMIT_SINOV / _SILVER / _GOLD / _PLATINUM.
+const VOICE_COMMANDS = Object.freeze({
+  minutes: Object.freeze({ sinov: 3, silver: 50, gold: 50 * MULTIPLIER.gold, platinum: 50 * MULTIPLIER.platinum }),
+  minuteUsd: 0.0128,
+});
+
 // ── Service units ─────────────────────────────────────────────────────────
 // One analysis or opinion unit: at most 10 pages AND at most 40 000
 // characters. Pages are the PDF's own page count; for DOCX and plain text a
@@ -1113,7 +1125,7 @@ async function measuredServiceCost({ days = 30, db = pool, test = false } = {}) 
 module.exports = {
   TEST_MAX_HOURS,
   measuredServiceCost,
-  SERVICES, PLAN_CATALOG, PAID_PLAN_ORDER, FREE_DAILY, LIVE_USAGE_SQL, MULTIPLIER, SILVER_QUOTAS, OCR_PAGES_PER_ANALYSIS_UNIT,
+  SERVICES, PLAN_CATALOG, PAID_PLAN_ORDER, FREE_DAILY, VOICE_COMMANDS, LIVE_USAGE_SQL, MULTIPLIER, SILVER_QUOTAS, OCR_PAGES_PER_ANALYSIS_UNIT,
   DOC_UNIT, DRAFT_UNIT, STANDARD_PAGE_CHARS, PLANNING, RESERVATION_TTL_MIN,
   docUnits, draftUnits, jobFits, planEconomics, maxOcrPages, planOcr, subjectsFor, lockKey,
   signDocTicket, readDocTicket, textHash, signScanTicket, readScanTicket, heldScanJob, SCAN_HOLD_MIN, SCAN_TICKET_MIN,

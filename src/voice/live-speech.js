@@ -20,7 +20,7 @@
  *
  * Nothing runs here: the page gets the command with its token, exactly as
  * before. Who: a signed-in account that sees the button (VOICE_BUTTON), this
- * site's Origin, one session an account, MAX_SESSIONS in all, 35 seconds.
+ * site's Origin, minutes left in the period (command-limit.js: they are held before the sound goes on), one session an account, MAX_SESSIONS in all, 35 seconds.
  * VOICE_LIVE=off leaves the recording alone.
  */
 
@@ -42,7 +42,7 @@ const liveOn = () => String(process.env.VOICE_LIVE || 'on').toLowerCase() !== 'o
  * One person's speech. ws: { send, close, on('message'|'close') }.
  * openSession: src/ai/gemini-live-transcribe.js; describe: command-routes.js.
  */
-function createConversation(ws, { adminId, master = false, describe, openSession, log = console, settleMs = SETTLE_MS, maxMs = MAX_MS }) {
+function createConversation(ws, { adminId, master = false, describe, openSession, log = console, settleMs = SETTLE_MS, maxMs = MAX_MS, onEnd = async () => null }) {
   let done = false, ended = 0, bytes = 0, shown = '', waiting = null, limit = null;
   const failed = [];
   const say = (obj) => { if (ws.readyState === undefined || ws.readyState === 1) ws.send(JSON.stringify(obj)); };
@@ -50,9 +50,13 @@ function createConversation(ws, { adminId, master = false, describe, openSession
   const readings = LANGS.map(([lang, code]) => ({ lang, s: openSession({ language: code }), dead: false, settled: false }));
   const heard = () => readings.map(r => ({ lang: r.lang, text: r.s.text() })).map(r => ({ ...r, cmd: parse(r.text) }));
 
+  let counted = null;
+  /** The session is over: its sound is counted, once. */
+  const count = (answered) => { counted = counted || Promise.resolve(onEnd({ seconds: Math.min(bytes, MAX_BYTES) / 32000, heard: heard().some(r => r.text), answered })); return counted; };
   function close() {
     if (done) return;
     done = true;
+    count(false).catch(() => {});
     clearTimeout(limit); clearTimeout(waiting);
     for (const r of readings) r.s.close();
     try { ws.close(1000); } catch (_) { /* gone */ }
@@ -71,8 +75,8 @@ function createConversation(ws, { adminId, master = false, describe, openSession
     if (!best) { say({ type: 'off', reason: null }); close(); return; } // nothing heard live: the recording decides
     done = true; clearTimeout(limit); clearTimeout(waiting);
     try {
-      const command = best.text.length <= 300 ? await describe(best.text, adminId, { place: 'button', voice: true }) : null;
-      say({ type: 'result', text: best.text.slice(0, 4000), texts: [best, ...got.filter(r => r !== best)].map(r => r.text.slice(0, 300)), command });
+      const [command, voice] = await Promise.all([best.text.length <= 300 ? describe(best.text, adminId, { place: 'button', voice: true }) : null, count(true)]);
+      say({ type: 'result', text: best.text.slice(0, 4000), texts: [best, ...got.filter(r => r !== best)].map(r => r.text.slice(0, 300)), command, voice });
       log.log(`[VOICE-LIVE] ${(bytes / 32000).toFixed(1)}s of speech, answered ${Date.now() - ended} ms after it ended (${best.lang}${command ? '' : ', no command'})`);
     } catch (e) { log.warn('[VOICE-LIVE]', e.message); say({ type: 'off', reason: null }); }
     done = false; close();
@@ -131,7 +135,7 @@ function createConversation(ws, { adminId, master = false, describe, openSession
  * Attach to the HTTP server, beside the editor's own socket.
  * mayUse(adminId) -> whether the account sees the button; role is read from the session for the reason line only.
  */
-function attachVoiceLive(server, { sessionMiddleware, allowedOrigin, mayUse, describe, openSession = require('../ai/gemini-live-transcribe').openSession, log = console }) {
+function attachVoiceLive(server, { sessionMiddleware, allowedOrigin, mayUse, describe, limit = null, openSession = require('../ai/gemini-live-transcribe').openSession, log = console }) {
   const { WebSocketServer } = require('ws');
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME, perMessageDeflate: false });
   const open = new Map(); // adminId -> conversation
@@ -140,6 +144,7 @@ function attachVoiceLive(server, { sessionMiddleware, allowedOrigin, mayUse, des
     let url;
     try { url = new URL(req.url, 'http://x'); } catch (_) { return; }
     if (url.pathname !== '/api/voice/live') return; // not ours
+    socket.on('error', () => {}); // a client that goes away while the checks run
     if (allowedOrigin && !allowedOrigin(req)) return refuse(socket, 403, 'Forbidden');
     sessionMiddleware(req, {}, async () => {
       try {
@@ -147,13 +152,24 @@ function attachVoiceLive(server, { sessionMiddleware, allowedOrigin, mayUse, des
         if (!adminId) return refuse(socket, 401, 'Unauthorized');
         if (!liveOn() || !await mayUse(adminId)) return refuse(socket, 404, 'Not Found');
         if (!open.has(adminId) && open.size >= MAX_SESSIONS) return refuse(socket, 503, 'Busy');
-        wss.handleUpgrade(req, socket, head, (ws) => {
+        // the calls of this session are one request of the usage ledger, so their cost is known per command
+        const usage = require('../ai/usage-ledger');
+        const scope = { requestId: require('crypto').randomUUID(), service: 'web', kind: 'WS /api/voice/live', userId: adminId };
+        const taken = limit ? await limit.take(adminId, { endpoint: '/api/voice/live', requestId: scope.requestId }) : null;
+        // no minutes left: the page has its own words for it (the button's answer says how many are left)
+        if (taken && !taken.ok) return refuse(socket, 429, 'Too Many Requests');
+        if (socket.destroyed) { if (limit) await limit.giveBack(taken, 'client_closed'); return; }
+        wss.handleUpgrade(req, socket, head, ws => usage.runWithRequest(scope, (store) => {
           const old = open.get(adminId);
           if (old) old.close(); // pressed again, or in another tab
-          const talk = createConversation(ws, { adminId, master: req.session.role === 'master', describe, openSession, log });
+          const talk = createConversation(ws, { adminId, master: req.session.role === 'master', describe, openSession, log,
+            onEnd: end => (limit ? limit.liveEnded(adminId, taken, end) : null) });
           open.set(adminId, talk);
-          ws.on('close', () => { if (open.get(adminId) === talk) open.delete(adminId); });
-        });
+          ws.on('close', () => {
+            if (open.get(adminId) === talk) open.delete(adminId);
+            usage.finishRequest(store, { outcome: 'closed' }).catch(() => {});
+          });
+        }));
       } catch (e) { log.warn('[VOICE-LIVE] upgrade:', e.message); refuse(socket, 500, 'Error'); }
     });
   });

@@ -112,7 +112,7 @@ const final = text => ({ serverContent: { inputTranscription: { text } } });
   await test('the end: "fast" answers with the words on the screen; else the settled text is waited for, a plain command from the first reading', async () => {
     const a = talk();
     a.uz.guess('hujjatlarimni och'); a.tell({ type: 'end', fast: true }); await wait(5);
-    assert.deepStrictEqual(a.last(), { type: 'result', text: 'hujjatlarimni och', texts: ['hujjatlarimni och'], command: { action: 'documents' } });
+    assert.deepStrictEqual(a.last(), { type: 'result', text: 'hujjatlarimni och', texts: ['hujjatlarimni och'], command: { action: 'documents' }, voice: null });
     assert.ok(a.uz.closed && a.ru.closed && a.ws.readyState === 3);
     const b = talk();
     b.uz.guess('orqaga qay'); b.tell({ type: 'end' }); await wait(20);

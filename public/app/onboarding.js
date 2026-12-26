@@ -25,6 +25,9 @@
     if (q.opinion) f.push(t('pl.f.opinion', { n: q.opinion }));
     if (q.draft) f.push(t('pl.f.draft', { n: q.draft }));
     if (J.VOICE_MIN && J.VOICE_MIN[k]) f.push(t('pl.f.voice', { n: J.VOICE_MIN[k] }));   // ovozli yozuv: daqiqalar STT sinovidan keyin aniqlanadi
+    // the "Buyruq" button, where the account has it
+    var vs = J.S.voiceSeconds && J.S.voiceSeconds[k];
+    if (vs && J.commandOn && J.commandOn()) f.push(t('pl.f.vcmd', { n: J.voiceTime(vs) }));
     if (p.workspace && p.workspace.create) f.push(t('pl.f.ws.create'));
     else if (p.workspace && p.workspace.join) f.push(t('pl.f.ws.join'));
     if (k === 'sinov') { f.push(t('pl.f.src')); f.push(t('pl.f.once')); }
@@ -54,7 +57,7 @@
   J.openPlans = async function (opts) {
     opts = opts || {};
     if (current) current.close();
-    if (!J.S.plans) { var p = await J.api('/api/tariff/plans', { allow401: true }); if (p.ok) { J.S.plans = p.data.plans; J.S.paymentsEnabled = !!p.data.paymentsEnabled; } }
+    if (!J.S.plans) { var p = await J.api('/api/tariff/plans', { allow401: true }); if (p.ok) { J.S.plans = p.data.plans; J.S.paymentsEnabled = !!p.data.paymentsEnabled; J.S.voiceSeconds = p.data.voiceSeconds || null; } }
     if (!J.S.plans) { J.toast(J.t('err.generic')); return; }
     if (opts.forced) document.body.classList.add('locked');
     var m = current = J.modal({ closable: !opts.forced, onClose: function () { current = null; if (!J.needsPlan()) document.body.classList.remove('locked'); } });
